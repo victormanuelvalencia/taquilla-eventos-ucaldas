@@ -1,0 +1,280 @@
+@startuml 03-desarrollo
+title Vista de Desarrollo (4+1) — Arquitectura Hexagonal, Módulos y Dependencias\nTaquilla Eventos UCaldas
+
+left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam packageStyle rectangle
+skinparam componentStyle rectangle
+
+skinparam package {
+  BorderColor #334155
+  FontColor #0F172A
+  BackgroundColor #F8FAFC
+}
+
+skinparam interface {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+}
+
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #475569
+}
+
+skinparam note {
+  BackgroundColor #FEF9C3
+  BorderColor #CA8A04
+  FontSize 11
+}
+
+' ============================================================================
+' 1. FRONTEND WEB (RT-06, ADR-007)
+' ============================================================================
+package "frontend/ (Vue 3 + TypeScript + Vite, vue-router, Pinia)" as frontend #ECFDF5 {
+  component "Módulo Web Comprador\n(frontend/src/modules/comprador)\nCartelera, reserva sin contraseña,\npago, descarga QR y panel reloj demo" as web_comprador
+  component "Módulo Web Organizador\n(frontend/src/modules/organizador)\nEventos borrador, publicación\ny cancelación" as web_organizador
+  component "Cliente OpenAPI\n(frontend/src/api)" as api_client
+
+  web_comprador --> api_client
+  web_organizador --> api_client
+}
+
+' ============================================================================
+' 2. BACKEND: ADAPTADORES DE ENTRADA (DRIVING ADAPTERS)
+' ============================================================================
+package "backend/src/adapters/in_/ (Adaptadores de Entrada)" as adapters_in #EFF6FF {
+  package "http/ (FastAPI + Uvicorn + DTOs Pydantic)" as adapters_http #DBEAFE {
+    component "AdaptadorWebComprador\n(Rutas Comprador)" as in_comprador
+    component "AdaptadorWebOrganizador\n(Rutas Organizador)" as in_organizador
+    component "ReceptorConfirmacionPago\n(Webhook / Confirmación tardía)" as in_webhook
+    component "AdaptadorDemoReloj\n(/api/demo/reloj, solo si\nRELOJ_MODO=controlable)" as in_demo_reloj
+    interface "ControlTiempoDemo\n(Protocolo local, solo modo demo)" as p_demo_reloj
+  }
+  package "scheduler/ (Disparador Temporal)" as adapters_sched #DBEAFE {
+    component "PlanificadorExpiracion\n(Modo sistema periódico)" as in_scheduler
+  }
+}
+
+' ============================================================================
+' 3. BACKEND: NÚCLEO HEXAGONAL (RT-01, PA-01, ADR-001 — 0 DEPENDENCIAS EXTERNAS)
+' ============================================================================
+package "backend/src/core/ (Núcleo Puro — Python 3.12+ stdlib únicamente)" as core #FEFCE8 {
+
+  package "ports/in_/ (Puertos de Entrada — typing.Protocol)" as ports_in #FEF3C7 {
+    interface "RegistrarEventoPort\n(CU-01: crear, editar y consultar)" as p_cu01
+    interface "PublicarEventoPort\n(CU-02)" as p_cu02
+    interface "ConsultarCarteleraPort\n(CU-03)" as p_cu03
+    interface "CrearReservaPort\n(CU-04)" as p_cu04
+    interface "ConsultarDescuentoSIAPort\n(CU-05)" as p_cu05
+    interface "ProcesarPagoPort\n(CU-06)" as p_cu06
+    interface "ProcesarConfirmacionTardiaPort\n(CU-07)" as p_cu07
+    interface "EmitirYEntregarBoletasPort\n(CU-08)" as p_cu08
+    interface "LiberarReservasYCerrarVentasPort\n(CU-09)" as p_cu09
+    interface "CancelarEventoPort\n(CU-10)" as p_cu10
+  }
+
+  package "application/ (Casos de Uso)" as core_app #FEF9C3 {
+    component "RegistrarEvento\n(CU-01)" as uc_01
+    component "PublicarEvento\n(CU-02)" as uc_02
+    component "ConsultarCartelera\n(CU-03)" as uc_03
+    component "CrearReserva\n(CU-04)" as uc_04
+    component "ConsultarDescuentoSIA\n(CU-05)" as uc_05
+    component "ProcesarPago\n(CU-06)" as uc_06
+    component "ProcesarConfirmacionTardia\n(CU-07)" as uc_07
+    component "EmitirYEntregarBoletas\n(CU-08)" as uc_08
+    component "LiberarReservasYCerrarVentas\n(CU-09)" as uc_09
+    component "CancelarEvento\n(CU-10)" as uc_10
+  }
+
+  package "domain/ (Entidades y Objetos de Valor — Ver 01-logica.puml)" as core_domain #FDE68A {
+    component "Organizador, Evento, Localidad,\nComprador, EstadoVinculacionSIA,\nReserva, Pago, Boleta, CodigoQR" as domain_model
+  }
+
+  package "ports/out/ (Puertos de Salida — typing.Protocol)" as ports_out #FEF3C7 {
+    interface "RepositorioEventos" as po_eventos
+    interface "RepositorioReservas\n(incluye datos de Comprador)" as po_reservas
+    interface "RepositorioPagos" as po_pagos
+    interface "RepositorioBoletas" as po_boletas
+    interface "GestorTransacciones" as po_tx
+    interface "PasarelaPago\n(SolicitudCobro, ResultadoPago)" as po_pasarela
+    interface "ServicioMensajeria\n(MensajeNotificacion)" as po_mensajeria
+    interface "ServicioSIA\n(EstadoVinculacionSIA)" as po_sia
+    interface "Reloj\n(ahora -> datetime UTC)" as po_reloj
+    interface "GeneradorCodigoSeguro" as po_codigo
+    interface "GeneradorQR\n(ImagenQR)" as po_qr
+  }
+}
+
+' ============================================================================
+' 4. BACKEND: ADAPTADORES DE SALIDA (DRIVEN ADAPTERS)
+' ============================================================================
+package "backend/src/adapters/out/ (Adaptadores de Salida)" as adapters_out #F1F5F9 {
+
+  package "persistence/ (psycopg v3 + SQL parametrizado, ADR-002)" as out_persistence #E2E8F0 {
+    component "RepositorioEventosPostgres" as ad_repo_eventos
+    component "RepositorioReservasPostgres" as ad_repo_reservas
+    component "RepositorioPagosPostgres" as ad_repo_pagos
+    component "RepositorioBoletasPostgres" as ad_repo_boletas
+    component "GestorTransaccionesPostgres\n(READ COMMITTED, pg_advisory_xact_lock,\nSELECT ... FOR UPDATE)" as ad_tx
+  }
+
+  package "payments/ (PASARELA_PAGO, ADR-004)" as out_payments #E2E8F0 {
+    component "PasarelaSimuladaA\n(simulada_a)" as ad_pasarela_a
+    component "PasarelaSimuladaB\n(simulada_b)" as ad_pasarela_b
+  }
+
+  package "messaging/ (MENSAJERIA_PROVEEDOR, ADR-004)" as out_messaging #E2E8F0 {
+    component "MensajeriaConsola\n(consola)" as ad_msg_consola
+    component "MensajeriaArchivo\n(archivo)" as ad_msg_archivo
+  }
+
+  package "sia/ (SIA_PROVEEDOR, ADR-004)" as out_sia #E2E8F0 {
+    component "SIASimulado\n(simulado)" as ad_sia
+  }
+
+  package "clock/ (RELOJ_MODO, ADR-003)" as out_clock #E2E8F0 {
+    component "RelojSistema\n(sistema — UTC)" as ad_reloj_sys
+    component "RelojControlable\n(controlable — fijar/avanzar)" as ad_reloj_ctrl
+  }
+
+  package "qr/ (ADR-006, ADR-007)" as out_qr #E2E8F0 {
+    component "GeneradorCodigoCSPRNG\n(secrets >= 128 bits)" as ad_codigo
+    component "GeneradorQRLibreria\n(qrcode PNG/SVG Base64)" as ad_qr
+  }
+}
+
+' ============================================================================
+' 5. COMPOSICIÓN, CONFIGURACIÓN, DATOS DEMO Y BASE DE DATOS
+' ============================================================================
+package "backend/src/config/ + Infraestructura de Soporte" as config_pkg #FDF2F8 {
+  component "bootstrap.py (Composition Root)\nLee .env (PASARELA_PAGO, MENSAJERIA_PROVEEDOR,\nSIA_PROVEEDOR, RELOJ_MODO, DATABASE_URL)\ne inyecta adaptadores al núcleo" as bootstrap
+  component "backend/db/migrations/\nEsquema PostgreSQL, CHECK,\nUNIQUE e índice uq_pago_pendiente_reserva" as migrations
+  component "scripts/datos_demo.py\nCarga organizador, eventos, localidades,\ncompradores y SIASimulado (RT-07)" as datos_demo
+}
+
+database "PostgreSQL\n(BD Relacional, ADR-002)" as postgres_db #E0F2FE
+
+' ============================================================================
+' DEPENDENCIAS (REGLA ESTRICTA HACIA ADENTRO — RT-01 / PA-01)
+' ============================================================================
+
+' Frontend -> HTTP Adapters
+api_client --> in_comprador : HTTP/JSON
+api_client --> in_organizador : HTTP/JSON
+api_client --> in_demo_reloj : HTTP/JSON (solo modo demo)
+
+' Driving Adapters -> Input Ports
+in_organizador --> p_cu01
+in_organizador --> p_cu02
+in_organizador --> p_cu10
+
+in_comprador --> p_cu03
+in_comprador --> p_cu04
+in_comprador --> p_cu06
+
+in_webhook --> p_cu07
+
+in_demo_reloj --> p_cu09
+in_demo_reloj --> p_demo_reloj : fija/avanza tiempo
+in_scheduler --> p_cu09
+
+' Use Cases implement Input Ports
+uc_01 ..|> p_cu01
+uc_02 ..|> p_cu02
+uc_03 ..|> p_cu03
+uc_04 ..|> p_cu04
+uc_05 ..|> p_cu05
+uc_06 ..|> p_cu06
+uc_07 ..|> p_cu07
+uc_08 ..|> p_cu08
+uc_09 ..|> p_cu09
+uc_10 ..|> p_cu10
+
+' Orquestación entre casos de uso vía puertos de entrada
+uc_04 --> p_cu05 : calcula tarifa SIA
+uc_06 --> p_cu08 : si pago aprobado
+uc_07 --> p_cu08 : si confirmación tardía válida
+
+' Casos de uso -> Dominio y Puertos de salida
+core_app --> domain_model : usa entidades y reglas
+core_app --> ports_out : depende solo de interfaces
+
+' Adaptadores de salida implementan Puertos de salida (flechas hacia adentro)
+ad_repo_eventos ..|> po_eventos
+ad_repo_reservas ..|> po_reservas
+ad_repo_pagos ..|> po_pagos
+ad_repo_boletas ..|> po_boletas
+ad_tx ..|> po_tx
+
+ad_pasarela_a ..|> po_pasarela
+ad_pasarela_b ..|> po_pasarela
+
+ad_msg_consola ..|> po_mensajeria
+ad_msg_archivo ..|> po_mensajeria
+
+ad_sia ..|> po_sia
+
+ad_reloj_sys ..|> po_reloj
+ad_reloj_ctrl ..|> po_reloj
+ad_reloj_ctrl ..|> p_demo_reloj : protocolo estructural\n(inyectado por bootstrap)
+
+ad_codigo ..|> po_codigo
+ad_qr ..|> po_qr
+
+' Adaptadores de salida que mapean entidades de dominio (nunca al revés;
+' payments, messaging y qr operan vía DTOs en ports/out/: SolicitudCobro,
+' ResultadoPago, MensajeNotificacion e ImagenQR, y CU-08 arma CodigoQR)
+out_persistence ..> domain_model : mapea entidades y registros
+out_messaging ..> domain_model : formatea datos de Boleta
+out_sia ..> domain_model : retorna EstadoVinculacionSIA
+
+' Persistencia -> PostgreSQL y Migraciones
+ad_repo_eventos --> postgres_db : psycopg v3
+ad_repo_reservas --> postgres_db : psycopg v3
+ad_repo_pagos --> postgres_db : psycopg v3
+ad_repo_boletas --> postgres_db : psycopg v3
+ad_tx --> postgres_db : transacciones y bloqueos
+migrations ..> postgres_db : aplica DDL
+
+' Composition Root y Datos Demo
+bootstrap ..> adapters_http : registra routers FastAPI
+bootstrap ..> adapters_sched : configura tarea periódica
+bootstrap ..> core_app : instancia casos de uso
+bootstrap ..> out_persistence : inyecta repositorios y TX
+bootstrap ..> out_payments : selecciona PASARELA_PAGO
+bootstrap ..> out_messaging : selecciona MENSAJERIA_PROVEEDOR
+bootstrap ..> out_sia : selecciona SIA_PROVEEDOR
+bootstrap ..> out_clock : selecciona RELOJ_MODO
+bootstrap ..> out_qr : inyecta generadores
+datos_demo --> postgres_db : pobla BD demo
+datos_demo --> ad_sia : carga estudiantes/egresados
+
+' ============================================================================
+' NOTAS DE TRAZABILIDAD Y VERIFICACIÓN
+' ============================================================================
+note as N_ReglaDependencia
+  **Regla de Dependencia Estricta (RT-01, RT-02, PA-01, EAC-02):**
+  - backend/src/core/ NO importa adapters/, config/, FastAPI, Pydantic, psycopg ni qrcode.
+  - Cambiar PasarelaPago o ServicioMensajeria solo añade un adaptador en adapters/out/
+    y modifica .env / bootstrap.py (0 commits ni cambios en core/).
+  - Verificación estática en PRs (ADR-007): import-linter, ruff (prohíbe datetime.now()
+    y time.time() en core/, ADR-003), mypy y vue-tsc + vite build.
+end note
+
+note as N_UsoPuertos
+  **Uso de puertos de salida por caso de uso:**
+  - CU-01/02: RepositorioEventos
+  - CU-03: RepositorioEventos, RepositorioReservas, RepositorioBoletas, Reloj
+  - CU-04: GestorTransacciones, RepositorioEventos/Reservas/Boletas, ServicioSIA, Reloj
+  - CU-05: ServicioSIA
+  - CU-06: GestorTransacciones, RepositorioEventos/Reservas/Pagos, PasarelaPago, Reloj
+  - CU-07: GestorTransacciones, RepositorioEventos/Reservas/Pagos/Boletas, PasarelaPago, ServicioMensajeria, Reloj
+  - CU-08: RepositorioBoletas, GeneradorCodigoSeguro, GeneradorQR, ServicioMensajeria, Reloj (recibe Reserva, Pago y Comprador desde CU-06/CU-07)
+  - CU-09: RepositorioEventos/Reservas, Reloj
+  - CU-10: GestorTransacciones, RepositorioEventos/Reservas/Pagos/Boletas, PasarelaPago, ServicioMensajeria, Reloj
+end note
+
+@enduml
