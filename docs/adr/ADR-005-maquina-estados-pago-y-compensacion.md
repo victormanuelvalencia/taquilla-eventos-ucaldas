@@ -1,0 +1,38 @@
+# ADR-005: Máquina de estados de Pago, idempotencia y compensación automática
+
+- **Estado:** Propuesto
+- **Fecha:** 27/11/2026
+- **Drivers asociados:** OB-01, OB-04, RN-01, PA-04, EAC-01, EAC-04, SUP-02, SUP-04, CU-06, CU-07, CU-10
+
+## Contexto
+
+Los pagos electrónicos pueden responder `aprobado`, `rechazado` o `pendiente` (`RN-01`). El comprador puede reintentar un pago `rechazado` mientras la reserva siga vigente y el evento no haya iniciado, pero no puede reintentar si hay un pago `pendiente` (`EAC-04`). Además, el plazo de 10 minutos corre incluso con pago `pendiente`, y una confirmación tardía `aprobado` que llegue tras el vencimiento solo puede emitir boletas si aún hay cupo, el evento no ha iniciado y no se viola el tope de 4 boletas; de lo contrario, debe ejecutarse reembolso automático y notificación (`CU-07`). Al cancelar un evento (`CU-10`), todas las compras pagadas deben reembolsarse por la misma pasarela y notificarse.
+
+## Opciones consideradas
+
+| Criterio (Driver) | Opción 1: Máquina de estados en dominio + clave de idempotencia + compensación automática | Opción 2: Confiar el estado únicamente a la pasarela externa | Opción 3: Extender indefinidamente la reserva mientras el pago esté `pendiente` |
+|---|---|---|---|
+| **0% doble cobro (`EAC-04`)** | Alto: el dominio bloquea nuevos intentos si existe un `Pago` `pendiente` o `aprobado`, reforzado por índice único parcial en BD. | Bajo: una segunda petición simultánea podría generar doble cobro antes de sincronizar. | Alto, pero incumple explícitamente `RN-01` (el plazo de 10 minutos debe correr aun con pago `pendiente`). |
+| **Consistencia ante confirmación tardía (`CU-07`, `EAC-01`)** | Alto: procesa eventos duplicados de forma idempotente y revalida atómicamente cupo, hora y tope de 4 boletas antes de emitir o reembolsar. | Riesgo de emitir boletas sin cupo o duplicar reembolsos ante *webhooks* repetidos. | No aplica al incumplir la regla de expiración. |
+| **Cobertura de descuento SIA (`RN-01`, `SUP-04`)** | Reserva el beneficio SIA al crear la reserva (`CU-04`) y lo libera si la reserva vence o el evento se cancela, evitando doble descuento en reservas paralelas. | Propenso a inconsistencias si el descuento se valida solo al final. | Bloquea injustamente el descuento y el cupo de forma indefinida. |
+
+## Decisión
+
+1. **Máquina de estados explícita en la entidad `Pago` (dentro del núcleo):**
+   - Estados válidos: `pendiente`, `rechazado`, `aprobado`, `reembolsado`.
+   - Transiciones permitidas:
+     - `pendiente` -> `aprobado` | `rechazado` | `reembolsado` (cuando una confirmación tardía llega aprobada pero no puede confirmarse).
+     - `aprobado` -> `reembolsado` (únicamente en cancelación de evento `CU-10`).
+     - `rechazado` y `reembolsado` son estados terminales.
+   - Regla de reintento (`CU-06`): solo se permite crear un nuevo `Pago` sobre una `Reserva` si está `vigente`, el evento está `publicado` y no ha iniciado (`reloj.ahora() < evento.fechaInicio`), y no existe ningún `Pago` en estado `pendiente` ni `aprobado`.
+2. **Idempotencia en `CU-07`:** Cada confirmación asíncrona se identifica por `(proveedor_pasarela, referencia_externa)`. Si el `Pago` ya está `aprobado` (con boletas emitidas) o `reembolsado`, el caso de uso responde éxito sin repetir emisión ni reembolso.
+3. **Revalidación atómica y compensación en `CU-07`:** Cuando un pago `pendiente` recibe aprobación tras vencer la reserva, el caso de uso abre la transacción descrita en `ADR-002` y valida: (a) `evento.estado == 'publicado'`, (b) `reloj.ahora() < evento.fecha_inicio`, (c) `cupo_disponible >= reserva.cantidad`, (d) `boletas_pagadas_comprador + cupos_reservas_vigentes_otros + reserva.cantidad <= 4` (sumando reservas vigentes y boletas pagadas conforme a `vision.md`, excluyendo la propia reserva vencida), y (e) si la reserva aplicó descuento SIA, que el comprador no tenga ya otra boleta pagada o reserva vigente con descuento SIA en el mismo evento.
+   - Si todas se cumplen: reactiva y marca la reserva como `confirmada`, cambia el pago a `aprobado` y emite boletas (`CU-08`).
+   - Si alguna falla: solicita `pasarela_pago.solicitar_reembolso(pago)` por la misma pasarela, marca el pago como `reembolsado` y notifica al comprador por `ServicioMensajeria`.
+4. **Reserva del beneficio SIA (`SUP-04`):** El derecho al descuento en 1 boleta por evento se marca ocupado mientras exista una reserva `vigente` o `confirmada` del mismo documento en ese evento, y se libera automáticamente si la reserva vence (`CU-09`) o el evento se cancela (`CU-10`).
+
+## Consecuencias
+
+- **Positivas:** Garantiza 0% de dobles cobros, 100% de compensaciones automáticas ante conflictos tardíos o cancelaciones y evita abuso concurrente del descuento SIA y del tope de 4 boletas (`EAC-01`, `EAC-04`).
+- **Negativas / Trade-offs:** Si una pasarela externa falla temporalmente al procesar un reembolso en `CU-07` o `CU-10`, el adaptador/caso de uso debe registrar el intento fallido en una bitácora de error de compensación (manteniendo los cuatro estados de dominio definidos en el punto 1) para reintento controlado sin perder trazabilidad.
+- **Verificación:** Validación escenario por escenario en `validacion.md` (con pasarelas simuladas y `RelojControlable`) cubriendo reintento tras `rechazado`, reintento bloqueado en `pendiente`, confirmación tardía con cupo, confirmación tardía sin cupo o excediendo el tope de 4 boletas, confirmación tardía tras inicio del evento y cancelación de evento.

@@ -1,0 +1,35 @@
+# ADR-003: Modelado del tiempo mediante el puerto Reloj (sistema y controlable)
+
+- **Estado:** Propuesto
+- **Fecha:** 27/11/2026
+- **Drivers asociados:** OB-04, RT-05, RN-01, PA-03, EAC-03, SUP-05, CU-04, CU-06, CU-07, CU-09
+
+## Contexto
+
+Reglas críticas del negocio dependen del tiempo exacto: vigencia de 10 minutos por reserva (que corre aun con pago `pendiente`), liberación de cupos vencidos y cierre automático de reservas y pagos al llegar la hora de inicio del evento (`RN-01`). `RT-05` exige modelar el tiempo como un puerto `Reloj` con dos implementaciones (reloj del sistema y reloj controlable) y `EAC-03` exige demostrar todos los escenarios temporales en `validacion.md` en menos de 2 minutos sin esperas reales (`SUP-05`).
+
+## Opciones consideradas
+
+| Criterio (Driver) | Opción 1: Puerto `Reloj` inyectado + control por API/panel solo en modo demo | Opción 2: Pasar `fechaActual` como parámetro a cada caso de uso | Opción 3: Modificar el reloj del sistema operativo |
+|---|---|---|---|
+| **Cumplimiento de `RT-05` y `PA-01`** | Total: define explícitamente el puerto `Reloj` en el núcleo con dos adaptadores (`RelojSistema` y `RelojControlable`). | Parcial: ensucia las firmas de todos los casos de uso y delega el control del tiempo a los controladores web. | No cumple `RT-05` y acopla la validación al entorno del SO. |
+| **Testabilidad determinista (`EAC-03`)** | Permite fijar o adelantar minutos en la demo web y en la validación escenario por escenario (`validacion.md`) en segundos. | Facilita pruebas unitarias, pero dificulta simular tiempo consistente en la interfaz web completa (`RT-06`). | Frágil, lento y riesgoso para certificados, logs y BD. |
+| **Seguridad en operación normal** | El adaptador controlable y su ruta/widget de control se deshabilitan por completo si `RELOJ_MODO=sistema`. | Expone un parámetro manipulable si el adaptador HTTP lo recibe del cliente. | No aplica. |
+
+## Decisión
+
+Se define el puerto de salida `Reloj` en `backend/src/core/ports/out/reloj.py` con operación mínima `ahora() -> datetime` (en UTC, formateado a `America/Bogota` solo en presentación):
+
+1. **Dos implementaciones en `backend/src/adapters/out/clock/`:**
+   - `RelojSistema`: retorna la hora real del servidor (`datetime.now(timezone.utc)`).
+   - `RelojControlable`: mantiene un instante o desplazamiento (*offset*) ajustable en memoria/BD con métodos administrativos `fijar(fecha_hora)`, `avanzar_minutos(n)` y `restablecer()`.
+2. **Selección por configuración:** La variable de entorno `RELOJ_MODO` (`sistema` | `controlable`) decide en el *Composition Root* qué adaptador se inyecta. Ningún archivo del núcleo invoca `datetime.now()`, `datetime.utcnow()`, `time.time()` ni `CURRENT_TIMESTAMP` en SQL para reglas de negocio.
+3. **Evaluación consistente de expiración (`CU-09`):**
+   - Cada operación sensible al tiempo (`CU-03`, `CU-04`, `CU-06`, `CU-07`) compara contra `reloj.ahora()` (expiración *lazy* determinista).
+   - Adicionalmente, `CU-09` (`LiberarReservasYCerrarVentas`) se ejecuta periódicamente en modo `sistema` y automáticamente cada vez que el evaluador adelanta el `RelojControlable` desde el panel/endpoint de demostración (`/api/demo/reloj`, montado únicamente cuando `RELOJ_MODO=controlable`).
+
+## Consecuencias
+
+- **Positivas:** 100% de los escenarios temporales (`10 min`, pago `pendiente` vencido, confirmación tardía y cierre a la hora de inicio) se demuestran en menos de 2 minutos sin tocar el núcleo (`EAC-03`).
+- **Negativas / Trade-offs:** Obliga a pasar el instante de `reloj.ahora()` como parámetro explícito a las consultas SQL del adaptador de persistencia en lugar de usar `NOW()` de PostgreSQL.
+- **Verificación:** Revisión en PR y regla estática (`ruff`) que prohíbe `datetime.now()`, `datetime.utcnow()` y `time.time()` dentro de `backend/src/core/`, junto con la ejecución completa de los escenarios temporales en `validacion.md` usando `RELOJ_MODO=controlable`.
