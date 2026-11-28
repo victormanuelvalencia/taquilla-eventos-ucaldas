@@ -47,12 +47,12 @@ Característica: Crear reserva temporal de boletas
     Y registra un monto total de 22500 COP con descuento institucional aplicado del 50%
     Y reduce el cupo disponible de "Platea" a 119 cupos
 
-  Escenario: Redondear al entero en COP más cercano cuando el descuento del SIA produce decimales
+  Escenario: Redondear al entero en COP más cercano con redondeo bancario cuando el descuento del SIA produce decimales
     Dado que la fecha y hora actual es "2026-12-10 14:00"
     Y el evento "Festival de Música Andina" está en estado "publicado" con inicio el "2026-12-15 19:00" y tiene la localidad "Platea" con precio 10002 COP y 100 cupos disponibles
     Y el documento "1053800102" figura en el SIA únicamente como egresado y tiene 0 reservas vigentes y 0 boletas pagadas en ese evento
     Cuando el comprador solicita una reserva de 2 boletas en "Platea" indicando documento "1053800102", correo "egresado@ucaldas.edu.co" y celular "3112223344"
-    Entonces el sistema aplica el 30% de descuento del SIA a 1 boleta redondeando al entero en COP más cercano (7001 COP por esa boleta) y cobra 10002 COP por la segunda boleta
+    Entonces el sistema aplica el 30% de descuento del SIA a 1 boleta mediante redondeo bancario al entero par más cercano en COP (7001 COP por esa boleta) y cobra 10002 COP por la segunda boleta
     Y registra un monto total entero de 17003 COP con descuento institucional aplicado del 30%
 
   Escenario: Crear una reserva temporal en una localidad gratuita de precio cero en COP sin consumir el descuento SIA
@@ -217,13 +217,15 @@ Característica: Crear reserva temporal de boletas
     Entonces el sistema rechaza los tres intentos indicando que el celular debe contener únicamente dígitos numéricos entre 7 y 15 caracteres
     Y no crea ninguna reserva ni modifica los 120 cupos disponibles de "Platea"
 
-  Escenario: Permitir crear reserva con tarifa de público general ante indisponibilidad técnica del SIA
+  Escenario: Permitir crear reserva con tarifa de público general y advertencia explícita ante indisponibilidad técnica del SIA
     Dado que la fecha y hora actual es "2026-12-10 14:00"
     Y el evento "Festival de Música Andina" está en estado "publicado" con inicio el "2026-12-15 19:00" y la localidad "Platea" tiene precio 45000 COP y 120 cupos disponibles
     Y el servicio SIA presenta una falla o indisponibilidad técnica al momento de la consulta
     Cuando el comprador solicita una reserva de 2 boletas en "Platea" indicando documento "1053800101", correo "est@ucaldas.edu.co" y celular "3005551122"
     Entonces el sistema permite la reserva con tarifa de público general sin aplicar descuento SIA
     Y crea la reserva en estado "vigente" con expiración "2026-12-10 14:10" y monto total de 90000 COP
+    Y entrega al comprador una advertencia explícita informando que no fue posible validar su descuento en el SIA y que se aplicó tarifa completa
+    Y no marca como consumido el beneficio de descuento SIA del comprador para ese evento
     Y reduce el cupo disponible de "Platea" a 118 cupos
 
   Escenario: EAC-01 - Garantizar cero sobreventa ante solicitudes concurrentes sobre los últimos cupos disponibles

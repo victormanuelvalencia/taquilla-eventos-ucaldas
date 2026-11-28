@@ -21,7 +21,7 @@
 
 - **ADR-007 (`Propuesto`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica implementar:
-  - El núcleo (`backend/src/core/`) en **Python 3.12+** con librería estándar, empleando `decimal.Decimal` con `quantize(Decimal("1"), rounding=ROUND_HALF_EVEN)` para ejecutar **redondeo bancario al entero par más cercano** en COP (`specs/005-aplicar-descuento-sia/spec.md`, escenarios 6, 7 y 8) sin errores de punto flotante *(nota: al implementar o sincronizar `CU-04`, alinear `specs/004-crear-reserva/plan.md` que indicaba `ROUND_HALF_UP` con este criterio aprobado en `CU-05`)*.
+  - El núcleo (`backend/src/core/`) en **Python 3.12+** con librería estándar, empleando `decimal.Decimal` con `quantize(Decimal("1"), rounding=ROUND_HALF_EVEN)` para ejecutar **redondeo bancario al entero par más cercano** en COP (`specs/005-aplicar-descuento-sia/spec.md`, escenarios 6, 7 y 8) sin errores de punto flotante, criterio unificado con `specs/004-crear-reserva/plan.md`.
   - La propagación de `advertencia_sia` y del detalle del descuento en `AdaptadorWebComprador` (FastAPI + Pydantic) y en el **Módulo Web Comprador** (`Vue 3 + TypeScript + Pinia`) con flujo sin contraseña y tiempos locales `< 2 s` por operación (`EAC-06`).
   - Carga de registros SIA de demostración en `scripts/datos_demo.py` (`RT-07`) y validación escenario por escenario en `validacion.md` (`SUP-05`).
 
@@ -143,4 +143,4 @@ No requiere nuevas tablas ni columnas: reutiliza las columnas `aplico_descuento_
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-05`: las reglas de redondeo bancario (`ROUND_HALF_EVEN`) y advertencia explícita + preservación ante indisponibilidad técnica del SIA quedaron cerradas en `specs/005-aplicar-descuento-sia/spec.md`, y el diseño hexagonal, puerto `ServicioSIA`, inyección por configuración, cobertura del beneficio y stack tecnológico están cubiertos en `ADR-001` a `ADR-005` y `ADR-007`.
 
-*(Nota de proceso de Semana 0: los ADRs permanecen en estado `Propuesto` hasta iniciar la Iteración 1, `docs/arquitectura.md` sigue pendiente de consolidación, y al implementar/actualizar `CU-04` debe alinearse `specs/004-crear-reserva/plan.md` —que indicaba `ROUND_HALF_UP`— y `specs/004-crear-reserva/spec.md` con el redondeo bancario `ROUND_HALF_EVEN` y la advertencia explícita de SIA aprobados en `CU-05`.)*
+*(Nota de proceso de Semana 0: los ADRs permanecen en estado `Propuesto` hasta iniciar la Iteración 1, `docs/arquitectura.md` sigue pendiente de consolidación, y `specs/004-crear-reserva/` ya está alineado con el redondeo bancario `ROUND_HALF_EVEN` y la advertencia explícita de SIA definidos en `CU-05`.)*
