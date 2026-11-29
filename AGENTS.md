@@ -46,5 +46,5 @@ Reglas permanentes del proyecto. Se cargan manualmente al inicio de cada sesión
   - `refactor`: reestructuración de código sin cambiar comportamiento.
   - `chore`: configuración, scripts de datos de demostración, dependencias o infraestructura.
   - `style`: formato o estilo sin cambios de lógica.
-  - Ejemplo: `feat(reserva): [CU-03-T1] validar limite de 4 boletas por comprador`
+  - Ejemplo: `feat(reserva): [CU-04-T01] validar limite de 4 boletas por comprador`
   - Recordar siempre incluir `Closes #<numero-del-issue>` en la descripción del Pull Request correspondiente.

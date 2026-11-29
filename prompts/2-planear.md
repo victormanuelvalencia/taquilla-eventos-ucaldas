@@ -2,7 +2,7 @@
 
 ## Entrada
 
-- `AGENTS.md` y `docs/arquitectura.md`.
+- `AGENTS.md` y `docs/arquitectura.md` (o `docs/vision.md`, `docs/drivers.md`, `docs/adr/` y `docs/vistas/` si aún estamos en Semana 0).
 - `specs/<NNN-nombre>/spec.md`, ya aprobado.
 - Los ADR en `docs/adr/`, la vista de desarrollo y los diagramas de secuencia en `docs/vistas/`.
 

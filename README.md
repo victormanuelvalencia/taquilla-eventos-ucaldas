@@ -6,7 +6,7 @@ Sistema de boletería en línea para los eventos culturales de la Universidad de
 - **Curso:** Arquitectura de Soluciones de Software
 - **Docente:** Johnny Alexander Salazar Cardona
 - **Repositorio:** [victormanuelvalencia/taquilla-eventos-ucaldas](https://github.com/victormanuelvalencia/taquilla-eventos-ucaldas)
-- **Estado del proyecto:** Semana 0 — Visión, drivers arquitectónicos, normas/roles TSPi y 7 ADRs (`Propuesto`) documentados; vistas 4+1 y documento de arquitectura en construcción; código fuente (`backend/` y `frontend/`) por implementar a partir de la Iteración 1.
+- **Estado del proyecto:** Semana 0 — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Propuesto`), vistas lógica (`01-logica.puml`) y de desarrollo (`03-desarrollo.puml`), y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados; vistas restantes (`contexto`, `procesos`, `física` y `secuencias/`), `docs/arquitectura.md`, `docs/USO_IA.md` y `CU-07` a `CU-10` pendientes; código fuente (`backend/` y `frontend/`) por implementar a partir de la Iteración 1.
 
 ---
 
@@ -22,7 +22,7 @@ La arquitectura está diseñada para que la **pasarela de pago**, el **servicio 
 ### Reglas críticas de dominio y alcance
 
 - **Vigencia y cierre de ventas:** cada reserva aparta cupo durante **10 minutos** (el plazo corre aunque el pago esté en estado `pendiente`); las reservas y pagos se bloquean desde la hora exacta de inicio del evento.
-- **Máquina de estados de pago y compensación ([`ADR-005`](docs/adr/ADR-005-maquina-estados-pago-y-compensacion.md)):** estados `pendiente`, `rechazado` (permite reintentar dentro del plazo), `aprobado` y `reembolsado`. Un pago `pendiente` bloquea nuevos intentos para evitar cobros duplicados; si llega una confirmación tardía `aprobado` tras vencer la reserva, se confirma si aún hay cupo, el evento sigue `publicado` sin iniciar y se respeta el tope de 4 boletas (y descuento SIA); de lo contrario, se ejecuta reembolso automático por la misma pasarela y notificación al comprador.
+- **Máquina de estados de pago y compensación ([`ADR-005`](docs/adr/ADR-005-maquina-estados-pago-y-compensacion.md)):** estados `pendiente`, `rechazado` (permite reintentar dentro del plazo), `aprobado` y `reembolsado`. Las reservas de localidades gratuitas (`0 COP`) se confirman directamente sin invocar la pasarela de pago; para pagos electrónicos, un pago `pendiente` bloquea nuevos intentos para evitar cobros duplicados y, si llega una confirmación tardía `aprobado` tras vencer la reserva, se confirma si aún hay cupo, el evento sigue `publicado` sin iniciar y se respeta el tope de 4 boletas (y descuento SIA); de lo contrario, se ejecuta reembolso automático por la misma pasarela y notificación al comprador.
 - **Moneda:** todos los precios se manejan exclusivamente en pesos colombianos (COP).
 - **Fuera de alcance del MVP ([`docs/vision.md`](docs/vision.md)):** cuentas con contraseña para compradores, diseño visual avanzado, integración en producción con el SIA o pasarelas bancarias reales (se usan adaptadores simulados), app móvil o lector físico de QR en puerta, reventa/transferencia de boletas, reservas multi-localidad o multi-evento y suite de pruebas automatizadas (la validación se realiza escenario por escenario en `validacion.md` con reloj controlable y datos de demostración).
 
@@ -102,14 +102,14 @@ taquilla-eventos-ucaldas/
 │   ├── arquitectura.md              # Documento de arquitectura (en construcción)
 │   ├── USO_IA.md                    # Declaración de uso de IA (por diligenciar)
 │   ├── adr/                         # ADR-001 a ADR-007 (estado: Propuesto)
-│   ├── vistas/                      # Vistas 4+1 y secuencias PUML (por construir en Sem. 0)
+│   ├── vistas/                      # 01-logica.puml y 03-desarrollo.puml (faltan restantes y secuencias/)
 │   ├── equipo/
 │   │   ├── normas.md                # Acuerdos y normas firmadas del equipo
 │   │   └── roles.md                 # Roles TSPi y plan de rotación It. 1 / It. 2
 │   └── ceremonias/
 │       ├── iteracion-01/            # Actas de planeación, revisión y retrospectiva (It. 1)
 │       └── iteracion-02/            # Actas de planeación, revisión y retrospectiva (It. 2)
-├── specs/                           # Carpetas NNN-nombre-caso-uso/ (spec, plan, tasks, validacion)
+├── specs/                           # 001 a 006 (spec, plan, tasks); 007 a 010 y validacion.md pendientes
 └── src/                             # Directorio base inicial (reemplazado/organizado en It. 1)
 ```
 
@@ -143,8 +143,9 @@ frontend/                            # Vue 3 + TypeScript + Vite (vue-router + P
 - [Documento de visión](docs/vision.md)
 - [Drivers arquitectónicos y catálogo de casos de uso](docs/drivers.md)
 - [Registros de decisiones de arquitectura (`docs/adr/`)](docs/adr/)
-- [Documento de arquitectura](docs/arquitectura.md) *(en construcción)*
-- [Vistas arquitectónicas 4+1 (`docs/vistas/`)](docs/vistas/) *(por construir en Semana 0)*
+- [Documento de arquitectura](docs/arquitectura.md) *(por diligenciar)*
+- [Vistas arquitectónicas 4+1 (`docs/vistas/`)](docs/vistas/) *(vista lógica [`01-logica.puml`](docs/vistas/01-logica.puml) y de desarrollo [`03-desarrollo.puml`](docs/vistas/03-desarrollo.puml) creadas; faltan contexto, procesos, física y secuencias)*
+- [Especificaciones, planes y tareas SDD (`specs/`)](specs/) *(CU-01 a CU-06 listos para Iteración 1; CU-07 a CU-10 pendientes)*
 - [Normas del equipo](docs/equipo/normas.md) y [Roles TSPi](docs/equipo/roles.md)
 - [Declaración de uso de IA](docs/USO_IA.md) *(por diligenciar)*
 - [Plantillas de prompts SDD (`prompts/`)](prompts/)
@@ -179,9 +180,9 @@ cp .env.example .env
 
 Variables de entorno definidas en [`ADR-003`](docs/adr/ADR-003-puerto-reloj.md) y [`ADR-004`](docs/adr/ADR-004-inyeccion-proveedores-externos.md) para intercambiar adaptadores desde `backend/src/config/bootstrap.py` con **0 modificaciones en `backend/src/core/`**:
 
-- **Pasarela de pago (`PASARELA_PAGO`):** `simulada_a` (`PasarelaSimuladaA`) | `simulada_b` (`PasarelaSimuladaB`).
+- **Pasarela de pago (`PASARELA_PAGO`):** `simulada_a` (`PasarelaSimuladaA`) | `simulada_b` (`PasarelaSimuladaB`), junto con `PASARELA_ESTADO_DEFECTO` (`aprobado` | `rechazado` | `pendiente`) y `PASARELA_SIMULAR_FALLA` (`false` | `true`) para configurar respuestas simuladas en demostraciones sin tocar el núcleo.
 - **Servicio de mensajería (`MENSAJERIA_PROVEEDOR`):** `consola` (`MensajeriaConsola`) | `archivo` (`MensajeriaArchivo`).
-- **Servicio SIA (`SIA_PROVEEDOR`):** `simulado` (`SIASimulado`).
+- **Servicio SIA (`SIA_PROVEEDOR`):** `simulado` (`SIASimulado`), con bandera opcional `SIA_SIMULAR_FALLA` (`false` | `true`) para validar el respaldo a tarifa público general con advertencia explícita.
 - **Reloj (`RELOJ_MODO`):** `sistema` (`RelojSistema`, hora real UTC) | `controlable` (`RelojControlable`, habilita el endpoint `/api/demo/reloj` y el panel de control temporal para validar expiraciones de 10 minutos y cierre de ventas sin esperas reales).
 - **Base de datos PostgreSQL:** cadena de conexión / credenciales configuradas en `.env` para el adaptador en `backend/src/adapters/out/persistence/`.
 

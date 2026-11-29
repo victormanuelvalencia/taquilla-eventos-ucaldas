@@ -268,11 +268,11 @@ note as N_UsoPuertos
   **Uso de puertos de salida por caso de uso:**
   - CU-01/02: RepositorioEventos
   - CU-03: RepositorioEventos, RepositorioReservas, RepositorioBoletas, Reloj
-  - CU-04: GestorTransacciones, RepositorioEventos/Reservas/Boletas, ServicioSIA, Reloj
+  - CU-04: GestorTransacciones, RepositorioEventos/Reservas/Boletas, Reloj (invoca ConsultarDescuentoSIAPort)
   - CU-05: ServicioSIA
-  - CU-06: GestorTransacciones, RepositorioEventos/Reservas/Pagos, PasarelaPago, Reloj
-  - CU-07: GestorTransacciones, RepositorioEventos/Reservas/Pagos/Boletas, PasarelaPago, ServicioMensajeria, Reloj
-  - CU-08: RepositorioBoletas, GeneradorCodigoSeguro, GeneradorQR, ServicioMensajeria, Reloj (recibe Reserva, Pago y Comprador desde CU-06/CU-07)
+  - CU-06: GestorTransacciones, RepositorioEventos/Reservas/Pagos, PasarelaPago, Reloj (invoca EmitirYEntregarBoletasPort)
+  - CU-07: GestorTransacciones, RepositorioEventos/Reservas/Pagos/Boletas, PasarelaPago, ServicioMensajeria, Reloj (invoca EmitirYEntregarBoletasPort)
+  - CU-08: RepositorioBoletas, GeneradorCodigoSeguro, GeneradorQR, ServicioMensajeria, Reloj (recibe Reserva, Pago | None y Comprador desde CU-06/CU-07)
   - CU-09: RepositorioEventos/Reservas, Reloj
   - CU-10: GestorTransacciones, RepositorioEventos/Reservas/Pagos/Boletas, PasarelaPago, ServicioMensajeria, Reloj
 end note

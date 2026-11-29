@@ -66,6 +66,7 @@ package "Núcleo de Dominio (backend/src/core/domain — Python 3.12+ stdlib pur
     +editar_borrador(nombre: str, fecha_hora_inicio: datetime, lugar: str): void
     +agregar_localidad(localidad: Localidad): void
     +actualizar_localidad(localidad: Localidad): void
+    +eliminar_localidad(localidad_id: UUID): void
     +publicar(): void
     +cancelar(): void
     +esta_en_cartelera(ahora: datetime): bool
@@ -143,7 +144,7 @@ package "Núcleo de Dominio (backend/src/core/domain — Python 3.12+ stdlib pur
     +evento_id: UUID
     +localidad_id: UUID
     +reserva_id: UUID
-    +pago_id: UUID
+    +pago_id: UUID | None
     +comprador_documento: str
     +precio_pagado_cop: Decimal
     +tiene_descuento_sia: bool
@@ -172,7 +173,7 @@ package "Núcleo de Dominio (backend/src/core/domain — Python 3.12+ stdlib pur
   Pago ..> EstadoPago
 
   Reserva "1" --> "0..4" Boleta : origina al confirmar >
-  Pago "1" --> "0..4" Boleta : respalda >
+  Pago "0..1" --> "0..4" Boleta : respalda >
   Comprador "1" --> "0..*" Boleta : titular de >
   Evento "1" <-- "0..*" Boleta : emitida para >
   Localidad "1" <-- "0..*" Boleta : asignada a >
@@ -203,9 +204,12 @@ note left of EstadoVinculacionSIA
   **CU-05 / RN-01 / SUP-01 (Descuento SIA):**
   - 50% estudiante, 30% egresado,
     50% si cumple ambos, 0% público general.
-  - Aplica en máximo 1 boleta por evento;
-    reservado mientras exista reserva vigente
-    o confirmada del documento en ese evento.
+  - Redondeo bancario al entero par más cercano
+    (ROUND_HALF_EVEN) en COP sobre 1 boleta.
+  - No se aplica ni consume en localidades de 0 COP
+    ni ante falla técnica del SIA; se reserva mientras
+    exista reserva vigente o confirmada del documento
+    en ese evento.
 end note
 
 note right of Reserva
@@ -235,7 +239,8 @@ end note
 
 note bottom of CodigoQR
   **ADR-006 / EAC-05 (Seguridad de boletas):**
-  - 1 Boleta individual por cada cupo pagado.
+  - 1 Boleta individual por cada cupo pagado
+    (o confirmado sin pago en localidades de 0 COP).
   - Código único, aleatorio CSPRNG (>= 128 bits)
     y no consecutivo, independiente de PK interna.
   - CodigoQR codifica código + evento + localidad.

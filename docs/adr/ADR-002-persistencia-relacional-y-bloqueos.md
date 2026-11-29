@@ -20,12 +20,12 @@ El sistema exige persistencia en una base de datos relacional (`RT-03`) y garant
 
 Se adopta **PostgreSQL** como motor relacional junto con una estrategia de **transacciones ACID con bloqueo pesimista** encapsulada dentro del adaptador de persistencia (`backend/src/adapters/out/persistence/`):
 
-1. **Unidad de trabajo transaccional:** `CU-04` (crear reserva) y `CU-07` (confirmación tardía) se ejecutan dentro de una transacción ACID (`READ COMMITTED`) a través de un puerto `GestorTransacciones` definido en el núcleo.
+1. **Unidad de trabajo transaccional:** `CU-04` (crear reserva), `CU-06` (procesar pago, bloqueando la fila en `reservas` con `SELECT ... FOR UPDATE`) y `CU-07` (confirmación tardía) se ejecutan dentro de una transacción ACID (`READ COMMITTED`) a través de un puerto `GestorTransacciones` definido en el núcleo.
 2. **Orden determinista de bloqueos (prevención de *deadlocks*):**
    - Primero se adquiere un bloqueo transaccional sobre `(evento_id, documento_comprador)` (`pg_advisory_xact_lock`) para serializar compras simultáneas del mismo comprador en distintas localidades del mismo evento y validar el tope acumulado de 4 boletas (`SUP-04`) y el cupo único de descuento SIA.
    - Segundo se bloquea la fila de la localidad con `SELECT ... FROM localidades WHERE id = $1 FOR UPDATE`.
 3. **Cálculo atómico del cupo disponible:** Dentro de la misma transacción se descuentan únicamente reservas con `estado = 'vigente' AND expira_en > ahora` (usando el instante provisto por `Reloj`) y boletas emitidas/confirmadas, verificando `cupo_ocupado + cantidad_solicitada <= aforo`.
-4. **Invariantes defensivas en esquema:** Restricciones `CHECK (aforo > 0)`, `CHECK (precio_cop >= 0)`, `UNIQUE (codigo)` en `boletas`, e índice único parcial `CREATE UNIQUE INDEX uq_pago_pendiente_reserva ON pagos (reserva_id) WHERE estado = 'pendiente'`.
+4. **Invariantes defensivas en esquema:** Restricciones `CHECK (aforo > 0)`, `CHECK (precio_cop >= 0)`, `UNIQUE (codigo)` en `boletas` (con `boletas.pago_id` anulable para confirmar localidades gratuitas de `0 COP` sin pago en pasarela), índice único case-insensitive de localidades por evento (`uq_localidades_evento_nombre_ci`), e índices únicos parciales `CREATE UNIQUE INDEX uq_pago_pendiente_reserva ON pagos (reserva_id) WHERE estado = 'pendiente'`, `uq_pago_aprobado_reserva` (`WHERE estado = 'aprobado'`) y unicidad por `(proveedor_pasarela, referencia_externa)`.
 
 ## Consecuencias
 
