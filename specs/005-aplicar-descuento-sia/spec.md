@@ -1,5 +1,5 @@
 # language: es
-# Traza: CU-05, CU-04, OB-02, OB-04, RN-01, SUP-01, SUP-03, SUP-04, EAC-06, ADR-001, ADR-002, ADR-003, ADR-004, ADR-005, ADR-007
+# Traza: CU-05, CU-04, OB-01, OB-02, OB-04, RN-01, SUP-01, SUP-03, SUP-04, EAC-01, EAC-06, ADR-001, ADR-002, ADR-003, ADR-004, ADR-005, ADR-007
 # Nota de glosario: docs/arquitectura.md está pendiente en Semana 0; se usan los términos de dominio de AGENTS.md, docs/vision.md, docs/drivers.md y docs/vistas/01-logica.puml.
 Característica: Consultar SIA y aplicar descuento institucional
   Como Comprador
@@ -155,6 +155,14 @@ Característica: Consultar SIA y aplicar descuento institucional
     Cuando el comprador intenta solicitar el cálculo de reserva con documento "", con documento "10538A001", con documento "1234" o con documento "1234567890123"
     Entonces el sistema rechaza la solicitud indicando que el documento es obligatorio y debe contener únicamente entre 5 y 12 dígitos numéricos
     Y no consulta ni aplica descuento institucional del SIA
+
+  Escenario: EAC-01 - Garantizar aplicación única del descuento del SIA ante solicitudes concurrentes del mismo comprador
+    Dado que la fecha y hora actual es "2026-12-10 14:00"
+    Y el evento "Festival de Música Andina" está en estado "publicado" con inicio el "2026-12-15 19:00" y tiene las localidades "Platea" (45000 COP, 50 cupos disponibles) y "Balcón" (25000 COP, 50 cupos disponibles)
+    Y el comprador "1053800101" es estudiante en el SIA y tiene 0 reservas vigentes y 0 boletas pagadas en ese evento
+    Cuando el comprador "1053800101" envía simultáneamente 2 solicitudes concurrentes de reserva de 2 boletas cada una, una en "Platea" y otra en "Balcón"
+    Entonces el sistema procesa ambas dentro del tope de 4 boletas aplicando el descuento SIA del 50% únicamente a 1 boleta en una de las dos reservas y tarifa completa (0% de descuento) en la otra reserva
+    Y garantiza que el comprador obtenga como máximo 1 boleta con descuento institucional del SIA por evento bajo concurrencia
 
   Escenario: EAC-06 - Consultar el SIA y aplicar el descuento institucional automáticamente sin contraseña en menos de 2 segundos
     Dado que la fecha y hora actual es "2026-12-10 14:00"

@@ -180,7 +180,7 @@ cp .env.example .env
 
 Variables de entorno definidas en [`ADR-003`](docs/adr/ADR-003-puerto-reloj.md) y [`ADR-004`](docs/adr/ADR-004-inyeccion-proveedores-externos.md) para intercambiar adaptadores desde `backend/src/config/bootstrap.py` con **0 modificaciones en `backend/src/core/`**:
 
-- **Pasarela de pago (`PASARELA_PAGO`):** `simulada_a` (`PasarelaSimuladaA`) | `simulada_b` (`PasarelaSimuladaB`), junto con `PASARELA_ESTADO_DEFECTO` para configurar respuestas simuladas en demostraciones.
+- **Pasarela de pago (`PASARELA_PAGO`):** `simulada_a` (`PasarelaSimuladaA`) | `simulada_b` (`PasarelaSimuladaB`), junto con `PASARELA_ESTADO_DEFECTO` (`aprobado` | `rechazado` | `pendiente`) y `PASARELA_SIMULAR_FALLA` (`false` | `true`) para configurar respuestas simuladas en demostraciones sin tocar el núcleo.
 - **Servicio de mensajería (`MENSAJERIA_PROVEEDOR`):** `consola` (`MensajeriaConsola`) | `archivo` (`MensajeriaArchivo`).
 - **Servicio SIA (`SIA_PROVEEDOR`):** `simulado` (`SIASimulado`), con bandera opcional `SIA_SIMULAR_FALLA` (`false` | `true`) para validar el respaldo a tarifa público general con advertencia explícita.
 - **Reloj (`RELOJ_MODO`):** `sistema` (`RelojSistema`, hora real UTC) | `controlable` (`RelojControlable`, habilita el endpoint `/api/demo/reloj` y el panel de control temporal para validar expiraciones de 10 minutos y cierre de ventas sin esperas reales).
