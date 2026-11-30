@@ -13,7 +13,6 @@
 # Tareas: <NNN> <nombre>
 
 - [ ] <CU-xx>-T01 <Título corto>
-      Estimación: <2 a 4> h
       Archivos: <rutas que se crean o cambian>
       Escenarios: <números de los escenarios de spec.md que atiende>
       Depende de: <<CU-xx>-Tyy o "ninguna">
