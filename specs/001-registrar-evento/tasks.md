@@ -26,7 +26,7 @@
       Depende de: CU-01-T03
       Alcance y calidad: Implementa `RepositorioEventos` con `psycopg` v3 y SQL explícito parametrizado (prevención de inyección SQL), mapeando registros hacia `Organizador`, `Evento` y `Localidad`. En concurrencia local y manejo de errores, ejecuta la persistencia conjunta de `eventos` y `localidades` dentro de transacciones ACID atómicas, filtra consultas por `organizador_id` y traduce violaciones de integridad (`UniqueViolation`, `CheckViolation`, claves foráneas) a excepciones controladas de dominio.
 
-- [ ] CU-01-T05 Implementar adaptador HTTP AdaptadorWebOrganizador y DTOs OpenAPI
+- [X] CU-01-T05 Implementar adaptador HTTP AdaptadorWebOrganizador y DTOs OpenAPI
       Archivos: `backend/src/adapters/in_/__init__.py`, `backend/src/adapters/in_/http/__init__.py`, `backend/src/adapters/in_/http/esquemas_organizador.py`, `backend/src/adapters/in_/http/errores_http.py`, `backend/src/adapters/in_/http/adaptador_web_organizador.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
       Depende de: CU-01-T02
