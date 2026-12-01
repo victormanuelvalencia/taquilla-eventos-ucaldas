@@ -20,7 +20,7 @@
       Depende de: CU-01-T02
       Alcance y calidad: Configura PostgreSQL en `docker-compose.yml`, variables de entorno base en `.env.example` y `backend/pyproject.toml` con dependencias aprobadas (`fastapi`, `uvicorn`, `pydantic`, `psycopg`) más `import-linter` (bloqueando importaciones desde `core/` hacia `adapters/` o librerías externas), `ruff` (prohibiendo `datetime.now`/`datetime.utcnow`/`time.time` en `core/`) y `mypy`. La migración SQL crea `organizadores`, `eventos` y `localidades` con `TIMESTAMPTZ`, `NUMERIC(12, 0)`, restricciones `CHECK` defensivas e índice único `uq_localidades_evento_nombre_ci`.
 
-- [ ] CU-01-T04 Implementar adaptador de persistencia RepositorioEventosPostgres
+- [X] CU-01-T04 Implementar adaptador de persistencia RepositorioEventosPostgres
       Archivos: `backend/src/adapters/__init__.py`, `backend/src/adapters/out/__init__.py`, `backend/src/adapters/out/persistence/__init__.py`, `backend/src/adapters/out/persistence/conexion.py`, `backend/src/adapters/out/persistence/repositorio_eventos_postgres.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
       Depende de: CU-01-T03
