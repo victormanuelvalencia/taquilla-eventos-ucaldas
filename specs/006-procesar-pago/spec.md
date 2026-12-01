@@ -1,6 +1,6 @@
 # language: es
 # Traza: CU-06, CU-08, OB-02, OB-03, OB-04, RT-02, RT-05, RT-06, RN-01, SUP-02, SUP-03, EAC-02, EAC-03, EAC-04, EAC-06, ADR-001, ADR-002, ADR-003, ADR-004, ADR-005, ADR-006, ADR-007
-# Nota de glosario: docs/arquitectura.md está pendiente en Semana 0; se usan los términos de dominio de AGENTS.md, docs/vision.md, docs/drivers.md, docs/adr/ y docs/vistas/01-logica.puml.
+# Nota de glosario: Términos de dominio alineados con AGENTS.md, docs/arquitectura.md, docs/vision.md, docs/drivers.md, docs/adr/ y docs/vistas/01-logica.puml.
 Característica: Procesar y reintentar pago de reserva
   Como Comprador
   Quiero pagar una reserva temporal vigente o reintentar un pago rechazado mediante la pasarela de pago configurada sin crear cuenta ni contraseña

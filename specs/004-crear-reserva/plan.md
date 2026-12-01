@@ -1,13 +1,13 @@
 # Plan: 004 crear-reserva
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, los planes previos `specs/001` a `003` y `specs/004-crear-reserva/spec.md` (`docs/arquitectura.md` continúa en construcción en Semana 0 y `docs/vistas/secuencias/cu04-crear-reserva.puml` aún no existe en `docs/vistas/`).
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, los planes previos `specs/001` a `003` y `specs/004-crear-reserva/spec.md` (`docs/vistas/secuencias/cu04-crear-reserva.puml` aún pendiente de elaboración en `docs/vistas/`).
 
 ## Decisiones que aplican
 
-- **ADR-001 (`Propuesto`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
+- **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
   Implica aislar completamente las entidades e invariantes de comprador y reserva temporal (`Comprador`, `Reserva`, `EstadoReserva`, `Evento`, `Localidad`, `Excepciones`), los puertos (`CrearReservaPort`, `GestorTransacciones`, `RepositorioEventos`, `RepositorioReservas`, `RepositorioBoletas`, `Reloj`) y el caso de uso (`CrearReserva`) dentro de `backend/src/core/`, sin importaciones hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. El adaptador HTTP `AdaptadorWebComprador` y los adaptadores de salida (`GestorTransaccionesPostgres`, repositorios PostgreSQL y `RelojSistema`/`RelojControlable`) se ensamblan exclusivamente en `backend/src/config/bootstrap.py`, garantizando la regla de dependencia verificada con `import-linter`.
 
-- **ADR-002 (`Propuesto`) — Base de datos PostgreSQL y bloqueo pesimista para cero sobreventa:**
+- **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista para cero sobreventa:**
   Implica ejecutar toda la creación de una reserva dentro de una transacción ACID (`READ COMMITTED`) en PostgreSQL mediante `GestorTransaccionesPostgres` (`psycopg` v3 y SQL parametrizado), aplicando estrictamente el orden determinista de bloqueos para evitar *deadlocks* y garantizar `0%` de sobreventa (`EAC-01`, `RI-02`):
   1. Adquirir el bloqueo lógico transaccional `pg_advisory_xact_lock` sobre la clave determinista de `(evento_id, comprador_documento)` para serializar solicitudes concurrentes del mismo comprador entre cualquier localidad del evento (controlando el tope acumulado de 4 boletas y dejando listo el punto de serialización que reutilizará `CU-05` para el descuento único SIA).
   2. Insertar de forma segura o bloquear el registro de `compradores` por `documento` (`INSERT ... ON CONFLICT (documento) DO NOTHING` + `SELECT correo, celular FROM compradores WHERE documento = %s FOR UPDATE`) para validar la consistencia exacta de contacto ante compradores recurrentes.
@@ -15,17 +15,17 @@
   4. Contar atómicamente en la transacción las boletas emitidas y las reservas con `estado = 'vigente' AND expira_en > ahora` (con `ahora` proveniente de `Reloj`, nunca `NOW()` de PostgreSQL), validando `cupo_ocupado + cantidad <= aforo` y `acumulado_comprador + cantidad <= 4`.
   Reutiliza el esquema de `002_reservas_pagos_boletas.sql` (`CU-03-T03`) y añade `003_cu04_compradores_indices.sql` con restricciones `CHECK` de formato en `compradores` e índices por `(evento_id, comprador_documento)` en `reservas` y `boletas`.
 
-- **ADR-003 (`Propuesto`) — Modelado del tiempo mediante el puerto `Reloj`:**
+- **ADR-003 (`Aceptado`) — Modelado del tiempo mediante el puerto `Reloj`:**
   `CU-04` consume `Reloj.ahora() -> datetime` (UTC consciente de zona horaria) sin llamadas a reloj físico en el núcleo (`ruff` prohíbe `datetime.now()`/`time.time()` en `core/`):
   - Verifica cierre automático de ventas (`ahora < evento.fecha_hora_inicio`).
   - Evalúa expiración *lazy* (`expira_en > ahora`) tanto para el cupo ocupado en la localidad como para la liberación automática del tope de 4 boletas al vencer reservas anteriores (incluso con pago `pendiente`).
   - Asigna `creada_en = ahora` y `expira_en = ahora + timedelta(minutes=10)`.
   Permite validar vencimientos de 10 minutos y cierre a la hora de inicio en `< 2 minutos` con `RELOJ_MODO=controlable` y `AdaptadorDemoReloj` (`EAC-03`).
 
-- **ADR-006 (`Propuesto`) — Flujo sin cuentas ni contraseñas:**
+- **ADR-006 (`Aceptado`) — Flujo sin cuentas ni contraseñas:**
   Aplica el recorrido sin registro ni contraseñas (`EAC-06`), identificando al comprador únicamente mediante `documento`, `correo` y `celular`. La generación de `Boleta` y `CodigoQR` queda fuera de `CU-04` (pertenece a `CU-08` tras pago aprobado en `CU-06`/`CU-07`).
 
-- **ADR-007 (`Propuesto`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
+- **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica implementar:
   - El núcleo (`backend/src/core/`) en **Python 3.12+** con librería estándar (`@dataclass`, `typing.Protocol`, `decimal.Decimal`, `datetime`, `timedelta`, `uuid`, `re`).
   - Los endpoints HTTP en **FastAPI + Uvicorn** con DTOs **Pydantic** en `AdaptadorWebComprador`, sin duplicar reglas de negocio y garantizando tiempo de respuesta local `< 2 s` (`EAC-06`).
@@ -132,7 +132,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Flujo
 
-`CU-04` es un caso de uso primario en `docs/drivers.md` (`ESC-01`), aunque su diagrama `docs/vistas/secuencias/cu04-crear-reserva.puml` aún no existe creado en `docs/vistas/` en Semana 0. Siguiendo `docs/vistas/03-desarrollo.puml`, `ADR-002` y `ADR-003`, el flujo base de `CU-04` atraviesa los puertos de entrada y salida de la siguiente manera *(y en `CU-05` se acoplará el cálculo de descuento SIA mediante `ConsultarDescuentoSIAPort` dentro de esta misma transacción)*:
+`CU-04` es un caso de uso primario en `docs/drivers.md` (`ESC-01`), aunque su diagrama `docs/vistas/secuencias/cu04-crear-reserva.puml` aún está pendiente de elaboración en `docs/vistas/`. Siguiendo `docs/vistas/03-desarrollo.puml`, `ADR-002` y `ADR-003`, el flujo base de `CU-04` atraviesa los puertos de entrada y salida de la siguiente manera *(y en `CU-05` se acoplará el cálculo de descuento SIA mediante `ConsultarDescuentoSIAPort` dentro de esta misma transacción)*:
 
 1. El **Comprador** abre un evento publicado en el `Módulo Web Comprador` (`EventoPublicoDetalleView.vue`), elige una localidad y cantidad (`1` a `4`) en `ReservaForm.vue` e ingresa su `documento`, `correo` y `celular` sin crear cuenta ni contraseña.
 2. El `Cliente OpenAPI` envía `POST /api/comprador/reservas` a `AdaptadorWebComprador` (`backend/src/adapters/in_/http/`), que valida la estructura del DTO Pydantic e invoca `CrearReservaPort`.
@@ -180,4 +180,4 @@ Reutiliza `organizadores`, `eventos`, `localidades`, `compradores`, `reservas` y
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-04`: todas las reglas de negocio y validaciones de entrada de reserva quedaron cerradas en `specs/004-crear-reserva/spec.md` sin marcas `[NECESITA ACLARACIÓN]`, las decisiones de estilo hexagonal, bloqueos en PostgreSQL, puerto `Reloj`, flujo sin cuentas y stack FastAPI/Vue 3 están cubiertas en `ADR-001`, `ADR-002`, `ADR-003`, `ADR-006` y `ADR-007`, y todos los componentes coinciden con `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
 
-*(Nota de proceso de Semana 0: los ADRs permanecen en estado `Propuesto` pendientes de consolidación al iniciar la Iteración 1, `docs/arquitectura.md` y `docs/vistas/secuencias/cu04-crear-reserva.puml` continúan pendientes de elaboración en Semana 0, y la implementación de `CU-04` parte sobre la base construida en `CU-01`, `CU-02` y `CU-03`.)*
+*(Nota de actualización: los ADRs y `docs/arquitectura.md` fueron consolidados en estado `Aceptado` el `01/12/2026`; `docs/vistas/secuencias/cu04-crear-reserva.puml` continúa pendiente en Iteración 1, y la implementación de `CU-04` parte sobre la base construida en `CU-01`, `CU-02` y `CU-03`.)*

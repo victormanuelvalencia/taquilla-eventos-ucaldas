@@ -1,7 +1,7 @@
 # ADR-006: Generación segura de boletas con código QR y flujo sin cuentas de usuario
 
-- **Estado:** Propuesto
-- **Fecha:** 27/11/2026
+- **Estado:** Aceptado
+- **Fecha:** 27/11/2026 *(aceptado el 01/12/2026)*
 - **Drivers asociados:** OB-02, OB-04, RN-01, PA-06, EAC-05, EAC-06, SUP-04, CU-08
 
 ## Contexto
@@ -18,11 +18,12 @@ Cada cupo pagado debe emitir una `Boleta` individual con un código único, alea
 
 ## Decisión
 
-1. **Identificador público de `Boleta`:** Se genera mediante el puerto `GeneradorCodigoSeguro` implementado con generador criptográfico del entorno (`CSPRNG`, mínimo 128 bits de entropía codificados en Base32/hex en bloques legibles sin caracteres ambiguos, por ejemplo `UCAL-9F4K-2M8X-7Q3P-W6R1`), independiente de la llave primaria interna de la base de datos y protegido por restricción `UNIQUE` en PostgreSQL.
-2. **Generación de `CodigoQR`:** Se abstrae tras el puerto `GeneradorQR` (`generar_imagen(contenido) -> ImagenQR` en formato PNG/SVG Base64). El contenido del QR encapsula el código único de la boleta junto con el identificador de evento/localidad para verificación unívoca de la boleta digital (el control de ingreso o escaneo físico en puerta queda fuera de alcance según `vision.md`).
+1. **Identificador público de `Boleta`:** Se genera mediante el puerto `GeneradorCodigoSeguro` (`GeneradorCodigoCSPRNG` en `backend/src/adapters/out/qr/`) implementado con `secrets` (`CSPRNG`, mínimo 128 bits de entropía codificados en Base32/hex en bloques legibles sin caracteres ambiguos, por ejemplo `UCAL-9F4K-2M8X-7Q3P-W6R1`), independiente de la llave primaria interna de la base de datos y protegido por restricción `UNIQUE` en PostgreSQL.
+2. **Generación de `CodigoQR`:** Se abstrae tras el puerto `GeneradorQR` (`GeneradorQRLibreria` en `backend/src/adapters/out/qr/`, `generar_imagen(contenido) -> ImagenQR` en formato PNG/SVG Base64). El contenido del QR encapsula el código único de la boleta junto con el identificador de evento/localidad para verificación unívoca de la boleta digital (el control de ingreso o escaneo físico en puerta queda fuera de alcance según `vision.md`).
 3. **Flujo de entrega sin contraseñas:**
-   - Al aprobarse el pago (`CU-06` o `CU-07`), `CU-08` genera una `Boleta` y un `CodigoQR` por cada cupo pagado, los persiste y los envía a través de `ServicioMensajeria` al correo/celular del comprador.
-   - Si la aprobación es síncrona en `CU-06`, la respuesta de confirmación muestra de inmediato en la interfaz web las boletas con sus imágenes `CodigoQR` listas para descargar o guardar, sin requerir inicio de sesión.
+   - El comprador se identifica únicamente mediante `documento` (`5` a `12` dígitos), `correo` válido y `celular` (`7` a `15` dígitos), validando coincidencia exacta de contacto cuando el documento ya existe en `compradores` (`CU-04`).
+   - Al aprobarse el pago (`CU-06` o `CU-07`) o confirmarse una reserva gratuita de `0 COP` (`pago = None`, con `boletas.pago_id` anulable en PostgreSQL), `CU-08` (`EmitirYEntregarBoletasPort`, invocado en fase post-*commit*) genera una `Boleta` y un `CodigoQR` por cada cupo confirmado, los persiste y los envía a través de `ServicioMensajeria` al correo/celular del comprador.
+   - Si la confirmación es síncrona en `CU-06`, la respuesta muestra de inmediato en la interfaz web las boletas con sus imágenes `CodigoQR` listas para descargar o guardar, sin requerir inicio de sesión.
 
 ## Consecuencias
 

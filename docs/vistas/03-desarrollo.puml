@@ -151,7 +151,7 @@ package "backend/src/adapters/out/ (Adaptadores de Salida)" as adapters_out #F1F
 ' ============================================================================
 package "backend/src/config/ + Infraestructura de Soporte" as config_pkg #FDF2F8 {
   component "bootstrap.py (Composition Root)\nLee .env (PASARELA_PAGO, MENSAJERIA_PROVEEDOR,\nSIA_PROVEEDOR, RELOJ_MODO, DATABASE_URL)\ne inyecta adaptadores al núcleo" as bootstrap
-  component "backend/db/migrations/\nEsquema PostgreSQL, CHECK,\nUNIQUE e índice uq_pago_pendiente_reserva" as migrations
+  component "backend/db/migrations/\nEsquema PostgreSQL, CHECK,\nUNIQUE e índices parciales de pagos" as migrations
   component "scripts/datos_demo.py\nCarga organizador, eventos, localidades,\ncompradores y SIASimulado (RT-07)" as datos_demo
 }
 
@@ -260,8 +260,8 @@ note as N_ReglaDependencia
   - backend/src/core/ NO importa adapters/, config/, FastAPI, Pydantic, psycopg ni qrcode.
   - Cambiar PasarelaPago o ServicioMensajeria solo añade un adaptador en adapters/out/
     y modifica .env / bootstrap.py (0 commits ni cambios en core/).
-  - Verificación estática en PRs (ADR-007): import-linter, ruff (prohíbe datetime.now()
-    y time.time() en core/, ADR-003), mypy y vue-tsc + vite build.
+  - Verificación estática en PRs (ADR-007): import-linter, ruff (prohíbe datetime.now(),
+    datetime.utcnow(), time.time() y time.monotonic() en core/, ADR-003), mypy y vue-tsc + vite build.
 end note
 
 note as N_UsoPuertos
