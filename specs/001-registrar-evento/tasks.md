@@ -8,7 +8,7 @@
       Depende de: ninguna
       Alcance y calidad: Modela `EstadoEvento` (`borrador`, `publicado`, `cancelado`), `Organizador`, `Localidad` y `Evento` en Python 3.12+ stdlib pura (0 dependencias externas ni llamadas a reloj del sistema; `fecha_hora_inicio` en UTC consciente de zona horaria según `ADR-003`). Define excepciones de dominio puras para manejo de errores, valida campos obligatorios no vacíos, `aforo > 0`, `precio_cop` entero `>= 0` en COP, unicidad case-insensitive tras recorte de espacios para nombres de localidad, permite borradores sin localidades o sin fecha futura e impide toda modificación en estado `publicado` o `cancelado`.
 
-- [ ] CU-01-T02 Crear puertos y caso de uso RegistrarEvento en el núcleo
+- [X] CU-01-T02 Crear puertos y caso de uso RegistrarEvento en el núcleo
       Archivos: `backend/src/core/ports/__init__.py`, `backend/src/core/ports/in_/__init__.py`, `backend/src/core/ports/in_/registrar_evento_port.py`, `backend/src/core/ports/out/__init__.py`, `backend/src/core/ports/out/repositorio_eventos.py`, `backend/src/core/application/__init__.py`, `backend/src/core/application/registrar_evento.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
       Depende de: CU-01-T01
