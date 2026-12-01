@@ -27,6 +27,16 @@ def _normalizar_nombre_localidad(nombre: str) -> str:
     return nombre.strip().lower()
 
 
+def _validar_fecha_hora_utc(instante: datetime, mensaje_error: str) -> datetime:
+    if (
+        not isinstance(instante, datetime)
+        or instante.tzinfo is None
+        or instante.utcoffset() is None
+    ):
+        raise ValidacionDominioError(mensaje_error)
+    return instante.astimezone(timezone.utc)
+
+
 def _validar_datos_generales(
     nombre: str,
     fecha_hora_inicio: datetime,
@@ -43,16 +53,12 @@ def _validar_datos_generales(
             f"Los campos obligatorios del evento no pueden estar vacíos ({detalle})."
         )
 
-    if (
-        not isinstance(fecha_hora_inicio, datetime)
-        or fecha_hora_inicio.tzinfo is None
-        or fecha_hora_inicio.utcoffset() is None
-    ):
-        raise ValidacionDominioError(
-            "La fecha y hora de inicio del evento debe incluir zona horaria (UTC)."
-        )
+    fecha_hora_utc = _validar_fecha_hora_utc(
+        fecha_hora_inicio,
+        "La fecha y hora de inicio del evento debe incluir zona horaria (UTC).",
+    )
 
-    return nombre.strip(), fecha_hora_inicio.astimezone(timezone.utc), lugar.strip()
+    return nombre.strip(), fecha_hora_utc, lugar.strip()
 
 
 @dataclass
@@ -113,6 +119,21 @@ class Evento:
         self._verificar_editable_en_borrador()
         indice = self._buscar_indice_localidad(localidad_id)
         self.localidades.pop(indice)
+
+    def esta_en_cartelera(self, ahora: datetime) -> bool:
+        """Indica si el evento está publicado y aún no alcanza su hora de inicio."""
+        return self._esta_publicado_antes_de_inicio(ahora)
+
+    def esta_abierto_para_ventas(self, ahora: datetime) -> bool:
+        """Indica si el evento está publicado y abierto para reservas y pagos."""
+        return self._esta_publicado_antes_de_inicio(ahora)
+
+    def _esta_publicado_antes_de_inicio(self, ahora: datetime) -> bool:
+        ahora_utc = _validar_fecha_hora_utc(
+            ahora,
+            "La fecha y hora actual debe incluir zona horaria (UTC).",
+        )
+        return self.estado == EstadoEvento.publicado and ahora_utc < self.fecha_hora_inicio
 
     def _validar_localidades_iniciales(self, localidades: list[Localidad]) -> list[Localidad]:
         if not isinstance(localidades, (list, tuple)):

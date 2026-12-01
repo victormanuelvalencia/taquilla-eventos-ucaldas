@@ -39,3 +39,13 @@ class LocalidadNoEncontradaError(RecursoNoEncontradoError):
 
 class EventoNoPerteneceAOrganizadorError(ErrorDominio):
     """Se lanza cuando un organizador intenta consultar o editar un evento ajeno."""
+
+
+class EventoNoDisponibleEnCarteleraError(RecursoNoEncontradoError):
+    """Se lanza cuando un evento no existe o no está disponible en la cartelera pública."""
+
+    def __init__(
+        self,
+        mensaje: str = "El evento no está disponible en la cartelera pública.",
+    ) -> None:
+        super().__init__(mensaje)

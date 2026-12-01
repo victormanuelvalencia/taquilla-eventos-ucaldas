@@ -7,6 +7,14 @@ from uuid import UUID
 from .excepciones import ValidacionDominioError
 
 
+def _validar_entero_no_negativo(valor: int, nombre_campo: str) -> int:
+    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:
+        raise ValidacionDominioError(
+            f"El valor de '{nombre_campo}' debe ser un número entero mayor o igual a cero."
+        )
+    return valor
+
+
 @dataclass
 class Localidad:
     """Representa una localidad de un evento con aforo positivo y precio entero en COP."""
@@ -46,3 +54,23 @@ class Localidad:
             )
         if self.precio_cop != self.precio_cop.to_integral_value():
             raise ValidacionDominioError("El precio en COP debe ser un número entero sin decimales.")
+
+    def calcular_cupo_disponible(
+        self,
+        reservados_vigentes: int,
+        boletas_emitidas: int,
+    ) -> int:
+        """Calcula los cupos disponibles sin retornar valores negativos."""
+        _validar_entero_no_negativo(reservados_vigentes, "reservados_vigentes")
+        _validar_entero_no_negativo(boletas_emitidas, "boletas_emitidas")
+        disponible = self.aforo - reservados_vigentes - boletas_emitidas
+        return max(0, disponible)
+
+    def tiene_cupo(self, cantidad: int, cupos_ocupados: int) -> bool:
+        """Indica si la localidad dispone de cupo suficiente para la cantidad solicitada."""
+        if isinstance(cantidad, bool) or not isinstance(cantidad, int) or cantidad <= 0:
+            raise ValidacionDominioError(
+                "La cantidad de boletas solicitada debe ser un número entero mayor que cero."
+            )
+        _validar_entero_no_negativo(cupos_ocupados, "cupos_ocupados")
+        return self.calcular_cupo_disponible(cupos_ocupados, 0) >= cantidad
