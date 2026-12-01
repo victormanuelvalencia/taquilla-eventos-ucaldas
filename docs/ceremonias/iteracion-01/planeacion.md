@@ -113,3 +113,5 @@ Las 40 tareas (`#46`–`#85`) corresponden 1:1 con el `tasks.md` de cada especif
 ## Compromiso
 
 Todos los integrantes revisaron el plan, los roles TSPi vigentes (con doble asignación de Gerente de soporte en `@victormanuelvalencia` y rotación prevista el 05/12/2026) y están de acuerdo con él.
+
+
