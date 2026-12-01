@@ -1,6 +1,6 @@
 # Tareas: 001 registrar-evento
 
-> **Referencia:** Descomposición de [`specs/001-registrar-evento/spec.md`](spec.md) y [`specs/001-registrar-evento/plan.md`](plan.md). Al ser el primer caso de uso del proyecto, incluye el andamiaje base definido en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007` (9 tareas de 2 a 4 horas ordenadas de adentro hacia afuera).
+> **Referencia:** Descomposición de [`specs/001-registrar-evento/spec.md`](spec.md) y [`specs/001-registrar-evento/plan.md`](plan.md). Al ser el primer caso de uso del proyecto, incluye el andamiaje base definido en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007` (9 tareas ordenadas de adentro hacia afuera).
 
 - [X] CU-01-T01 Definir entidades e invariantes de dominio para eventos en borrador
       Archivos: `backend/src/__init__.py`, `backend/src/core/__init__.py`, `backend/src/core/domain/__init__.py`, `backend/src/core/domain/excepciones.py`, `backend/src/core/domain/organizador.py`, `backend/src/core/domain/localidad.py`, `backend/src/core/domain/evento.py`
@@ -14,7 +14,7 @@
       Depende de: CU-01-T01
       Alcance y calidad: Define los puertos `RegistrarEventoPort` (`typing.Protocol` con estructuras de entrada/salida en Python estándar, sin Pydantic) y `RepositorioEventos` (`typing.Protocol`), e implementa `RegistrarEvento`. En seguridad y manejo de errores, verifica existencia de organizador/evento/localidad (escenarios 19 y 20), valida estrictamente la propiedad (`evento.organizador_id == organizador_id`) antes de consultar detalle o editar (escenario 21), delega reglas al dominio y persiste únicamente mediante `RepositorioEventos`.
 
-- [ ] CU-01-T03 Configurar entorno Docker PostgreSQL, migración inicial y herramientas del backend
+- [X] CU-01-T03 Configurar entorno Docker PostgreSQL, migración inicial y herramientas del backend
       Archivos: `.gitignore`, `.env.example`, `docker-compose.yml`, `backend/pyproject.toml`, `backend/db/migrations/001_esquema_inicial.sql`
       Escenarios: 1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18
       Depende de: CU-01-T02

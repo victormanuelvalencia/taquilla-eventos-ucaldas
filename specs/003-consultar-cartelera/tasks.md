@@ -1,6 +1,6 @@
 # Tareas: 003 consultar-cartelera
 
-> **Referencia:** Descomposición de [`specs/003-consultar-cartelera/spec.md`](spec.md) y [`specs/003-consultar-cartelera/plan.md`](plan.md). Se construye sobre la base modular de dominio, persistencia, composition root y frontend establecida en `001-registrar-evento` (`CU-01`), organizada en 7 tareas de 2 a 4 horas ordenadas de adentro hacia afuera.
+> **Referencia:** Descomposición de [`specs/003-consultar-cartelera/spec.md`](spec.md) y [`specs/003-consultar-cartelera/plan.md`](plan.md). Se construye sobre la base modular de dominio, persistencia, composition root y frontend establecida en `001-registrar-evento` (`CU-01`), organizada en 7 tareas ordenadas de adentro hacia afuera.
 
 - [ ] CU-03-T01 Implementar reglas de cartelera y cálculo de cupo disponible en el dominio
       Archivos: `backend/src/core/domain/excepciones.py`, `backend/src/core/domain/evento.py`, `backend/src/core/domain/localidad.py`
