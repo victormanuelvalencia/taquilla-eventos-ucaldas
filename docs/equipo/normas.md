@@ -16,7 +16,7 @@ Todas las reuniones se realizan de forma virtual mediante **Google Meet**, garan
 | **Ceremonias de iteración** | Semanal (planeación, revisión y retrospectiva) | 45 a 60 minutos | Planificar ítems, validar entregables, evaluar métricas y definir mejoras de proceso. |
 
 ## 3. Dedicación y gestión del tiempo
-* **Capacidad estimada:** Se proyectan **36 horas** para el desarrollo, distribuidas en **30 horas de trabajo efectivo** y **6 horas de reserva** destinadas exclusivamente a atender imprevistos.
+* **Capacidad estimada:** Se proyectan **36 horas por iteración** para el desarrollo del equipo, distribuidas en **30 horas de trabajo efectivo** (comprometibles en *sub-issues*) y **6 horas de reserva** destinadas exclusivamente a atender imprevistos.
 * **Ritmo diario:** Se espera una dedicación aproximada de **2 horas diarias** por integrante.
 * **Días de descanso:** Los domingos no se trabaja en el proyecto, salvo que sea estrictamente necesario para cumplir con una entrega crítica.
 * **Flexibilidad y reposición:** Si un integrante no puede trabajar un día debido a un imprevisto, podrá reponer esas horas en otro día que le resulte cómodo, siempre que no afecte los compromisos de la iteración.
