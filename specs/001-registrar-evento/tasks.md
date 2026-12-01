@@ -32,7 +32,7 @@
       Depende de: CU-01-T02
       Alcance y calidad: Define DTOs Pydantic y el router FastAPI (`AdaptadorWebOrganizador`) para listar organizadores, crear evento en borrador, listar eventos propios, consultar detalle, editar borrador y agregar/editar/eliminar localidades invocando exclusivamente `RegistrarEventoPort`. En seguridad y manejo de errores, rechaza estrictamente precios decimales en COP sin truncamiento silencioso, convierte fecha/hora `America/Bogota` ↔ UTC, exige el identificador de organizador seleccionado y mapea excepciones de dominio a HTTP (`400`/`422`, `403`, `404`, `409`).
 
-- [ ] CU-01-T06 Implementar Composition Root, script de datos demo y guía de arranque
+- [X] CU-01-T06 Implementar Composition Root, script de datos demo y guía de arranque
       Archivos: `backend/src/config/__init__.py`, `backend/src/config/bootstrap.py`, `scripts/__init__.py`, `scripts/datos_demo.py`, `README.md`
       Escenarios: 1, 4, 21, 22, 23, 24, 25
       Depende de: CU-01-T04, CU-01-T05
