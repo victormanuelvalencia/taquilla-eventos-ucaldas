@@ -1,0 +1,100 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "taquilla-eventos-ucaldas-backend"
+version = "0.1.0"
+description = "Backend de boletería para eventos culturales universitarios (Taquilla Eventos UCaldas)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.30.0,<1.0.0",
+    "pydantic>=2.9.0,<3.0.0",
+    "psycopg[binary]>=3.2.0,<4.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "import-linter>=2.1,<3.0",
+    "ruff>=0.7.0,<1.0.0",
+    "mypy>=1.13.0,<2.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.importlinter]
+root_package = "src"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Regla de dependencia hexagonal: el núcleo no depende de adaptadores, configuración ni librerías externas"
+type = "forbidden"
+source_modules = [
+    "src.core",
+]
+forbidden_modules = [
+    "src.**",
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+    "starlette",
+    "psycopg",
+    "qrcode",
+    "dotenv",
+    "anyio",
+]
+
+[[tool.importlinter.contracts]]
+name = "Aislamiento interno del núcleo: domain no importa ports ni application"
+type = "forbidden"
+source_modules = [
+    "src.core.domain",
+]
+forbidden_modules = [
+    "src.core.ports",
+    "src.core.application",
+]
+
+[[tool.importlinter.contracts]]
+name = "Aislamiento interno del núcleo: ports no importa application"
+type = "forbidden"
+source_modules = [
+    "src.core.ports",
+]
+forbidden_modules = [
+    "src.core.application",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 110
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "TID251"]
+ignore = ["UP017"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now".msg = "Prohibido en core/ (ADR-003): usar el puerto Reloj.ahora()."
+"datetime.datetime.utcnow".msg = "Prohibido en core/ (ADR-003): usar el puerto Reloj.ahora()."
+"time.time".msg = "Prohibido en core/ (ADR-003): usar el puerto Reloj.ahora()."
+"time.monotonic".msg = "Prohibido en core/ (ADR-003): usar el puerto Reloj.ahora()."
+
+[tool.ruff.lint.per-file-ignores]
+"!**/src/core/**/*.py" = ["TID251"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+strict = true
+warn_unused_configs = true
+disallow_any_generics = true
+warn_return_any = true
+warn_unreachable = true
+pretty = true

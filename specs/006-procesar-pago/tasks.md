@@ -1,6 +1,6 @@
 # Tareas: 006 procesar-pago
 
-> **Referencia:** Descomposición de [`specs/006-procesar-pago/spec.md`](spec.md) y [`specs/006-procesar-pago/plan.md`](plan.md). Se construye sobre la base modular de dominio, persistencia transaccional, reloj y módulo comprador establecida en `CU-01` a `CU-05`, organizada en 7 tareas de 3 a 4 horas ordenadas de adentro hacia afuera.
+> **Referencia:** Descomposición de [`specs/006-procesar-pago/spec.md`](spec.md) y [`specs/006-procesar-pago/plan.md`](plan.md). Se construye sobre la base modular de dominio, persistencia transaccional, reloj y módulo comprador establecida en `CU-01` a `CU-05`, organizada en 7 tareas ordenadas de adentro hacia afuera.
 
 - [ ] CU-06-T01 Implementar máquina de estados de `Pago`, confirmación en `Reserva` y excepciones de pago en el dominio
       Archivos: `backend/src/core/domain/__init__.py`, `backend/src/core/domain/excepciones.py`, `backend/src/core/domain/pago.py`, `backend/src/core/domain/reserva.py`
