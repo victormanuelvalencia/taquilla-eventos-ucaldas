@@ -1,0 +1,186 @@
+"""Entidad Evento, enumeración EstadoEvento y reglas de gestión en borrador."""
+
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from enum import StrEnum
+from uuid import UUID
+
+from .excepciones import (
+    ConflictoDominioError,
+    EventoNoEditableError,
+    LocalidadNoEncontradaError,
+    NombreLocalidadDuplicadoError,
+    ValidacionDominioError,
+)
+from .localidad import Localidad
+
+
+class EstadoEvento(StrEnum):
+    """Estados del ciclo de vida de un evento cultural."""
+
+    borrador = "borrador"
+    publicado = "publicado"
+    cancelado = "cancelado"
+
+
+def _normalizar_nombre_localidad(nombre: str) -> str:
+    return nombre.strip().lower()
+
+
+def _validar_datos_generales(
+    nombre: str,
+    fecha_hora_inicio: datetime,
+    lugar: str,
+) -> tuple[str, datetime, str]:
+    campos_vacios: list[str] = []
+    if not isinstance(nombre, str) or not nombre.strip():
+        campos_vacios.append("nombre")
+    if not isinstance(lugar, str) or not lugar.strip():
+        campos_vacios.append("lugar")
+    if campos_vacios:
+        detalle = ", ".join(campos_vacios)
+        raise ValidacionDominioError(
+            f"Los campos obligatorios del evento no pueden estar vacíos ({detalle})."
+        )
+
+    if (
+        not isinstance(fecha_hora_inicio, datetime)
+        or fecha_hora_inicio.tzinfo is None
+        or fecha_hora_inicio.utcoffset() is None
+    ):
+        raise ValidacionDominioError(
+            "La fecha y hora de inicio del evento debe incluir zona horaria (UTC)."
+        )
+
+    return nombre.strip(), fecha_hora_inicio.astimezone(timezone.utc), lugar.strip()
+
+
+@dataclass
+class Evento:
+    """Representa un evento cultural con sus localidades y ciclo de vida."""
+
+    id: UUID
+    organizador_id: UUID
+    nombre: str
+    fecha_hora_inicio: datetime
+    lugar: str
+    estado: EstadoEvento = EstadoEvento.borrador
+    localidades: list[Localidad] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, UUID):
+            raise ValidacionDominioError("El identificador del evento debe ser un UUID válido.")
+        if not isinstance(self.organizador_id, UUID):
+            raise ValidacionDominioError("El identificador del organizador debe ser un UUID válido.")
+        if not isinstance(self.estado, EstadoEvento):
+            raise ValidacionDominioError("El estado del evento no es válido.")
+
+        self.nombre, self.fecha_hora_inicio, self.lugar = _validar_datos_generales(
+            self.nombre,
+            self.fecha_hora_inicio,
+            self.lugar,
+        )
+        self.localidades = self._validar_localidades_iniciales(self.localidades)
+
+    def editar_borrador(self, nombre: str, fecha_hora_inicio: datetime, lugar: str) -> None:
+        """Actualiza los datos generales del evento únicamente si está en estado borrador."""
+        self._verificar_editable_en_borrador()
+        self.nombre, self.fecha_hora_inicio, self.lugar = _validar_datos_generales(
+            nombre,
+            fecha_hora_inicio,
+            lugar,
+        )
+
+    def agregar_localidad(self, localidad: Localidad) -> None:
+        """Agrega una localidad nueva al evento únicamente si está en estado borrador."""
+        self._verificar_editable_en_borrador()
+        self._validar_localidad_para_evento(localidad)
+        if any(existente.id == localidad.id for existente in self.localidades):
+            raise ConflictoDominioError("Ya existe una localidad con ese identificador en el evento.")
+        self._asegurar_nombre_localidad_unico(localidad.nombre)
+        self.localidades.append(localidad)
+
+    def actualizar_localidad(self, localidad: Localidad) -> None:
+        """Actualiza una localidad existente del evento únicamente si está en estado borrador."""
+        self._verificar_editable_en_borrador()
+        self._validar_localidad_para_evento(localidad)
+        indice = self._buscar_indice_localidad(localidad.id)
+        self._asegurar_nombre_localidad_unico(localidad.nombre, ignorar_id=localidad.id)
+        self.localidades[indice] = localidad
+
+    def eliminar_localidad(self, localidad_id: UUID) -> None:
+        """Elimina una localidad existente del evento únicamente si está en estado borrador."""
+        self._verificar_editable_en_borrador()
+        indice = self._buscar_indice_localidad(localidad_id)
+        self.localidades.pop(indice)
+
+    def _validar_localidades_iniciales(self, localidades: list[Localidad]) -> list[Localidad]:
+        if not isinstance(localidades, (list, tuple)):
+            raise ValidacionDominioError("Las localidades del evento deben ser una lista válida.")
+
+        validadas: list[Localidad] = []
+        nombres_vistos: set[str] = set()
+        ids_vistos: set[UUID] = set()
+
+        for localidad in localidades:
+            self._validar_localidad_para_evento(localidad)
+            if localidad.id in ids_vistos:
+                raise ConflictoDominioError(
+                    "No se permiten identificadores de localidad repetidos en el mismo evento."
+                )
+            clave_nombre = _normalizar_nombre_localidad(localidad.nombre)
+            if clave_nombre in nombres_vistos:
+                raise NombreLocalidadDuplicadoError(
+                    "No se permiten nombres de localidad repetidos en el mismo evento."
+                )
+            ids_vistos.add(localidad.id)
+            nombres_vistos.add(clave_nombre)
+            validadas.append(localidad)
+
+        return validadas
+
+    def _verificar_editable_en_borrador(self) -> None:
+        if self.estado == EstadoEvento.borrador:
+            return
+        if self.estado == EstadoEvento.publicado:
+            raise EventoNoEditableError(
+                "Un evento en estado 'publicado' no puede editarse y sus localidades son "
+                "inmutables; solo se pueden editar eventos en estado 'borrador'."
+            )
+        if self.estado == EstadoEvento.cancelado:
+            raise EventoNoEditableError(
+                "Un evento en estado 'cancelado' no puede editarse; solo se pueden editar "
+                "eventos en estado 'borrador'."
+            )
+        raise EventoNoEditableError("Solo se pueden editar eventos en estado 'borrador'.")
+
+    def _validar_localidad_para_evento(self, localidad: Localidad) -> None:
+        if not isinstance(localidad, Localidad):
+            raise ValidacionDominioError("La localidad proporcionada no es válida.")
+        localidad.validar_invariantes()
+        if localidad.evento_id != self.id:
+            raise ValidacionDominioError(
+                "La localidad no corresponde al identificador de este evento."
+            )
+
+    def _buscar_indice_localidad(self, localidad_id: UUID) -> int:
+        if not isinstance(localidad_id, UUID):
+            raise ValidacionDominioError("El identificador de la localidad debe ser un UUID válido.")
+        for indice, existente in enumerate(self.localidades):
+            if existente.id == localidad_id:
+                return indice
+        raise LocalidadNoEncontradaError("La localidad solicitada no existe en el evento.")
+
+    def _asegurar_nombre_localidad_unico(
+        self,
+        nombre: str,
+        ignorar_id: UUID | None = None,
+    ) -> None:
+        clave_nueva = _normalizar_nombre_localidad(nombre)
+        for existente in self.localidades:
+            if ignorar_id is not None and existente.id == ignorar_id:
+                continue
+            if _normalizar_nombre_localidad(existente.nombre) == clave_nueva:
+                raise NombreLocalidadDuplicadoError(
+                    "Ya existe una localidad con ese nombre en el evento."
+                )
