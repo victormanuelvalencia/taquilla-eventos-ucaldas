@@ -2,7 +2,7 @@
 
 > **Referencia:** Descomposición de [`specs/001-registrar-evento/spec.md`](spec.md) y [`specs/001-registrar-evento/plan.md`](plan.md). Al ser el primer caso de uso del proyecto, incluye el andamiaje base definido en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007` (9 tareas de 2 a 4 horas ordenadas de adentro hacia afuera).
 
-- [ ] CU-01-T01 Definir entidades e invariantes de dominio para eventos en borrador
+- [X] CU-01-T01 Definir entidades e invariantes de dominio para eventos en borrador
       Archivos: `backend/src/__init__.py`, `backend/src/core/__init__.py`, `backend/src/core/domain/__init__.py`, `backend/src/core/domain/excepciones.py`, `backend/src/core/domain/organizador.py`, `backend/src/core/domain/localidad.py`, `backend/src/core/domain/evento.py`
       Escenarios: 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 23, 24, 25
       Depende de: ninguna
