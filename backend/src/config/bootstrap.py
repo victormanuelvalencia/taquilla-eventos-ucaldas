@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from ..adapters.in_.http import crear_router_organizador, registrar_manejadores_error
 from ..adapters.out.persistence import ConexionPostgres, RepositorioEventosPostgres
-from ..core.application import RegistrarEvento
+from ..core.application import PublicarEvento, RegistrarEvento
 
 _RAIZ_REPOSITORIO = Path(__file__).resolve().parents[3]
 _HOST_DEFECTO = "0.0.0.0"
@@ -123,6 +123,7 @@ class ContenedorAplicacion:
     conexion: ConexionPostgres
     repositorio_eventos: RepositorioEventosPostgres
     registrar_evento: RegistrarEvento
+    publicar_evento: PublicarEvento
 
 
 def construir_dependencias(
@@ -133,10 +134,12 @@ def construir_dependencias(
     conexion = ConexionPostgres(database_url=config_activa.database_url)
     repositorio_eventos = RepositorioEventosPostgres(conexion=conexion)
     registrar_evento = RegistrarEvento(repositorio_eventos=repositorio_eventos)
+    publicar_evento = PublicarEvento(repositorio_eventos=repositorio_eventos)
     return ContenedorAplicacion(
         conexion=conexion,
         repositorio_eventos=repositorio_eventos,
         registrar_evento=registrar_evento,
+        publicar_evento=publicar_evento,
     )
 
 
@@ -164,7 +167,12 @@ def crear_aplicacion(config: ConfiguracionAplicacion | None = None) -> FastAPI:
         )
 
     registrar_manejadores_error(aplicacion)
-    aplicacion.include_router(crear_router_organizador(contenedor.registrar_evento))
+    aplicacion.include_router(
+        crear_router_organizador(
+            registrar_evento=contenedor.registrar_evento,
+            publicar_evento=contenedor.publicar_evento,
+        )
+    )
     return aplicacion
 
 
