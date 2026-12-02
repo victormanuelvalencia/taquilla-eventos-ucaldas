@@ -14,7 +14,7 @@
       Depende de: CU-03-T01
       Alcance y calidad: Define `ConsultarCarteleraPort` (con proyecciones públicas `EventoCartelera` y `LocalidadDisponibilidad` que omiten `organizador_id` y `aforo` total), define los puertos de salida `Reloj` (`ahora() -> datetime` UTC), `RepositorioReservas` y `RepositorioBoletas`, y extiende `RepositorioEventos`. Implementa `ConsultarCartelera` orquestando los cuatro puertos (`docs/vistas/03-desarrollo.puml`) sin usar `datetime.now()`/`time.time()`: ordena cronológicamente (`fecha_hora_inicio ASC`), aplica filtros por texto y rango UTC, evalúa expiración *lazy* frente a `reloj.ahora()`, mantiene visibles eventos publicados con `0` cupos y lanza `EventoNoDisponibleEnCarteleraError` de forma uniforme si el evento no existe, está en `borrador`, `cancelado` o ya inició.
 
-- [ ] CU-03-T03 Crear migración de reservas/pagos/boletas e implementar repositorios PostgreSQL de lectura
+- [X] CU-03-T03 Crear migración de reservas/pagos/boletas e implementar repositorios PostgreSQL de lectura
       Archivos: `backend/db/migrations/002_reservas_pagos_boletas.sql`, `backend/src/adapters/out/persistence/repositorio_eventos_postgres.py`, `backend/src/adapters/out/persistence/repositorio_reservas_postgres.py`, `backend/src/adapters/out/persistence/repositorio_boletas_postgres.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
       Depende de: CU-03-T02
