@@ -38,7 +38,7 @@
       Depende de: CU-01-T04, CU-01-T05
       Alcance y calidad: Implementa `bootstrap.py` leyendo variables de entorno para componer `RepositorioEventosPostgres` → `RegistrarEvento` → `AdaptadorWebOrganizador`, configurar CORS para el frontend y registrar manejadores HTTP de error. Crea `scripts/datos_demo.py` idempotente con `"Oficina de Cultura UCaldas"` (`cultura@ucaldas.edu.co`), `"Bienestar Universitario"` y eventos semilla en estado `borrador`, `publicado` y `cancelado` con localidades (habilitando validar aislamiento y bloqueo de edición), y actualiza `README.md` con arranque desde cero y comandos de verificación estática.
 
-- [ ] CU-01-T07 Crear andamiaje base de Frontend Vue 3, enrutador y cliente OpenAPI
+- [X] CU-01-T07 Crear andamiaje base de Frontend Vue 3, enrutador y cliente OpenAPI
       Archivos: `frontend/package.json`, `frontend/tsconfig.json`, `frontend/tsconfig.node.json`, `frontend/vite.config.ts`, `frontend/index.html`, `frontend/src/env.d.ts`, `frontend/src/main.ts`, `frontend/src/App.vue`, `frontend/src/router/index.ts`, `frontend/src/api/organizador.ts`
       Escenarios: 1, 4, 19, 21
       Depende de: CU-01-T06
