@@ -18,13 +18,13 @@ from ....core.domain import (
     EventoNoEditableError,
     EventoNoEncontradoError,
     EventoNoPerteneceAOrganizadorError,
+    EventoNoPublicableError,
     Localidad,
     NombreLocalidadDuplicadoError,
     Organizador,
     OrganizadorNoEncontradoError,
     ValidacionDominioError,
 )
-from ....core.domain.excepciones import EventoNoPublicableError
 from .conexion import ConexionPostgres
 
 if TYPE_CHECKING:
@@ -238,7 +238,7 @@ class RepositorioEventosPostgres:
             ) from exc
 
     def actualizar_evento(self, evento: Evento) -> None:
-        """Persiste atómicamente cambios de borrador o transiciones de estado con bloqueo FOR UPDATE."""
+        """Persiste atómicamente cambios en borrador o la publicación del evento con bloqueo FOR UPDATE."""
         candidato: object = evento
         if not isinstance(candidato, Evento):
             raise ValidacionDominioError("El evento proporcionado para actualizar no es válido.")
@@ -256,12 +256,16 @@ class RepositorioEventosPostgres:
                     )
 
                 estado_actual = _a_estado_evento(fila_evento["estado"])
-                if evento.estado is EstadoEvento.publicado:
+                estado_objetivo: object = evento.estado
+                if estado_objetivo is EstadoEvento.publicado:
                     _publicar_evento_en_transaccion(conn, fila_evento, estado_actual, evento)
-                elif evento.estado is EstadoEvento.borrador:
+                elif estado_objetivo is EstadoEvento.borrador:
                     _actualizar_borrador_en_transaccion(conn, estado_actual, evento)
                 else:
-                    _cancelar_evento_en_transaccion(conn, estado_actual, evento)
+                    raise ValidacionDominioError(
+                        "Estado de evento no soportado para actualización: "
+                        "solo se admiten los estados 'borrador' y 'publicado'."
+                    )
         except pg_errors.IntegrityError as exc:
             raise _traducir_error_integridad(exc) from exc
         except pg_errors.DataError as exc:
@@ -376,32 +380,6 @@ def _publicar_evento_en_transaccion(
     evento.lugar = evento_persistido.lugar
     evento.localidades = list(evento_persistido.localidades)
     evento.estado = EstadoEvento.publicado
-
-
-def _cancelar_evento_en_transaccion(
-    conn: Connection[DictRow],
-    estado_actual: EstadoEvento,
-    evento: Evento,
-) -> None:
-    if estado_actual is EstadoEvento.cancelado:
-        raise ConflictoDominioError("El evento ya se encuentra en estado 'cancelado'.")
-    if estado_actual is EstadoEvento.borrador:
-        raise ConflictoDominioError(
-            "Solo se pueden cancelar eventos que se encuentren en estado 'publicado'."
-        )
-
-    resultado = conn.execute(
-        _SQL_TRANSICIONAR_ESTADO_EVENTO,
-        (
-            EstadoEvento.cancelado.value,
-            evento.id,
-            EstadoEvento.publicado.value,
-        ),
-    )
-    if resultado.rowcount != 1:
-        raise ConflictoDominioError(
-            "No fue posible cancelar el evento porque su estado cambió concurrentemente."
-        )
 
 
 def _insertar_localidades(
