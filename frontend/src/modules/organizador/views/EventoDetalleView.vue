@@ -30,10 +30,10 @@ const claveReinicioAgregar = ref(0);
 const mensajeBloqueoEdicion = computed<string | null>(() => {
   const estado = store.eventoActual?.estado;
   if (estado === "publicado") {
-    return "Este evento está publicado: sus datos generales no pueden editarse y sus localidades son inmutables.";
+    return "Este evento ya está publicado en cartelera: sus datos generales y sus localidades son inmutables y no admite una nueva publicación.";
   }
   if (estado === "cancelado") {
-    return "Este evento está cancelado: no es posible editar sus datos generales ni agregar, modificar o eliminar localidades.";
+    return "Este evento está cancelado: no puede publicarse en cartelera ni permite editar sus datos generales o localidades.";
   }
   return null;
 });
@@ -55,8 +55,9 @@ function sincronizarCamposDesdeEvento(evento: EventoDto | null): void {
   lugar.value = evento.lugar;
 
   if (
-    localidadEnEdicion.value &&
-    !evento.localidades.some((loc) => loc.id === localidadEnEdicion.value?.id)
+    evento.estado !== "borrador" ||
+    (localidadEnEdicion.value &&
+      !evento.localidades.some((loc) => loc.id === localidadEnEdicion.value?.id))
   ) {
     localidadEnEdicion.value = null;
   }
@@ -120,6 +121,17 @@ async function manejarGuardarBorrador(): Promise<void> {
     fecha_hora_inicio: construirFechaHoraBogotaIso(fecha.value, hora.value),
     lugar: lugar.value,
   });
+}
+
+async function manejarPublicarEvento(): Promise<void> {
+  if (!store.eventoActual || !store.eventoActualEsBorrador) {
+    return;
+  }
+  errorLocal.value = null;
+  const publicado = await store.publicarEvento(store.eventoActual.id);
+  if (publicado !== null) {
+    localidadEnEdicion.value = null;
+  }
 }
 
 async function manejarAgregarLocalidad(peticion: LocalidadPeticion): Promise<void> {
@@ -237,9 +249,30 @@ async function manejarEliminarLocalidad(localidadId: string): Promise<void> {
           </span>
         </div>
 
-        <p v-if="mensajeBloqueoEdicion" class="aviso-inmutable" role="note">
-          {{ mensajeBloqueoEdicion }}
-        </p>
+        <div class="resumen-evento__publicacion">
+          <p v-if="store.eventoActualEsBorrador" class="resumen-evento__ayuda">
+            Al publicar este borrador pasará a estado <strong>Publicado</strong> en cartelera y sus
+            datos generales y localidades quedarán bloqueados frente a cambios posteriores.
+          </p>
+          <p v-else-if="mensajeBloqueoEdicion" class="aviso-inmutable" role="note">
+            {{ mensajeBloqueoEdicion }}
+          </p>
+
+          <div class="resumen-evento__acciones">
+            <button
+              type="button"
+              class="boton boton--publicar"
+              :disabled="!store.eventoActualEsBorrador || store.procesando"
+              @click="manejarPublicarEvento"
+            >
+              {{
+                store.publicandoEventoId === store.eventoActual.id
+                  ? "Publicando..."
+                  : "Publicar en cartelera"
+              }}
+            </button>
+          </div>
+        </div>
       </section>
 
       <section class="tarjeta" aria-label="Datos generales del evento">
@@ -503,13 +536,38 @@ async function manejarEliminarLocalidad(localidadId: string): Promise<void> {
 }
 
 .aviso-inmutable {
-  margin: 0.9rem 0 0 0;
+  margin: 0;
   padding: 0.75rem 0.9rem;
   border-radius: 6px;
   background-color: #fffbeb;
   border: 1px solid #fde68a;
   color: #92400e;
   font-size: 0.92rem;
+  flex: 1 1 320px;
+}
+
+.resumen-evento__publicacion {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-borde);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.resumen-evento__ayuda {
+  margin: 0;
+  color: var(--color-texto-secundario);
+  font-size: 0.92rem;
+  flex: 1 1 320px;
+}
+
+.resumen-evento__acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .seccion-titulo {
@@ -648,6 +706,15 @@ async function manejarEliminarLocalidad(localidadId: string): Promise<void> {
 
 .boton--secundario:hover:not(:disabled) {
   background-color: #e2e8f0;
+}
+
+.boton--publicar {
+  background-color: var(--color-exito);
+  color: #ffffff;
+}
+
+.boton--publicar:hover:not(:disabled) {
+  background-color: #166534;
 }
 
 .boton--peligro-suave {

@@ -299,6 +299,14 @@ export function crearClienteOrganizador(baseUrl: string = obtenerUrlBaseApi()) {
       });
     },
 
+    publicarEvento(organizadorId: string, eventoId: string): Promise<EventoDto> {
+      return solicitarJson<EventoDto>({
+        metodo: "POST",
+        ruta: `/eventos/${encodeURIComponent(eventoId)}/publicar`,
+        organizadorId,
+      });
+    },
+
     agregarLocalidad(
       organizadorId: string,
       eventoId: string,
@@ -348,6 +356,7 @@ export const {
   listarEventosPropios,
   consultarEventoPropio,
   editarEventoBorrador,
+  publicarEvento,
   agregarLocalidad,
   actualizarLocalidad,
   eliminarLocalidad,
