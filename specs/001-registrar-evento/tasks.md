@@ -50,7 +50,7 @@
       Depende de: CU-01-T07
       Alcance y calidad: Implementa el store `Pinia` y las vistas del organizador para seleccionar el perfil registrado, listar únicamente eventos propios, registrar evento en borrador (con 0, 1 o varias localidades en COP y fecha/hora `America/Bogota`), ver detalle, editar datos generales del borrador y agregar/editar/eliminar localidades. Deshabilita acciones de edición en eventos `publicado`/`cancelado`, valida entradas básicas de formulario y muestra los mensajes de error devueltos por el backend.
 
-- [ ] CU-01-T09 Ejecutar validación funcional y arquitectónica de CU-01
+- [X] CU-01-T09 Ejecutar validación funcional y arquitectónica de CU-01
       Archivos: `specs/001-registrar-evento/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
       Depende de: CU-01-T06, CU-01-T08
