@@ -6,7 +6,7 @@ Sistema de boletería en línea para los eventos culturales de la Universidad de
 - **Curso:** Arquitectura de Soluciones de Software
 - **Docente:** Johnny Alexander Salazar Cardona
 - **Repositorio:** [victormanuelvalencia/taquilla-eventos-ucaldas](https://github.com/victormanuelvalencia/taquilla-eventos-ucaldas)
-- **Estado del proyecto:** Iteración 1 en curso — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`), vistas lógica (`01-logica.puml`) y de desarrollo (`03-desarrollo.puml`), `docs/arquitectura.md` y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentra implementado el backend hexagonal base de `CU-01` (`domain/`, `ports/`, `RegistrarEvento`, `RepositorioEventosPostgres`, `AdaptadorWebOrganizador`, `bootstrap.py`), `001_esquema_inicial.sql`, `docker-compose.yml` y `scripts/datos_demo.py`; vistas restantes (`contexto`, `procesos`, `física` y `secuencias/`), `docs/USO_IA.md`, `frontend/` (`CU-01-T07`/`T08`) y `CU-02` a `CU-10` están en desarrollo o pendientes conforme al plan de iteraciones.
+- **Estado del proyecto:** Iteración 1 en curso — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`), vistas lógica (`01-logica.puml`) y de desarrollo (`03-desarrollo.puml`), `docs/arquitectura.md` y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentra implementado el backend hexagonal base de `CU-01` (`domain/`, `ports/`, `RegistrarEvento`, `RepositorioEventosPostgres`, `AdaptadorWebOrganizador`, `bootstrap.py`), el andamiaje base de `frontend/` (`CU-01-T07`), `001_esquema_inicial.sql`, `docker-compose.yml` y `scripts/datos_demo.py`; vistas restantes (`contexto`, `procesos`, `física` y `secuencias/`), `docs/USO_IA.md`, vistas del módulo organizador (`CU-01-T08`) y casos de uso `CU-02` a `CU-10` están en desarrollo o pendientes conforme al plan de iteraciones.
 
 ## Propósito
 
@@ -38,6 +38,7 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 ├── prompts/                    Plantillas SDD del curso (0-arranque a 5-validar)
 ├── specs/                      Una carpeta por caso de uso (001 a 006 listos; 007 a 010 pendientes): spec, plan, tareas y validación
 ├── scripts/
+│   ├── __init__.py             Paquete de utilidades y carga de demostración
 │   └── datos_demo.py           Carga idempotente de organizadores y eventos semilla en PostgreSQL
 ├── backend/
 │   ├── pyproject.toml          Dependencias Python, import-linter, ruff y mypy
@@ -46,7 +47,7 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 │       ├── core/               Núcleo hexagonal puro (domain, ports, application — 0 dependencias externas)
 │       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL; pasarelas/SIA/reloj/QR en curso)
 │       └── config/             Composition Root (bootstrap.py)
-└── frontend/                   Módulo web Vue 3 + TypeScript + Vite (por crear en CU-01-T07/T08)
+└── frontend/                   Andamiaje web Vue 3 + TypeScript + Vite (vistas del organizador en CU-01-T08)
 ```
 
 ## Del caso de uso al tablero
@@ -68,14 +69,18 @@ Cada caso de uso se rastrea con su número de issue en GitHub Projects `#4`. Las
 
 ## Cómo ejecutar el proyecto
 
-Requisitos previos: **Python 3.12+**, **Docker** y **Docker Compose**, **Git** (y **Node.js LTS / `npm`** al incorporar `frontend/` en `CU-01-T07`).
+Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **Docker Compose**, y **Git**.
 
 1. Clonar el repositorio:
    ```bash
    git clone https://github.com/victormanuelvalencia/taquilla-eventos-ucaldas.git
    cd taquilla-eventos-ucaldas
    ```
-2. Copiar `.env.example` a `.env` (`cp .env.example .env` en Bash o `Copy-Item .env.example .env` en PowerShell) y definir la contraseña local en `POSTGRES_PASSWORD` y `DATABASE_URL`.
+2. Copiar `.env.example` a `.env` (`cp .env.example .env` en Bash o `Copy-Item .env.example .env` en PowerShell) y definir la contraseña local en `POSTGRES_PASSWORD` y `DATABASE_URL`. Variables leídas por el *Composition Root* (`backend/src/config/bootstrap.py`):
+   - `DATABASE_URL` *(obligatoria)*: cadena de conexión PostgreSQL.
+   - `BACKEND_HOST` *(defecto `0.0.0.0`)* y `BACKEND_PORT` *(defecto `8000`)*.
+   - `CORS_ORIGINS` *(defecto `http://localhost:5173,http://127.0.0.1:5173`)*: orígenes permitidos para el frontend.
+   - `ENV_FILE` *(opcional)*: ruta explícita a un archivo `.env` alternativo.
 3. Levantar PostgreSQL 16 con Docker Compose (en el primer arranque aplica `backend/db/migrations/001_esquema_inicial.sql`):
    ```bash
    docker compose up -d postgres
@@ -83,7 +88,7 @@ Requisitos previos: **Python 3.12+**, **Docker** y **Docker Compose**, **Git** (
    Si el volumen ya existía, reaplicar la migración idempotente:
    - Bash: `docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/001_esquema_inicial.sql`
    - PowerShell: `Get-Content backend\db\migrations\001_esquema_inicial.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas`
-4. Crear el entorno virtual en `backend/` e instalar las dependencias y herramientas estáticas (`fastapi`, `uvicorn`, `pydantic`, `psycopg`, `import-linter`, `ruff`, `mypy`):
+4. Crear el entorno virtual en `backend/`, activarlo e instalar las dependencias y herramientas estáticas (`fastapi`, `uvicorn`, `pydantic`, `psycopg`, `import-linter`, `ruff`, `mypy`) manteniendo el entorno activo para los pasos siguientes:
    ```bash
    cd backend
    python -m venv .venv
@@ -92,24 +97,38 @@ Requisitos previos: **Python 3.12+**, **Docker** y **Docker Compose**, **Git** (
    pip install -e ".[dev]"
    cd ..
    ```
-5. Cargar los datos de demostración idempotentes en PostgreSQL (organizadores `"Oficina de Cultura UCaldas"` y `"Bienestar Universitario"`, y eventos semilla en `borrador`, `publicado` y `cancelado`):
+5. Cargar de forma idempotente los datos de demostración en PostgreSQL desde la raíz del repositorio (crea los organizadores `"Oficina de Cultura UCaldas"` con correo `cultura@ucaldas.edu.co` y `"Bienestar Universitario"` con correo `bienestar@ucaldas.edu.co`, además de eventos semilla con localidades en COP en estados `borrador`, `publicado` y `cancelado`):
    ```bash
    python scripts/datos_demo.py
    ```
+   *(También puede ejecutarse como módulo desde la raíz: `python -m scripts.datos_demo`.)*
 6. Iniciar el servidor backend FastAPI + Uvicorn (OpenAPI disponible en `http://localhost:8000/docs`):
    ```bash
    cd backend
-   uvicorn src.config.bootstrap:app --host 0.0.0.0 --port 8000 --reload
+   uvicorn src.config.bootstrap:crear_aplicacion --factory --host 0.0.0.0 --port 8000 --reload
    ```
-   *(También puede iniciarse con `python -m src.config.bootstrap` leyendo `BACKEND_HOST` y `BACKEND_PORT` desde `.env`.)*
-7. Verificar la regla de dependencia hexagonal y el análisis estático desde `backend/`:
+   *(Se emplea `--factory` sobre `crear_aplicacion` para evitar efectos secundarios al importar `bootstrap.py` desde utilidades como `scripts/datos_demo.py`. También puede iniciarse sin `--reload` con `python -m src.config.bootstrap`, leyendo `BACKEND_HOST` y `BACKEND_PORT` desde `.env`.)*
+7. Instalar dependencias e iniciar el servidor de desarrollo del frontend (en otra terminal, disponible en `http://localhost:5173` con proxy `/api` hacia `http://localhost:8000`):
    ```bash
-   cd backend
-   lint-imports
-   ruff check src ../scripts
-   mypy src ../scripts
+   cd frontend
+   npm install
+   npm run dev
    ```
-   En esta etapa está implementado el backend hexagonal base de `CU-01`; `frontend/` (Vue 3 + TypeScript + Vite) se incorpora en `CU-01-T07`/`T08` y los adaptadores configurables (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`, `RELOJ_MODO`) a partir de `CU-03`–`CU-06`.
+8. Verificar la regla de dependencia hexagonal y el análisis estático (`ADR-001`, `ADR-003`, `ADR-007`):
+   - **Backend** (desde `backend/` con el entorno virtual activo):
+     ```bash
+     cd backend
+     lint-imports
+     ruff check src ../scripts
+     mypy src ../scripts
+     ```
+   - **Frontend** (desde `frontend/`):
+     ```bash
+     cd frontend
+     npm run typecheck
+     npm run build
+     ```
+   En esta etapa están implementados el backend hexagonal base de `CU-01` (`bootstrap.py` + `scripts/datos_demo.py`) y el andamiaje base de `frontend/` (`CU-01-T07`); las vistas del módulo organizador llegan en `CU-01-T08` y los adaptadores configurables (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`, `RELOJ_MODO`) a partir de `CU-03`–`CU-06`.
 
 > El gerente de soporte mantiene esta sección al día cada vez que cambia el entorno.
 
