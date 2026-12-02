@@ -1,23 +1,23 @@
 # Plan: 006 procesar-pago
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, los planes previos `specs/001` a `005` y `specs/006-procesar-pago/spec.md` (`docs/arquitectura.md` continúa en construcción en Semana 0 y `docs/vistas/secuencias/cu06-procesar-pago.puml` aún no existe en `docs/vistas/`).
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, los planes previos `specs/001` a `005` y `specs/006-procesar-pago/spec.md` (`docs/vistas/secuencias/cu06-procesar-pago.puml` aún pendiente de elaboración en `docs/vistas/`).
 
 ## Decisiones que aplican
 
-- **ADR-001 (`Propuesto`) — Arquitectura Hexagonal (Puertos y Adaptadores) e Inversión de Dependencias (DIP):**
+- **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores) e Inversión de Dependencias (DIP):**
   Implica aislar completamente las entidades e invariantes de pago y confirmación de reserva (`Pago`, `EstadoPago`, `Reserva`, `EstadoReserva`, `Evento`, `Excepciones`), los puertos (`ProcesarPagoPort`, `EmitirYEntregarBoletasPort`, `PasarelaPago`, `RepositorioPagos`, `RepositorioReservas`, `RepositorioEventos`, `GestorTransacciones`, `Reloj`) y el caso de uso (`ProcesarPago`) dentro de `backend/src/core/`, sin importaciones hacia FastAPI, Pydantic, `psycopg` ni proveedores de pago.
   Para respetar estrictamente el **Principio de Inversión de Dependencias (DIP)** y `RT-02`:
   - `ProcesarPagoComando` y `SolicitudCobro` contienen exclusivamente datos puros del negocio (`reserva_id`, `monto_cop`, datos del comprador), **sin parámetros de simulación ni detalles de adaptadores** (como `medio_pago_simulado`). Todo el comportamiento simulado queda encapsulado en los adaptadores `PasarelaSimuladaA`/`PasarelaSimuladaB` mediante configuración externa (`.env`).
   - `ProcesarPago` depende únicamente del puerto abstracto `EmitirYEntregarBoletasPort` (`CU-08`), cuya ejecución ocurre **fuera** de la transacción de `ProcesarPago` (post-*commit*), evitando acoplar el cierre financiero de `CU-06` con efectos secundarios de mensajería o generación de QR.
   `AdaptadorWebComprador`, `RepositorioPagosPostgres`, `PasarelaSimuladaA`/`PasarelaSimuladaB` y `RelojSistema`/`RelojControlable` se conectan exclusivamente a través de puertos en `backend/src/config/bootstrap.py`, bajo verificación de `import-linter`.
 
-- **ADR-002 (`Propuesto`) — Base de datos PostgreSQL y bloqueo pesimista:**
+- **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
   Implica ejecutar la validación, el registro del intento de pago y la confirmación de la reserva (tanto en pagos electrónicos como en confirmaciones gratuitas de `0 COP` y consultas de actualización de pagos `pendiente`) dentro de una transacción ACID (`READ COMMITTED`) acotada en PostgreSQL mediante `GestorTransaccionesPostgres` (`psycopg` v3 y SQL parametrizado):
   1. Bloquear de forma pesimista la fila de la reserva (`SELECT ... FROM reservas WHERE id = %s FOR UPDATE`) para serializar peticiones concurrentes de pago sobre la misma `Reserva` (`0%` cobros duplicados, `EAC-04`), sin bloquear `localidades` ni afectar a otros compradores.
   2. Persistir el resultado del `Pago` y confirmar la `Reserva` (`COMMIT`) **antes** de invocar `EmitirYEntregarBoletasPort`, de modo que ningún fallo posterior en emisión QR o mensajería (`CU-08`) pueda provocar un *rollback* inconsistente tras un cobro ya aprobado en la pasarela.
   3. Reutilizar el esquema de `pagos` y `boletas` de `002_reservas_pagos_boletas.sql` (`CU-03-T03`, donde `boletas.pago_id` ya es anulable desde origen para localidades gratuitas de `0 COP`, sin deuda ni `ALTER TABLE` posterior) y añadir `004_cu06_pagos_indices.sql` con `uq_pago_aprobado_reserva ON pagos (reserva_id) WHERE estado = 'aprobado'`, índice único `(proveedor_pasarela, referencia_externa)` e índice de consulta por `(reserva_id, estado, creado_en DESC)`.
 
-- **ADR-003 (`Propuesto`) — Modelado del tiempo mediante el puerto `Reloj`:**
+- **ADR-003 (`Aceptado`) — Modelado del tiempo mediante el puerto `Reloj`:**
   `CU-06` consume `Reloj.ahora() -> datetime` (UTC consciente de zona horaria, sin llamadas a `datetime.now()` ni `time.time()` en `core/` ni `NOW()` en SQL):
   - Verifica vigencia estricta de la reserva (`estado == vigente and ahora < expira_en`).
   - Verifica cierre automático de pagos al inicio del evento (`estado == publicado and ahora < fecha_hora_inicio`), rechazando incluso reservas cuya ventana de 10 minutos no haya terminado cuando llega la hora de inicio.
@@ -25,10 +25,10 @@
   - Al consultar un pago `pendiente`, si `ahora >= expira_en` o `ahora >= fecha_hora_inicio`, `CU-06` no confirma la compra y delega cualquier aprobación tardía a `CU-07`.
   Permite demostrar determinísticamente vencimientos y cierres en `< 2 min` con `RELOJ_MODO=controlable` y `AdaptadorDemoReloj` (`EAC-03`).
 
-- **ADR-004 (`Propuesto`) — Inyección por configuración de proveedores externos (`PasarelaPago`):**
+- **ADR-004 (`Aceptado`) — Inyección por configuración de proveedores externos (`PasarelaPago`):**
   Define el puerto agnóstico `PasarelaPago` en `backend/src/core/ports/out/pasarela_pago.py` (`iniciar_pago(...)`, `consultar_estado(...)`, `solicitar_reembolso(...)`, `nombre_proveedor()` y excepción técnica `PasarelaPagoError`, usando tipos propios del dominio `SolicitudCobro` y `ResultadoPago`). Implementa al menos dos adaptadores intercambiables en `backend/src/adapters/out/payments/`: `PasarelaSimuladaA` (`simulada_a`) y `PasarelaSimuladaB` (`simulada_b`), seleccionados y configurados exclusivamente desde `bootstrap.py` y `.env` (`PASARELA_PAGO`, `PASARELA_ESTADO_DEFECTO`, `PASARELA_SIMULAR_FALLA` y reglas configurables en el adaptador para simular transiciones por documento/referencia) con **0 archivos modificados en el núcleo** (`RT-02`, `EAC-02`, `SUP-02`).
 
-- **ADR-005 (`Propuesto`) — Máquina de estados de `Pago`, prevención de doble cobro y manejo de fallas:**
+- **ADR-005 (`Aceptado`) — Máquina de estados de `Pago`, prevención de doble cobro y manejo de fallas:**
   Implementa la máquina de estados en `Pago`: `pendiente -> aprobado | rechazado | reembolsado`, `aprobado -> reembolsado` (solo en `CU-10`), con `rechazado` y `reembolsado` como estados terminales. Aplica las reglas acordadas en `specs/006-procesar-pago/spec.md`:
   - Bloquea nuevos cobros si existe un `Pago` `pendiente` (confirmado por la pasarela con `referencia_externa`) o `aprobado` (`EAC-04`), y permite múltiples reintentos si los intentos previos quedaron en `rechazado` mientras la reserva esté vigente y el evento abierto.
   - Mantiene intacto `monto_total_cop` fijado en la `Reserva` (incluyendo descuento SIA de `CU-05` sin recalcularlo).
@@ -36,10 +36,10 @@
   - Permite consultar/refrescar el estado de un pago `pendiente` vía `PasarelaPago.consultar_estado(...)` únicamente mientras `reserva.esta_vigente(ahora)` y `evento.esta_abierto_para_ventas(ahora)`.
   - Ante falla técnica o *timeout* de `PasarelaPago` al iniciar un cobro (sin respuesta válida ni `referencia_externa`), no registra un `Pago` `pendiente`, mantiene la reserva `vigente` hasta su `expira_en` original y retorna error controlado para reintento inmediato.
 
-- **ADR-006 (`Propuesto`) — Flujo sin cuentas ni contraseñas e integración post-*commit* con emisión QR (`CU-08`):**
+- **ADR-006 (`Aceptado`) — Flujo sin cuentas ni contraseñas e integración post-*commit* con emisión QR (`CU-08`):**
   Mantiene el acceso sin registro ni contraseñas desde la creación de la reserva hasta el pago (`EAC-06`). Cuando la transacción de `CU-06` confirma la reserva con pago `aprobado` (en primer intento, reintento o consulta de `pendiente`) o con monto `0 COP`, `ProcesarPago` invoca `EmitirYEntregarBoletasPort` (`CU-08`) **fuera de la transacción de `ProcesarPago`** entregándole `Reserva`, `Pago | None` y `Comprador` para generar y entregar las boletas con `CodigoQR` sin riesgo de revertir el cobro aprobado.
 
-- **ADR-007 (`Propuesto`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
+- **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica implementar:
   - El núcleo (`backend/src/core/`) en **Python 3.12+** stdlib pura (`@dataclass`, `typing.Protocol`, `enum.Enum`, `decimal.Decimal`, `datetime`, `uuid`).
   - Los endpoints HTTP en **FastAPI + Uvicorn** con DTOs **Pydantic** en `AdaptadorWebComprador`, manteniendo respuestas locales `< 2 s` (`EAC-06`).
@@ -165,7 +165,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Flujo
 
-`CU-06` es un caso de uso primario en `docs/drivers.md` (`ESC-02`), aunque su diagrama `docs/vistas/secuencias/cu06-procesar-pago.puml` aún no existe en `docs/vistas/` en Semana 0. Siguiendo `docs/vistas/03-desarrollo.puml`, `ADR-002`, `ADR-003`, `ADR-004`, `ADR-005` y `ADR-006`, el flujo desacopla la transacción de pago de la emisión post-*commit*:
+`CU-06` es un caso de uso primario en `docs/drivers.md` (`ESC-02`), aunque su diagrama `docs/vistas/secuencias/cu06-procesar-pago.puml` aún está pendiente de elaboración en `docs/vistas/`. Siguiendo `docs/vistas/03-desarrollo.puml`, `ADR-002`, `ADR-003`, `ADR-004`, `ADR-005` y `ADR-006`, el flujo desacopla la transacción de pago de la emisión post-*commit*:
 
 1. **Inicio o reintento de pago (y confirmación de `0 COP`):**
    - El **Comprador** (sin contraseña) selecciona pagar o confirmar en `PagoReservaPanel.vue` (`Módulo Web Comprador`), enviando la petición vía `Cliente OpenAPI` a `AdaptadorWebComprador`.
@@ -218,4 +218,4 @@ Reutiliza `eventos`, `compradores`, `reservas`, `pagos` (`uq_pago_pendiente_rese
 
 Ninguna decisión arquitectónica faltante en los ADR ni en las reglas de negocio para implementar `CU-06`: las tres aclaraciones de `0 COP`, consulta de pagos `pendiente` y fallas técnicas de pasarela quedaron resueltas en `specs/006-procesar-pago/spec.md`, las decisiones de arquitectura hexagonal (DIP sin `medio_pago_simulado` en el núcleo y emisión post-*commit*), PostgreSQL/bloqueos, puerto `Reloj`, inyección por configuración de `PasarelaPago`, máquina de estados de `Pago`, flujo sin cuentas y stack FastAPI/Vue 3 están cubiertas en `ADR-001` a `ADR-007`, y los componentes coinciden con `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
 
-*(Nota de proceso de Semana 0: los ADRs permanecen en estado `Propuesto` pendientes de consolidación al iniciar la Iteración 1, `docs/arquitectura.md` y `docs/vistas/secuencias/cu06-procesar-pago.puml` continúan pendientes en Semana 0, y al implementar `CU-08` se conectará `EmitirYEntregarBoletas` al puerto `EmitirYEntregarBoletasPort` definido aquí sin modificar `ProcesarPago`.)*
+*(Nota de actualización: los ADRs y `docs/arquitectura.md` fueron consolidados en estado `Aceptado` el `01/12/2026`; `docs/vistas/secuencias/cu06-procesar-pago.puml` continúa pendiente en Iteración 1, y al implementar `CU-08` se conectará `EmitirYEntregarBoletas` al puerto `EmitirYEntregarBoletasPort` definido aquí sin modificar `ProcesarPago`.)*

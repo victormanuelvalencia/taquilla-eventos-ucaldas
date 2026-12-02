@@ -1,25 +1,25 @@
 # Plan: 005 aplicar-descuento-sia
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, `specs/004-crear-reserva/plan.md` y `specs/005-aplicar-descuento-sia/spec.md` (`docs/arquitectura.md` continúa pendiente de consolidación en Semana 0).
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, `specs/004-crear-reserva/plan.md` y `specs/005-aplicar-descuento-sia/spec.md`.
 
 ## Decisiones que aplican
 
-- **ADR-001 (`Propuesto`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
+- **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
   Implica introducir y mantener las reglas del beneficio institucional (`EstadoVinculacionSIA`, `ConsultarDescuentoSIAPort`, `ServicioSIA`, `ConsultarDescuentoSIA`) completamente aisladas dentro de `backend/src/core/`, sin dependencias hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. `CrearReserva` (`CU-04`) consume `CU-05` exclusivamente mediante `ConsultarDescuentoSIAPort`, y `ConsultarDescuentoSIA` consulta el exterior exclusivamente mediante `ServicioSIA`, ensamblándose con `SIASimulado` en `backend/src/config/bootstrap.py` bajo verificación de `import-linter`.
 
-- **ADR-002 (`Propuesto`) — Base de datos PostgreSQL y bloqueo pesimista:**
+- **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
   `CU-05` no accede directamente a la base de datos según `docs/vistas/03-desarrollo.puml` (su único puerto de salida es `ServicioSIA`), pero la verificación previa de elegibilidad en el evento se acopla dentro de la transacción ACID de `CU-04` (`GestorTransaccionesPostgres`, `READ COMMITTED`) bajo el bloqueo `pg_advisory_xact_lock` sobre `(evento_id, comprador_documento)` construido en `CU-04`. Para ello `CU-05` extiende `RepositorioReservas` y `RepositorioBoletas` con las consultas parametrizadas de ocupación del beneficio SIA, garantizando que solicitudes simultáneas del mismo comprador en distintas localidades no apliquen el descuento institucional más de una vez en el mismo evento (`EAC-01`).
 
-- **ADR-003 (`Propuesto`) — Modelado del tiempo mediante el puerto `Reloj`:**
+- **ADR-003 (`Aceptado`) — Modelado del tiempo mediante el puerto `Reloj`:**
   `CU-05` no consulta directamente el puerto `Reloj`; recibe de `CU-04` el estado de ocupación del beneficio en el evento evaluado con `ahora = reloj.ahora()`. Así, una reserva previa con descuento cuya vigencia de 10 minutos haya expirado (`expira_en <= ahora`, aun con pago `pendiente`) deja de ocupar el beneficio institucional de forma inmediata y determinista usando `RelojSistema` o `RelojControlable`.
 
-- **ADR-004 (`Propuesto`) — Inyección por configuración de proveedores externos (`ServicioSIA`):**
+- **ADR-004 (`Aceptado`) — Inyección por configuración de proveedores externos (`ServicioSIA`):**
   Define el puerto agnóstico `ServicioSIA` en `backend/src/core/ports/out/servicio_sia.py` (`consultar_vinculacion(documento: str) -> EstadoVinculacionSIA` y excepción de puerto `ServicioSIAError`) y su implementación simulada `SIASimulado` en `backend/src/adapters/out/sia/`, inyectada por configuración (`SIA_PROVEEDOR=simulado`) desde `bootstrap.py`. Permite sustituir el SIA simulado por un adaptador real futuro sin modificar archivos del núcleo (`PA-05`, `SUP-01`), así como simular indisponibilidad y recuperación del SIA (`SIA_SIMULAR_FALLA`) para validar los escenarios de respaldo con advertencia explícita y preservación del derecho al descuento.
 
-- **ADR-005 (`Propuesto`) — Cobertura, fijación y liberación del beneficio institucional SIA:**
+- **ADR-005 (`Aceptado`) — Cobertura, fijación y liberación del beneficio institucional SIA:**
   Aplica la regla de reserva del beneficio SIA (`SUP-04`): el derecho al descuento en 1 boleta por evento se considera ocupado mientras exista una reserva `vigente` no expirada (`expira_en > ahora`, sin importar si su pago está sin iniciar, `pendiente` o `rechazado`) o `confirmada`, o una boleta pagada con `tiene_descuento_sia = TRUE` para ese `(evento_id, comprador_documento)`. Se libera automáticamente si la reserva previa venció (`CU-09`) o fue `anulada` (`CU-10`), no se consume en localidades gratuitas (`0 COP`) ni cuando ocurre falla técnica del SIA (`0%`), es independiente por `evento_id` y queda fijado en `Reserva` al crearse sin recalcularse antes del pago (`CU-06`) aunque cambie la vinculación en el SIA.
 
-- **ADR-007 (`Propuesto`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
+- **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica implementar:
   - El núcleo (`backend/src/core/`) en **Python 3.12+** con librería estándar, empleando `decimal.Decimal` con `quantize(Decimal("1"), rounding=ROUND_HALF_EVEN)` para ejecutar **redondeo bancario al entero par más cercano** en COP (`specs/005-aplicar-descuento-sia/spec.md`, escenarios 6, 7 y 8) sin errores de punto flotante.
   - La propagación de `aplico_descuento_sia`, `porcentaje_descuento_sia` y `advertencia_sia` en `AdaptadorWebComprador` (FastAPI + Pydantic) y en el **Módulo Web Comprador** (`Vue 3 + TypeScript + Pinia`) con flujo sin contraseña y tiempos locales `< 2 s` por operación (`EAC-06`).
@@ -144,4 +144,4 @@ No requiere nuevas tablas ni columnas: reutiliza las columnas `aplico_descuento_
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-05`: las reglas de redondeo bancario (`ROUND_HALF_EVEN`) y advertencia explícita + preservación ante indisponibilidad técnica del SIA quedaron cerradas en `specs/005-aplicar-descuento-sia/spec.md`, y el diseño hexagonal, puerto `ServicioSIA`, inyección por configuración, cobertura del beneficio y stack tecnológico están cubiertos en `ADR-001` a `ADR-005` y `ADR-007`.
 
-*(Nota de proceso de Semana 0: los ADRs permanecen en estado `Propuesto` hasta iniciar la Iteración 1, `docs/arquitectura.md` sigue pendiente de consolidación, y `CU-05` concentra de manera exclusiva la integración con el SIA y el descuento institucional sin duplicar tareas con `CU-04`.)*
+*(Nota de actualización: los ADRs y `docs/arquitectura.md` fueron consolidados en estado `Aceptado` el `01/12/2026`, y `CU-05` concentra de manera exclusiva la integración con el SIA y el descuento institucional sin duplicar tareas con `CU-04`.)*

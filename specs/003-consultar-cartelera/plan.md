@@ -1,19 +1,19 @@
 # Plan: 003 consultar-cartelera
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md`, `specs/002-publicar-evento/plan.md` y `specs/003-consultar-cartelera/spec.md` (`docs/arquitectura.md` continúa en construcción en Semana 0).
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md`, `specs/002-publicar-evento/plan.md` y `specs/003-consultar-cartelera/spec.md`.
 
 ## Decisiones que aplican
 
-- **ADR-001 (`Propuesto`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
+- **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
   Implica aislar la lógica de visibilidad en cartelera, cálculo de cupo disponible y proyección pública dentro de `backend/src/core/` (`Evento.esta_en_cartelera()`, `Localidad.calcular_cupo_disponible()`, `ConsultarCarteleraPort`, `ConsultarCartelera` y puertos de salida), sin importaciones hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. El adaptador HTTP del comprador (`AdaptadorWebComprador`), el adaptador condicional de reloj de demostración (`AdaptadorDemoReloj`) y los adaptadores de salida (`RepositorioEventosPostgres`, `RepositorioReservasPostgres`, `RepositorioBoletasPostgres`, `RelojSistema`/`RelojControlable`) se conectan exclusivamente mediante puertos desde `backend/src/config/bootstrap.py`, bajo verificación de `import-linter`.
 
-- **ADR-002 (`Propuesto`) — Base de datos PostgreSQL y bloqueo pesimista:**
+- **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
   Implica consultar eventos publicados, localidades, reservas vigentes y boletas emitidas en **PostgreSQL** mediante `psycopg` v3 y SQL explícito parametrizado. Aplica directamente la regla de cálculo de disponibilidad de `ADR-002`: el cupo disponible descuenta únicamente `boletas` emitidas y `reservas` con `estado = 'vigente' AND expira_en > ahora` (usando el instante provisto por `Reloj`), ignorando reservas vencidas (aun con pago `pendiente`) y anuladas. Como `CU-03` es de **solo lectura**, no utiliza `GestorTransacciones` ni bloqueos pesimistas (`pg_advisory_xact_lock`, `SELECT ... FOR UPDATE`), aunque introduce la migración SQL de `compradores`, `reservas`, `pagos` y `boletas` (incluyendo `boletas.pago_id` anulable para localidades gratuitas de `0 COP`) con las restricciones e índices definidos en `ADR-002`, `ADR-005` y `ADR-006` para habilitar la consulta real de disponibilidad y los datos de demostración.
 
-- **ADR-003 (`Propuesto`) — Modelado del tiempo mediante el puerto `Reloj`:**
+- **ADR-003 (`Aceptado`) — Modelado del tiempo mediante el puerto `Reloj`:**
   `CU-03` es una operación sensible al tiempo: define e inyecta el puerto de salida `Reloj` (`ahora() -> datetime` en UTC) con sus dos implementaciones (`RelojSistema` y `RelojControlable`, seleccionadas mediante `RELOJ_MODO` en `bootstrap.py`). Permite evaluar de forma determinista y sin `datetime.now()` en el núcleo: (a) el cierre de visibilidad en cartelera cuando `ahora >= fecha_hora_inicio`, y (b) la expiración *lazy* de reservas cuando `expira_en <= ahora`. Mantiene el almacenamiento y comparación temporal en UTC (`TIMESTAMPTZ`), realizando únicamente en `AdaptadorWebComprador` y `Módulo Web Comprador` la conversión desde/hacia `America/Bogota` (incluyendo el rango horario del filtro por fecha). Cuando `RELOJ_MODO=controlable`, habilita `AdaptadorDemoReloj` (`/api/demo/reloj`) para verificar `EAC-03` en `< 2 minutos` sin esperas reales.
 
-- **ADR-007 (`Propuesto`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
+- **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica implementar:
   - El núcleo (`backend/src/core/`) en **Python 3.12+** con librería estándar (`@dataclass`, `typing.Protocol`, `decimal.Decimal`, `datetime`, `uuid`).
   - Los adaptadores HTTP de entrada en **FastAPI + Uvicorn** con DTOs **Pydantic** (`AdaptadorWebComprador` y `AdaptadorDemoReloj`), manteniendo la respuesta local `< 2 s` por operación (`EAC-06`).
@@ -163,4 +163,4 @@ Reutiliza `organizadores`, `eventos` y `localidades` de `001_esquema_inicial.sql
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-03`: arquitectura hexagonal, consultas relacionales y esquema de reservas/boletas en PostgreSQL, modelado temporal con puerto `Reloj` (`RelojSistema` / `RelojControlable`) y stack FastAPI + `psycopg` v3 + Vue 3 están cubiertos en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007`, y todos los componentes corresponden a `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
 
-*(Nota de proceso de Semana 0: los ADRs permanecen en estado `Propuesto` pendientes de consolidación al iniciar la Iteración 1, `docs/arquitectura.md` sigue en construcción y la implementación de `CU-03` parte sobre el andamiaje base creado en `CU-01`.)*
+*(Nota de actualización: los ADRs y `docs/arquitectura.md` fueron consolidados en estado `Aceptado` el `01/12/2026`, y la implementación de `CU-03` parte sobre el andamiaje base creado en `CU-01`.)*

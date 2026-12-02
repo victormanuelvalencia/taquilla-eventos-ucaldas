@@ -1,16 +1,16 @@
 # Plan: 002 publicar-evento
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md` y `specs/002-publicar-evento/spec.md` (`docs/arquitectura.md` se encuentra aún en construcción en Semana 0).
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md` y `specs/002-publicar-evento/spec.md`.
 
 ## Decisiones que aplican
 
-- **ADR-001 (`Propuesto`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
+- **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
   Implica aislar completamente la lógica de publicación dentro de `backend/src/core/` (`Evento.publicar()`, `PublicarEventoPort`, `RepositorioEventos` y `PublicarEvento`) sin importaciones hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. El adaptador HTTP de administración (`AdaptadorWebOrganizador`) y el adaptador de persistencia (`RepositorioEventosPostgres`) se ensamblan mediante `backend/src/config/bootstrap.py`, cumpliendo la regla de dependencia verificada con `import-linter`.
 
-- **ADR-002 (`Propuesto`) — Base de datos PostgreSQL y bloqueo pesimista:**
+- **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
   Implica persistir la transición de estado de `eventos` (`borrador` → `publicado`) en **PostgreSQL** mediante `RepositorioEventosPostgres` y el esquema creado en `backend/db/migrations/001_esquema_inicial.sql` (reutilizando las restricciones `CHECK (estado IN ('borrador', 'publicado', 'cancelado'))`, `CHECK (aforo > 0)`, `CHECK (precio_cop >= 0 AND precio_cop = TRUNC(precio_cop))` y el índice único `uq_localidades_evento_nombre_ci`). La lectura del evento y actualización del estado se ejecutan dentro de una transacción ACID local con `SELECT ... FROM eventos WHERE id = %s FOR UPDATE` para serializar publicaciones concurrentes o ediciones simultáneas de borrador. No intervienen `GestorTransacciones` ni bloqueos sobre cupos de reservas.
 
-- **ADR-007 (`Propuesto`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
+- **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica implementar:
   - El núcleo (`backend/src/core/`) en **Python 3.12+** usando únicamente librería estándar (`@dataclass`, `typing.Protocol`, `decimal.Decimal`, `datetime`, `uuid`, `enum.Enum`).
   - El adaptador HTTP de entrada en **FastAPI + Uvicorn** con DTOs **Pydantic** (`backend/src/adapters/in_/http/`), sin lógica de negocio en controladores ni esquemas.
@@ -136,4 +136,4 @@ Reutiliza sin cambios estructurales las tablas definidas en `CU-01`:
 
 Ninguna decisión arquitectónica faltante para implementar `CU-02`: la aclaración funcional sobre fecha pasada y no uso de `Reloj` quedó resuelta en `specs/002-publicar-evento/spec.md`, las decisiones de arquitectura hexagonal, persistencia relacional y stack tecnológico están cubiertas en `ADR-001`, `ADR-002` y `ADR-007`, y todos los componentes coinciden con `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
 
-*(Nota de proceso de Semana 0: `ADR-001`, `ADR-002` y `ADR-007` permanecen en estado `Propuesto` hasta su consolidación al iniciar la Iteración 1, y la implementación de `CU-02` requiere haber completado previamente el andamiaje base de `CU-01`.)*
+*(Nota de actualización: `ADR-001`, `ADR-002` y `ADR-007` fueron consolidados en estado `Aceptado` el `01/12/2026` junto con `docs/arquitectura.md`, y la implementación de `CU-02` requiere haber completado previamente el andamiaje base de `CU-01`.)*

@@ -1,7 +1,7 @@
 # ADR-001: Adopción de Arquitectura Hexagonal (Puertos y Adaptadores)
 
-- **Estado:** Propuesto
-- **Fecha:** 27/11/2026
+- **Estado:** Aceptado
+- **Fecha:** 27/11/2026 *(aceptado el 01/12/2026)*
 - **Drivers asociados:** RT-01, RT-02, RT-05, RT-06, RN-02, PA-01, PA-05, EAC-02, RI-01, RI-04, RI-05
 
 ## Contexto
@@ -22,16 +22,16 @@ El sistema debe aislar por completo el núcleo de negocio (entidades y casos de 
 
 Se adopta **Arquitectura Hexagonal (Puertos y Adaptadores)** con estructura modular estricta:
 
-- `backend/src/core/domain/`: entidades y objetos de valor puros (`Evento`, `Localidad`, `Comprador`, `Organizador`, `Reserva`, `Pago`, `Boleta`, `CodigoQR`) con reglas de negocio (`RN-01`) y cero dependencias externas.
-- `backend/src/core/ports/in_/`: interfaces de casos de uso (`CU-01` a `CU-10`).
+- `backend/src/core/domain/`: entidades, enumeraciones y objetos de valor puros (`Organizador`, `Evento`, `EstadoEvento`, `Localidad`, `Comprador`, `EstadoVinculacionSIA`, `Reserva`, `EstadoReserva`, `Pago`, `EstadoPago`, `Boleta`, `CodigoQR` y excepciones de dominio) con reglas de negocio (`RN-01`) y cero dependencias externas.
+- `backend/src/core/ports/in_/`: interfaces de casos de uso con `typing.Protocol` (`RegistrarEventoPort` a `CancelarEventoPort` para `CU-01` a `CU-10`).
 - `backend/src/core/ports/out/`: interfaces de salida (`RepositorioEventos`, `RepositorioReservas`, `RepositorioPagos`, `RepositorioBoletas`, `GestorTransacciones`, `PasarelaPago`, `ServicioMensajeria`, `ServicioSIA`, `Reloj`, `GeneradorCodigoSeguro`, `GeneradorQR`).
-- `backend/src/core/application/`: implementación de los casos de uso orquestando exclusivamente entidades y puertos.
-- `backend/src/adapters/in_/`: adaptadores de entrada (API/web Comprador, API/web Organizador, receptor de confirmación tardía, control de reloj en modo demo).
-- `backend/src/adapters/out/`: adaptadores de salida (persistencia relacional, pasarelas de pago, mensajería, SIA simulado, `RelojSistema`/`RelojControlable`, QR).
-- `backend/src/config/`: punto de composición (*Composition Root*) que lee variables de entorno e inyecta los adaptadores concretos al núcleo.
+- `backend/src/core/application/`: implementación de los casos de uso orquestando exclusivamente entidades, puertos de salida y (cuando un caso de uso delega en otro, como `CU-04`→`CU-05` o `CU-06`/`CU-07`→`CU-08`) puertos de entrada.
+- `backend/src/adapters/in_/`: adaptadores de entrada en `http/` (`AdaptadorWebComprador`, `AdaptadorWebOrganizador`, `ReceptorConfirmacionPago`, `AdaptadorDemoReloj`) y `scheduler/` (`PlanificadorExpiracion`).
+- `backend/src/adapters/out/`: adaptadores de salida organizados por responsabilidad (`persistence/`, `payments/`, `messaging/`, `sia/`, `clock/`, `qr/`).
+- `backend/src/config/`: punto de composición (*Composition Root* en `bootstrap.py`) que lee variables de entorno (`.env`) e inyecta los adaptadores concretos al núcleo.
 
 ## Consecuencias
 
 - **Positivas:** Mapeo 1 a 1 con los puertos exigidos en `vision.md` (`Reloj`, `PasarelaPago`, `ServicioMensajeria`, `ServicioSIA`); menor sobrecarga estructural para cumplir el cronograma de dos iteraciones (`RI-04`); validación determinista del núcleo en `validacion.md` usando adaptadores simulados y datos de demostración (`SUP-05`).
 - **Negativas / Trade-offs:** Exige mapear explícitamente modelos de BD y DTOs HTTP en los adaptadores para no filtrar detalles de infraestructura al dominio; requiere disciplina en PRs para evitar que lógica de negocio se escape a los adaptadores web.
-- **Verificación:** Regla de `import-linter` e inspección que impide cualquier dependencia de `backend/src/core/**` hacia `backend/src/adapters/**` o frameworks externos, verificada en cada Pull Request (`RI-01`).
+- **Verificación:** Contratos de `import-linter` definidos en `backend/pyproject.toml` que impiden cualquier importación desde `src.core` hacia `adapters/`, `config/` o librerías externas (`fastapi`, `uvicorn`, `pydantic`, `starlette`, `psycopg`, `qrcode`, `dotenv`, `anyio`), así como el aislamiento interno (`domain` sin importar `ports`/`application` y `ports` sin importar `application`), verificados junto con la inspección en cada Pull Request (`RI-01`).

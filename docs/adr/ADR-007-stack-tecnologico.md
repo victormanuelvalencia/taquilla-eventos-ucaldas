@@ -1,7 +1,7 @@
 # ADR-007: Selección del stack tecnológico de Backend (FastAPI) y Frontend web (Vue 3)
 
-- **Estado:** Propuesto
-- **Fecha:** 27/11/2026
+- **Estado:** Aceptado
+- **Fecha:** 27/11/2026 *(aceptado el 01/12/2026)*
 - **Drivers asociados:** OB-02, OB-05, RT-01, RT-04, RT-06, RT-07, RN-02, PA-01, EAC-02, EAC-06, RI-01, RI-04
 
 ## Contexto
@@ -22,17 +22,17 @@
 Se adopta **Python 3.12+ con FastAPI** para el backend y **Vue 3 + TypeScript (Vite)** para el frontend web:
 
 - **Backend (Adaptadores de entrada HTTP y ejecución del núcleo):**
-  - **FastAPI + Uvicorn** exclusivamente en `backend/src/adapters/in_/http/`, utilizando esquemas Pydantic únicamente para validación de DTOs HTTP y delegando toda regla de negocio a los puertos de entrada del núcleo (`backend/src/core/`).
-  - **Persistencia (`ADR-002`):** driver oficial **`psycopg` (v3)** con SQL explícito parametrizado en `backend/src/adapters/out/persistence/`, evitando fugas de modelos ORM hacia el dominio y garantizando control explícito sobre transacciones ACID, `pg_advisory_xact_lock` y `SELECT ... FOR UPDATE`.
-  - **Núcleo puro (`RT-01`):** entidades con `@dataclass` y puertos con `typing.Protocol` usando exclusivamente la librería estándar de Python (`decimal`, `datetime`, `uuid`, `typing`).
-  - **Seguridad y QR (`ADR-006`):** `secrets` (CSPRNG nativo) tras `GeneradorCodigoSeguro` y la librería `qrcode` tras `GeneradorQR`.
+  - **FastAPI (`>=0.115.0,<1.0.0`) + Uvicorn (`>=0.30.0,<1.0.0`)** exclusivamente en `backend/src/adapters/in_/http/`, utilizando esquemas **Pydantic (`>=2.9.0,<3.0.0`)** únicamente para validación de DTOs HTTP y delegando toda regla de negocio a los puertos de entrada del núcleo (`backend/src/core/`).
+  - **Persistencia (`ADR-002`):** driver oficial **`psycopg[binary]` (`>=3.2.0,<4.0.0`, v3)** con SQL explícito parametrizado en `backend/src/adapters/out/persistence/` y PostgreSQL 16 (`postgres:16-alpine` en `docker-compose.yml` con `TZ=UTC`), evitando fugas de modelos ORM hacia el dominio y garantizando control explícito sobre transacciones ACID, `pg_advisory_xact_lock` y `SELECT ... FOR UPDATE`.
+  - **Núcleo puro (`RT-01`):** entidades con `@dataclass` y puertos con `typing.Protocol` usando exclusivamente la librería estándar de Python (`decimal.Decimal` con `ROUND_HALF_EVEN`, `datetime`, `uuid`, `enum`, `typing`).
+  - **Seguridad y QR (`ADR-006`):** `secrets` (CSPRNG nativo) tras `GeneradorCodigoSeguro` y la librería `qrcode` (a incorporar en `CU-08`) tras `GeneradorQR`.
 - **Frontend web (`RT-06`):**
   - **Vue 3 (Composition API) + TypeScript + Vite**, con **`vue-router`** y **`Pinia`**, ubicado en `frontend/` y consumiendo el contrato OpenAPI expuesto por FastAPI sin duplicar reglas de negocio.
   - Organizado en dos módulos de vistas conectados al mismo núcleo:
     - **Módulo de Comprador:** cartelera pública, formulario de reserva sin contraseña (`documento`, `correo`, `celular`), simulación de pago con la pasarela configurada, visualización/descarga de `CodigoQR` y control condicional de reloj cuando `RELOJ_MODO=controlable`.
     - **Módulo de Organizador:** registro y edición de eventos en borrador, publicación en cartelera y cancelación con disparo de reembolsos y notificaciones.
 - **Calidad y verificación (`RT-07`, `RI-01`, `SUP-05`):**
-  - Backend: `import-linter` (bloquea importaciones desde `core` hacia `adapters`, `fastapi`, `pydantic` o `psycopg`), `ruff` y `mypy` para control estático y verificación de la regla de dependencia.
+  - Backend (`backend/pyproject.toml`): `import-linter` (bloquea importaciones desde `src.core` hacia `adapters`, `config`, `fastapi`, `pydantic`, `psycopg` o `qrcode`, además de aislar `domain` respecto a `ports`/`application` y `ports` respecto a `application`), `ruff` (reglas `E`, `F`, `I`, `UP`, `B` y `TID251` contra llamadas al reloj del sistema en `core/`) y `mypy` (`strict = true`) sobre `src` y `../scripts`.
   - Frontend: `vue-tsc` (verificación estricta de tipos) y compilación con Vite (`npm run build`).
   - Validación funcional: escenario por escenario en `validacion.md` usando datos de demostración y `RelojControlable` (sin suite de pruebas automatizadas, conforme a `vision.md` y `AGENTS.md`).
 

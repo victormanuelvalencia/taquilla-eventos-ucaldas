@@ -1,19 +1,19 @@
 # Plan: 001 registrar-evento
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml` y `specs/001-registrar-evento/spec.md` (`docs/arquitectura.md` se encuentra aún en construcción en Semana 0).
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml` y `specs/001-registrar-evento/spec.md`.
 
 ## Decisiones que aplican
 
-- **ADR-001 (`Propuesto`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
+- **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
   Implica aislar completamente las entidades de dominio (`Organizador`, `Evento`, `Localidad`, `EstadoEvento`), los puertos (`RegistrarEventoPort`, `RepositorioEventos`) y el caso de uso (`RegistrarEvento`) dentro de `backend/src/core/`, sin importaciones hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. El adaptador HTTP del organizador y el adaptador de persistencia PostgreSQL se conectan exclusivamente mediante dichos puertos desde `backend/src/config/bootstrap.py`, garantizando la regla de dependencia verificada por `import-linter`.
 
-- **ADR-002 (`Propuesto`) — Base de datos PostgreSQL y bloqueo pesimista:**
+- **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
   Implica persistir los organizadores, eventos y localidades en **PostgreSQL** mediante el adaptador de persistencia relacional y migraciones en `backend/db/migrations/`, aplicando restricciones defensivas directamente en el esquema (`CHECK (aforo > 0)`, `CHECK (precio_cop >= 0)`, validación de estado válido e índice único sin distinción de mayúsculas/minúsculas para nombres de localidad por evento). Los bloqueos de concurrencia de cupos (`pg_advisory_xact_lock`, `SELECT ... FOR UPDATE`) y el índice de pagos no intervienen en `CU-01`.
 
-- **ADR-003 (`Propuesto`) — Modelado del tiempo mediante el puerto `Reloj`:**
+- **ADR-003 (`Aceptado`) — Modelado del tiempo mediante el puerto `Reloj`:**
   `CU-01` **no consume el puerto `Reloj`** (en concordancia con `docs/vistas/03-desarrollo.puml` y el escenario de `spec.md` que permite registrar borradores sin validar fecha futura). No obstante, aplica la convención de almacenamiento temporal definida en `ADR-003` y `01-logica.puml`: `Evento.fecha_hora_inicio` se modela en UTC (`datetime` consciente de zona horaria / `TIMESTAMPTZ` en PostgreSQL) y se convierte o formatea en `America/Bogota` únicamente en la capa de presentación/adaptadores.
 
-- **ADR-007 (`Propuesto`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
+- **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica construir:
   - El núcleo (`backend/src/core/`) en **Python 3.12+** usando únicamente librería estándar (`@dataclass`, `typing.Protocol`, `decimal.Decimal`, `datetime`, `uuid`, `enum.Enum`).
   - El adaptador de entrada web en **FastAPI + Uvicorn** con DTOs **Pydantic** (`backend/src/adapters/in_/http/`), sin lógica de negocio en controladores ni esquemas HTTP.
@@ -108,7 +108,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Flujo
 
-`CU-01` **no es un caso de uso primario** en `docs/drivers.md`, por lo que **no cuenta con diagrama de secuencia** en `docs/vistas/` (la carpeta `docs/vistas/secuencias/` tampoco existe aún en Semana 0).
+`CU-01` **no es un caso de uso primario** en `docs/drivers.md`, por lo que **no cuenta con diagrama de secuencia** en `docs/vistas/` (la carpeta `docs/vistas/secuencias/` se reserva para escenarios primarios).
 
 Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo de ejecución atraviesa las capas de afuera hacia adentro y retorna por puertos:
 
@@ -169,4 +169,4 @@ Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo de
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-01`: las decisiones de estilo hexagonal, persistencia en PostgreSQL, representación temporal y stack tecnológico (Python/FastAPI + `psycopg` v3 + Vue 3/TypeScript) están cubiertas en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007`, y todos los componentes corresponden a `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
 
-*(Nota de proceso de Semana 0: `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007` figuran actualmente en estado `Propuesto` pendientes de consolidación a `Aceptado` al iniciar la Iteración 1 según `README.md` y `RI-05`, y `docs/arquitectura.md` aún está en construcción.)*
+*(Nota de actualización: `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007` fueron consolidados en estado `Aceptado` el `01/12/2026` junto con `docs/arquitectura.md`.)*

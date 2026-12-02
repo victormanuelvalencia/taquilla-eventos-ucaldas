@@ -208,7 +208,7 @@
 
 ## 6. Escenarios (+1)
 
-Inventario de escenarios que se diagraman en `docs/vistas/secuencias/`. Cada escenario cubre al menos un caso de uso primario y evidencia uno o más EAC/ADR.
+Inventario de escenarios que se diagraman en `docs/vistas/secuencias/` *(diagramas `.puml` pendientes de elaboración en las Iteraciones 1 y 2 según [`docs/arquitectura.md`](arquitectura.md#5-vistas-41))*. Cada escenario cubre al menos un caso de uso primario y evidencia uno o más EAC/ADR.
 
 | ID | Escenario | Origen | Por qué es escenario | Archivo en `vistas/secuencias/` |
 |----|-----------|--------|----------------------|---------------------------------|
@@ -229,7 +229,7 @@ Cada escenario recorre las 4 vistas del modelo 4+1 sin elementos faltantes:
 
 | Escenario | Elementos tocados en Contexto | Elementos tocados en Vista Lógica | Elementos tocados en Vista de Procesos | Elementos tocados en Vista de Desarrollo | Elementos tocados en Vista Física |
 |-----------|-------------------------------|-----------------------------------|----------------------------------------|------------------------------------------|-----------------------------------|
-| **ESC-01** (`cu04-crear-reserva.puml`) | Comprador, Servicio SIA (simulado). | Comprador, Evento, Localidad, Reserva. | Interfaz web comprador, Servidor de aplicación (núcleo), Servicio SIA, Base de datos relacional. | Adaptador Web Comprador, Caso de uso `CrearReserva`, Dominio (`Comprador`, `Evento`, `Localidad`, `Reserva`), Puertos `ServicioSIA`, `Reloj` y `RepositorioReservas`, Adaptadores de BD Relacional, SIA y Reloj. | Dispositivo del Comprador, Nodo de Aplicación Web/Backend, Nodo de Base de Datos Relacional. |
+| **ESC-01** (`cu04-crear-reserva.puml`) | Comprador, Servicio SIA (simulado). | Comprador, Evento, Localidad, Reserva. | Interfaz web comprador, Servidor de aplicación (núcleo), Servicio SIA, Base de datos relacional. | Adaptador Web Comprador, Caso de uso `CrearReserva`, Dominio (`Comprador`, `Evento`, `Localidad`, `Reserva`), Puertos `ConsultarDescuentoSIAPort`, `GestorTransacciones`, `ServicioSIA`, `Reloj` y `RepositorioEventos`/`Reservas`/`Boletas`, Adaptadores de BD Relacional, SIA y Reloj. | Dispositivo del Comprador, Nodo de Aplicación Web/Backend, Nodo de Base de Datos Relacional. |
 | **ESC-02** (`cu06-procesar-pago.puml`) | Comprador, Pasarela de pago externa (simulada o real). | Comprador, Evento, Reserva, Pago. | Interfaz web comprador, Servidor de aplicación (núcleo), Base de datos relacional, Proveedor de pagos. | Adaptador Web Comprador, Caso de uso `ProcesarPago`, Dominio (`Evento`, `Reserva`, `Pago`), Puertos `Reloj` y `PasarelaPago`, Adaptador Pasarela Activa (por configuración), Adaptador BD Relacional. | Dispositivo del Comprador, Nodo de Aplicación Web/Backend, Nodo de Base de Datos Relacional, Servicio Externo/Simulado de Pasarela. |
 | **ESC-03** (`cu07-confirmacion-tardia.puml`) | Pasarela de pago externa, Comprador, Servicio de mensajería. | Comprador, Evento, Localidad, Reserva, Pago, Boleta, CodigoQR. | Receptor de confirmación de pagos, Servidor de aplicación (núcleo), Base de datos relacional, Proveedor de pagos, Servicio de mensajería. | Adaptador de Entrada de Confirmación de Pago, Caso de uso `ProcesarConfirmacionTardia`, Dominio (`Comprador`, `Evento`, `Localidad`, `Reserva`, `Pago`, `Boleta`, `CodigoQR`), Puertos `Reloj`, `PasarelaPago` y `ServicioMensajeria`, Adaptadores de Pasarela, Mensajería y BD Relacional. | Servicio Externo/Simulado de Pasarela, Nodo de Aplicación Web/Backend, Nodo de Base de Datos Relacional, Servicio de Mensajería. |
 | **ESC-04** (`cu08-emitir-entregar-boletas.puml`) | Comprador, Servicio de mensajería. | Comprador, Reserva, Pago, Boleta, CodigoQR. | Interfaz web comprador, Servidor de aplicación (núcleo), Base de datos relacional, Servicio de mensajería. | Adaptador Web Comprador, Caso de uso `EmitirYEntregarBoletas`, Dominio (`Comprador`, `Reserva`, `Pago`, `Boleta`, `CodigoQR`), Generador Criptográfico y QR, Puerto `ServicioMensajeria`, Adaptadores de Mensajería y BD Relacional. | Dispositivo del Comprador, Nodo de Aplicación Web/Backend, Nodo de Base de Datos Relacional, Servicio de Mensajería. |
@@ -239,6 +239,8 @@ Cada escenario recorre las 4 vistas del modelo 4+1 sin elementos faltantes:
 ---
 
 ## 8. Matriz de cobertura de drivers y ADR por vista
+
+> **Estado actual en `docs/vistas/`:** Ya existen [`01-logica.puml`](vistas/01-logica.puml) y [`03-desarrollo.puml`](vistas/03-desarrollo.puml); `contexto.puml`, `02-procesos.puml`, `04-fisica.puml` y `vistas/secuencias/*.puml` están planificados para elaboración en las Iteraciones 1 y 2.
 
 | Driver / ADR | Contexto (`vistas/contexto.puml`) | Vista Lógica (`vistas/01-logica.puml`) | Vista de Procesos (`vistas/02-procesos.puml`) | Vista de Desarrollo (`vistas/03-desarrollo.puml`) | Vista Física (`vistas/04-fisica.puml`) | Escenarios +1 (`vistas/secuencias/`) |
 |---|---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 # language: es
 # Traza: CU-04, OB-01, OB-02, OB-04, RT-03, RT-05, RT-06, RN-01, SUP-03, SUP-04, EAC-01, EAC-03, EAC-06, ADR-001, ADR-002, ADR-003, ADR-006, ADR-007
-# Nota de glosario: docs/arquitectura.md está pendiente en Semana 0; se usan los términos de dominio de AGENTS.md, docs/vision.md, docs/drivers.md y docs/vistas/01-logica.puml.
+# Nota de glosario: Términos de dominio alineados con AGENTS.md, docs/arquitectura.md, docs/vision.md, docs/drivers.md y docs/vistas/01-logica.puml.
 Característica: Crear reserva temporal de boletas
   Como Comprador
   Quiero identificarme sin contraseña con mi documento, correo y celular para apartar entre 1 y 4 boletas de una sola localidad de un evento publicado que no ha iniciado
