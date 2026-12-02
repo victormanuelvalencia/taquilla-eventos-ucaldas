@@ -22,7 +22,7 @@ class RepositorioEventos(Protocol):
         ...
 
     def actualizar_evento(self, evento: Evento) -> None:
-        """Persiste el estado actual de un evento existente y sus localidades."""
+        """Persiste los cambios y transiciones de estado de un evento existente y sus localidades."""
         ...
 
     def listar_eventos_por_organizador(self, organizador_id: UUID) -> list[Evento]:

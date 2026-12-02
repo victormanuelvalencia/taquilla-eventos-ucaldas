@@ -8,7 +8,7 @@
       Depende de: ninguna *(requiere base de dominio de `CU-01-T01`)*
       Alcance y calidad: Implementa `Evento.publicar()` en Python 3.12+ stdlib pura (0 dependencias externas ni uso de reloj del sistema, permitiendo publicar aun si `fecha_hora_inicio` ya pasó). En manejo de errores, exige estado origen `EstadoEvento.borrador` (rechazando si ya está `publicado` o `cancelado`), campos obligatorios del evento no vacíos, al menos una `Localidad`, validación completa de `aforo > 0` y `precio_cop` entero `>= 0` en COP sin decimales, nombre no vacío y unicidad case-insensitive de localidades; mantiene bloqueadas edición y gestión de localidades al pasar a `publicado`.
 
-- [ ] CU-02-T02 Definir `PublicarEventoPort` e implementar caso de uso `PublicarEvento`
+- [X] CU-02-T02 Definir `PublicarEventoPort` e implementar caso de uso `PublicarEvento`
       Archivos: `backend/src/core/ports/in_/__init__.py`, `backend/src/core/ports/in_/publicar_evento_port.py`, `backend/src/core/ports/out/repositorio_eventos.py`, `backend/src/core/application/__init__.py`, `backend/src/core/application/publicar_evento.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
       Depende de: CU-02-T01
