@@ -8,7 +8,7 @@
       Depende de: ninguna *(requiere base de dominio de `CU-01-T01`)*
       Alcance y calidad: Implementa en Python 3.12+ stdlib pura (0 dependencias externas ni llamadas a reloj del sistema) los métodos `Evento.esta_en_cartelera(ahora)` (`estado == publicado` y `ahora < fecha_hora_inicio`), `Evento.esta_abierto_para_ventas(ahora)` y `Localidad.calcular_cupo_disponible(reservados_vigentes, boletas_emitidas)` / `tiene_cupo(...)` conforme a `docs/vistas/01-logica.puml`. En manejo de errores y seguridad de información, define la excepción pura `EventoNoDisponibleEnCarteleraError` con semántica uniforme y garantiza que el cálculo nunca devuelva valores negativos ni excluya eventos publicados por estar agotados.
 
-- [ ] CU-03-T02 Definir puertos de cartelera/reloj e implementar caso de uso `ConsultarCartelera`
+- [X] CU-03-T02 Definir puertos de cartelera/reloj e implementar caso de uso `ConsultarCartelera`
       Archivos: `backend/src/core/ports/in_/__init__.py`, `backend/src/core/ports/in_/consultar_cartelera_port.py`, `backend/src/core/ports/out/__init__.py`, `backend/src/core/ports/out/repositorio_eventos.py`, `backend/src/core/ports/out/repositorio_reservas.py`, `backend/src/core/ports/out/repositorio_boletas.py`, `backend/src/core/ports/out/reloj.py`, `backend/src/core/application/__init__.py`, `backend/src/core/application/consultar_cartelera.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
       Depende de: CU-03-T01
