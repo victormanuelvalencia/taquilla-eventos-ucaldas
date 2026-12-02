@@ -21,6 +21,14 @@ class EventoNoEditableError(ConflictoDominioError):
     """Se lanza cuando se intenta editar un evento que no está en estado borrador."""
 
 
+class EventoNoPublicableError(ConflictoDominioError):
+    """Se lanza cuando se intenta publicar un evento cuyo estado no es borrador."""
+
+
+class EventoSinLocalidadesError(ValidacionDominioError):
+    """Se lanza cuando se intenta publicar un evento sin localidades asociadas."""
+
+
 class RecursoNoEncontradoError(ErrorDominio):
     """Error base cuando una entidad solicitada en el dominio no existe."""
 

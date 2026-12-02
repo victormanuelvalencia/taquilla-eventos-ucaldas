@@ -1,4 +1,4 @@
-"""Entidad Evento, enumeración EstadoEvento y reglas de gestión en borrador."""
+"""Entidad Evento, enumeración EstadoEvento y reglas de ciclo de vida y localidades."""
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -8,6 +8,8 @@ from uuid import UUID
 from .excepciones import (
     ConflictoDominioError,
     EventoNoEditableError,
+    EventoNoPublicableError,
+    EventoSinLocalidadesError,
     LocalidadNoEncontradaError,
     NombreLocalidadDuplicadoError,
     ValidacionDominioError,
@@ -74,11 +76,9 @@ class Evento:
     localidades: list[Localidad] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.id, UUID):
-            raise ValidacionDominioError("El identificador del evento debe ser un UUID válido.")
-        if not isinstance(self.organizador_id, UUID):
-            raise ValidacionDominioError("El identificador del organizador debe ser un UUID válido.")
-        if not isinstance(self.estado, EstadoEvento):
+        self._validar_identificadores_evento()
+        estado_actual: object = self.estado
+        if not isinstance(estado_actual, EstadoEvento):
             raise ValidacionDominioError("El estado del evento no es válido.")
 
         self.nombre, self.fecha_hora_inicio, self.lugar = _validar_datos_generales(
@@ -120,6 +120,32 @@ class Evento:
         indice = self._buscar_indice_localidad(localidad_id)
         self.localidades.pop(indice)
 
+    def publicar(self) -> None:
+        """Publica el evento en cartelera si está en borrador y cumple todas sus invariantes."""
+        self._verificar_publicable_en_borrador()
+        self._validar_identificadores_evento()
+        nombre_limpio, fecha_hora_utc, lugar_limpio = _validar_datos_generales(
+            self.nombre,
+            self.fecha_hora_inicio,
+            self.lugar,
+        )
+
+        coleccion_localidades: object = self.localidades
+        if not isinstance(coleccion_localidades, list | tuple):
+            raise ValidacionDominioError("Las localidades del evento deben ser una lista válida.")
+        if len(coleccion_localidades) < 1:
+            raise EventoSinLocalidadesError(
+                "El evento debe tener al menos una localidad para publicarse."
+            )
+
+        localidades_validadas = self._validar_localidades_iniciales(self.localidades)
+
+        self.nombre = nombre_limpio
+        self.fecha_hora_inicio = fecha_hora_utc
+        self.lugar = lugar_limpio
+        self.localidades = localidades_validadas
+        self.estado = EstadoEvento.publicado
+
     def esta_en_cartelera(self, ahora: datetime) -> bool:
         """Indica si el evento está publicado y aún no alcanza su hora de inicio."""
         return self._esta_publicado_antes_de_inicio(ahora)
@@ -135,8 +161,17 @@ class Evento:
         )
         return self.estado == EstadoEvento.publicado and ahora_utc < self.fecha_hora_inicio
 
+    def _validar_identificadores_evento(self) -> None:
+        id_evento: object = self.id
+        if not isinstance(id_evento, UUID):
+            raise ValidacionDominioError("El identificador del evento debe ser un UUID válido.")
+        id_organizador: object = self.organizador_id
+        if not isinstance(id_organizador, UUID):
+            raise ValidacionDominioError("El identificador del organizador debe ser un UUID válido.")
+
     def _validar_localidades_iniciales(self, localidades: list[Localidad]) -> list[Localidad]:
-        if not isinstance(localidades, (list, tuple)):
+        coleccion: object = localidades
+        if not isinstance(coleccion, list | tuple):
             raise ValidacionDominioError("Las localidades del evento deben ser una lista válida.")
 
         validadas: list[Localidad] = []
@@ -161,22 +196,40 @@ class Evento:
         return validadas
 
     def _verificar_editable_en_borrador(self) -> None:
-        if self.estado == EstadoEvento.borrador:
+        estado_actual: object = self.estado
+        if not isinstance(estado_actual, EstadoEvento):
+            raise EventoNoEditableError("Solo se pueden editar eventos en estado 'borrador'.")
+        if estado_actual is EstadoEvento.borrador:
             return
-        if self.estado == EstadoEvento.publicado:
+        if estado_actual is EstadoEvento.publicado:
             raise EventoNoEditableError(
                 "Un evento en estado 'publicado' no puede editarse y sus localidades son "
                 "inmutables; solo se pueden editar eventos en estado 'borrador'."
             )
-        if self.estado == EstadoEvento.cancelado:
-            raise EventoNoEditableError(
-                "Un evento en estado 'cancelado' no puede editarse; solo se pueden editar "
+        raise EventoNoEditableError(
+            "Un evento en estado 'cancelado' no puede editarse; solo se pueden editar "
+            "eventos en estado 'borrador'."
+        )
+
+    def _verificar_publicable_en_borrador(self) -> None:
+        estado_actual: object = self.estado
+        if not isinstance(estado_actual, EstadoEvento):
+            raise ValidacionDominioError("El estado del evento no es válido.")
+        if estado_actual is EstadoEvento.borrador:
+            return
+        if estado_actual is EstadoEvento.publicado:
+            raise EventoNoPublicableError(
+                "El evento ya se encuentra publicado y solo pueden publicarse "
                 "eventos en estado 'borrador'."
             )
-        raise EventoNoEditableError("Solo se pueden editar eventos en estado 'borrador'.")
+        raise EventoNoPublicableError(
+            "Un evento en estado 'cancelado' no puede publicarse; solo pueden "
+            "publicarse eventos en estado 'borrador'."
+        )
 
     def _validar_localidad_para_evento(self, localidad: Localidad) -> None:
-        if not isinstance(localidad, Localidad):
+        candidata: object = localidad
+        if not isinstance(candidata, Localidad):
             raise ValidacionDominioError("La localidad proporcionada no es válida.")
         localidad.validar_invariantes()
         if localidad.evento_id != self.id:
@@ -185,7 +238,8 @@ class Evento:
             )
 
     def _buscar_indice_localidad(self, localidad_id: UUID) -> int:
-        if not isinstance(localidad_id, UUID):
+        identificador: object = localidad_id
+        if not isinstance(identificador, UUID):
             raise ValidacionDominioError("El identificador de la localidad debe ser un UUID válido.")
         for indice, existente in enumerate(self.localidades):
             if existente.id == localidad_id:

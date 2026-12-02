@@ -2,7 +2,7 @@
 
 > **Referencia:** Descomposición de [`specs/002-publicar-evento/spec.md`](spec.md) y [`specs/002-publicar-evento/plan.md`](plan.md). Se construye sobre la base modular de dominio, persistencia y módulo de organizador establecida en `001-registrar-evento` (`CU-01`), dividida en 6 tareas ordenadas de adentro hacia afuera.
 
-- [ ] CU-02-T01 Implementar método `publicar()` e invariantes de publicación en el dominio
+- [X] CU-02-T01 Implementar método `publicar()` e invariantes de publicación en el dominio
       Archivos: `backend/src/core/domain/excepciones.py`, `backend/src/core/domain/evento.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
       Depende de: ninguna *(requiere base de dominio de `CU-01-T01`)*
