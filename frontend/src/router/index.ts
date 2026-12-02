@@ -1,6 +1,9 @@
 import { defineComponent, h } from "vue";
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 
+import EventoDetalleView from "../modules/organizador/views/EventoDetalleView.vue";
+import OrganizadorEventosView from "../modules/organizador/views/OrganizadorEventosView.vue";
+
 function crearVistaBase(titulo: string, descripcion: string) {
   return defineComponent({
     name: "VistaBaseMarcador",
@@ -33,10 +36,13 @@ const routes: RouteRecordRaw[] = [
   {
     path: "/organizador",
     name: "organizador-eventos",
-    component: crearVistaBase(
-      "Módulo Web Organizador",
-      "Andamiaje base inicializado. La gestión de eventos en borrador y localidades se integrará en CU-01-T08.",
-    ),
+    component: OrganizadorEventosView,
+  },
+  {
+    path: "/organizador/eventos/:eventoId",
+    name: "organizador-evento-detalle",
+    component: EventoDetalleView,
+    props: true,
   },
   {
     path: "/cartelera",

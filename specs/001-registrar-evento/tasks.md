@@ -44,7 +44,7 @@
       Depende de: CU-01-T06
       Alcance y calidad: Inicializa el proyecto Vue 3 (Composition API) + TypeScript + Vite con `vue-router` y `Pinia` (`ADR-007`), layout base y cliente HTTP tipado (`frontend/src/api/organizador.ts`) alineado al contrato OpenAPI de FastAPI. En manejo de errores, normaliza respuestas HTTP (`400`/`403`/`404`/`409`/`422`) para mostrar mensajes claros en la interfaz sin duplicar reglas de negocio ni validaciones autoritativas en el cliente.
 
-- [ ] CU-01-T08 Implementar Módulo Web Organizador para eventos y localidades
+- [X] CU-01-T08 Implementar Módulo Web Organizador para eventos y localidades
       Archivos: `frontend/src/router/index.ts`, `frontend/src/modules/organizador/store.ts`, `frontend/src/modules/organizador/components/LocalidadForm.vue`, `frontend/src/modules/organizador/views/OrganizadorEventosView.vue`, `frontend/src/modules/organizador/views/EventoDetalleView.vue`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
       Depende de: CU-01-T07
