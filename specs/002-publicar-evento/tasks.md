@@ -14,7 +14,7 @@
       Depende de: CU-02-T01
       Alcance y calidad: Define `PublicarEventoPort` (`typing.Protocol` con tipos estándar de Python, sin Pydantic), asegura en `RepositorioEventos` la operación necesaria para persistir la transición de estado del evento e implementa `PublicarEvento`. En seguridad y manejo de errores, verifica existencia del `Organizador` y del `Evento` (escenario 14), exige pertenencia (`evento.organizador_id == organizador_id`, escenario 15), delega reglas e invariantes a `evento.publicar()` sin consultar `Reloj` y persiste mediante `RepositorioEventos`.
 
-- [ ] CU-02-T03 Soportar persistencia transaccional de publicación en `RepositorioEventosPostgres`
+- [X] CU-02-T03 Soportar persistencia transaccional de publicación en `RepositorioEventosPostgres`
       Archivos: `backend/src/adapters/out/persistence/repositorio_eventos_postgres.py`
       Escenarios: 1, 2, 3, 4, 12, 13, 14, 15
       Depende de: CU-02-T02
