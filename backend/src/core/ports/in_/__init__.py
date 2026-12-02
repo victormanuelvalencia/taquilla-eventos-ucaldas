@@ -1,5 +1,10 @@
 """Puertos de entrada (casos de uso) del núcleo hexagonal."""
 
+from .consultar_cartelera_port import (
+    ConsultarCarteleraPort,
+    EventoCartelera,
+    LocalidadDisponibilidad,
+)
 from .publicar_evento_port import (
     PublicarEventoComando,
     PublicarEventoPort,
@@ -17,8 +22,11 @@ from .registrar_evento_port import (
 __all__ = [
     "ActualizarLocalidadComando",
     "AgregarLocalidadComando",
+    "ConsultarCarteleraPort",
     "EditarEventoBorradorComando",
     "EliminarLocalidadComando",
+    "EventoCartelera",
+    "LocalidadDisponibilidad",
     "LocalidadEntrada",
     "PublicarEventoComando",
     "PublicarEventoPort",

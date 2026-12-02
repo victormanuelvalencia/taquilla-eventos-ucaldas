@@ -1,5 +1,6 @@
 """Puerto de salida para la persistencia de organizadores, eventos y localidades."""
 
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -27,6 +28,16 @@ class RepositorioEventos(Protocol):
 
     def listar_eventos_por_organizador(self, organizador_id: UUID) -> list[Evento]:
         """Retorna todos los eventos asociados al identificador del organizador."""
+        ...
+
+    def listar_eventos_en_cartelera(
+        self,
+        ahora: datetime,
+        texto_busqueda: str | None = None,
+        fecha_inicio_utc: datetime | None = None,
+        fecha_fin_utc: datetime | None = None,
+    ) -> list[Evento]:
+        """Retorna eventos publicados no iniciados ordenados cronológicamente de menor a mayor."""
         ...
 
     def obtener_evento(self, evento_id: UUID) -> Evento | None:
