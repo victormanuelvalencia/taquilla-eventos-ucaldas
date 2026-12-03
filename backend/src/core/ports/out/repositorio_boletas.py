@@ -13,3 +13,11 @@ class RepositorioBoletas(Protocol):
     ) -> dict[UUID, int]:
         """Retorna la cantidad de boletas emitidas agrupadas por identificador de localidad."""
         ...
+
+    def contar_boletas_emitidas_localidad(self, localidad_id: UUID) -> int:
+        """Retorna la cantidad total de boletas emitidas para una localidad específica."""
+        ...
+
+    def contar_boletas_comprador_evento(self, evento_id: UUID, documento: str) -> int:
+        """Retorna la cantidad de boletas pagadas o emitidas del comprador para un evento."""
+        ...

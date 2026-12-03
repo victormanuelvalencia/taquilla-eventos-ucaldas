@@ -5,6 +5,11 @@ from .consultar_cartelera_port import (
     EventoCartelera,
     LocalidadDisponibilidad,
 )
+from .crear_reserva_port import (
+    CrearReservaComando,
+    CrearReservaPort,
+    ReservaCreada,
+)
 from .publicar_evento_port import (
     PublicarEventoComando,
     PublicarEventoPort,
@@ -23,6 +28,8 @@ __all__ = [
     "ActualizarLocalidadComando",
     "AgregarLocalidadComando",
     "ConsultarCarteleraPort",
+    "CrearReservaComando",
+    "CrearReservaPort",
     "EditarEventoBorradorComando",
     "EliminarLocalidadComando",
     "EventoCartelera",
@@ -32,4 +39,5 @@ __all__ = [
     "PublicarEventoPort",
     "RegistrarEventoComando",
     "RegistrarEventoPort",
+    "ReservaCreada",
 ]

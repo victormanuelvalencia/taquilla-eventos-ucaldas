@@ -1,12 +1,14 @@
-"""Puerto de salida para consultar la ocupación por reservas vigentes."""
+"""Puerto de salida para la persistencia y consulta de compradores y reservas."""
 
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+from ...domain import Comprador, Reserva
+
 
 class RepositorioReservas(Protocol):
-    """Puerto de salida para consultar cupos apartados por reservas temporales vigentes."""
+    """Puerto de salida para consultar y persistir compradores y reservas temporales."""
 
     def contar_cupos_vigentes_por_localidad(
         self,
@@ -14,4 +16,29 @@ class RepositorioReservas(Protocol):
         ahora: datetime,
     ) -> dict[UUID, int]:
         """Retorna la suma de cupos en reservas vigentes (expira_en > ahora) por localidad."""
+        ...
+
+    def obtener_comprador_para_actualizacion(self, documento: str) -> Comprador | None:
+        """Obtiene y bloquea el registro del comprador por documento en la transacción activa."""
+        ...
+
+    def registrar_comprador(self, comprador: Comprador) -> Comprador:
+        """Registra un comprador nuevo si no existe y retorna el registro persistido y bloqueado."""
+        ...
+
+    def contar_cupos_vigentes_localidad(self, localidad_id: UUID, ahora: datetime) -> int:
+        """Retorna la suma de cupos en reservas vigentes (expira_en > ahora) de una localidad."""
+        ...
+
+    def contar_cupos_vigentes_comprador_evento(
+        self,
+        evento_id: UUID,
+        documento: str,
+        ahora: datetime,
+    ) -> int:
+        """Retorna la suma de boletas en reservas vigentes del comprador para un evento."""
+        ...
+
+    def guardar_reserva(self, reserva: Reserva) -> None:
+        """Persiste una nueva reserva dentro de la transacción activa."""
         ...

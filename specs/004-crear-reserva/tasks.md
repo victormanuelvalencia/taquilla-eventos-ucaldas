@@ -8,7 +8,7 @@
       Depende de: ninguna *(requiere base de dominio de `CU-01-T01` y `CU-03-T01`)*
       Alcance y calidad: Modela en Python 3.12+ stdlib pura (0 dependencias externas ni llamadas a reloj del sistema) `Comprador` (validación sin contraseña: `documento` numérico de 5 a 12 dígitos mediante `validar_documento()`, `correo` con formato válido `@` y dominio, `celular` numérico de 7 a 15 dígitos, y verificación de consistencia frente a datos previos), `EstadoReserva` (`vigente`, `confirmada`, `vencida`, `anulada`) y `Reserva` (`1 <= cantidad <= 4`, vigencia exacta de 10 minutos, `esta_vigente(ahora)` y `puede_iniciar_pago(ahora, evento)`), además de las excepciones puras de dominio para manejo controlado de errores.
 
-- [ ] CU-04-T02 Definir puertos de reserva/transacciones e implementar caso de uso `CrearReserva`
+- [X] CU-04-T02 Definir puertos de reserva/transacciones e implementar caso de uso `CrearReserva`
       Archivos: `backend/src/core/ports/in_/__init__.py`, `backend/src/core/ports/in_/crear_reserva_port.py`, `backend/src/core/ports/out/__init__.py`, `backend/src/core/ports/out/gestor_transacciones.py`, `backend/src/core/ports/out/repositorio_eventos.py`, `backend/src/core/ports/out/repositorio_reservas.py`, `backend/src/core/ports/out/repositorio_boletas.py`, `backend/src/core/application/__init__.py`, `backend/src/core/application/crear_reserva.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
       Depende de: CU-04-T01 *(requiere puertos base de `CU-03-T02`)*
