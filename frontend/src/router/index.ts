@@ -1,6 +1,8 @@
 import { defineComponent, h } from "vue";
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 
+import CarteleraView from "../modules/comprador/views/CarteleraView.vue";
+import EventoPublicoDetalleView from "../modules/comprador/views/EventoPublicoDetalleView.vue";
 import EventoDetalleView from "../modules/organizador/views/EventoDetalleView.vue";
 import OrganizadorEventosView from "../modules/organizador/views/OrganizadorEventosView.vue";
 
@@ -47,10 +49,15 @@ const routes: RouteRecordRaw[] = [
   {
     path: "/cartelera",
     name: "comprador-cartelera",
-    component: crearVistaBase(
-      "Cartelera Pública",
-      "El módulo web de comprador se habilitará en CU-03.",
-    ),
+    component: CarteleraView,
+    meta: { mostrarRelojDemo: true },
+  },
+  {
+    path: "/cartelera/:eventoId",
+    name: "comprador-evento-detalle",
+    component: EventoPublicoDetalleView,
+    props: true,
+    meta: { mostrarRelojDemo: true },
   },
   {
     path: "/:pathMatch(.*)*",

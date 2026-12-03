@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from "vue-router";
+import { RouterLink, RouterView, useRoute } from "vue-router";
+
+import DemoRelojBar from "./modules/comprador/components/DemoRelojBar.vue";
+
+const route = useRoute();
 </script>
 
 <template>
@@ -23,6 +27,7 @@ import { RouterLink, RouterView } from "vue-router";
     </header>
 
     <main class="principal">
+      <DemoRelojBar v-if="route.meta.mostrarRelojDemo" />
       <RouterView />
     </main>
 
