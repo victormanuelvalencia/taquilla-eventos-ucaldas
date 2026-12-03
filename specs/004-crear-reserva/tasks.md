@@ -14,7 +14,7 @@
       Depende de: CU-04-T01 *(requiere puertos base de `CU-03-T02`)*
       Alcance y calidad: Define `CrearReservaPort` (`CrearReservaComando` y `ReservaCreada` sin `aforo` total), `GestorTransacciones` (`typing.Protocol` con `bloquear_comprador_evento`), y extiende `RepositorioEventos`, `RepositorioReservas` y `RepositorioBoletas`. Implementa `CrearReserva` siguiendo el orden transaccional estricto de `ADR-002` (bloqueo `(evento_id, documento)`, consistencia de `Comprador`, bloqueo de `Localidad`, validación `esta_abierto_para_ventas(ahora)`, cupo disponible, tope acumulado `<= 4` excluyendo reservas vencidas o anuladas, y cálculo de tarifa base `precio_cop * cantidad`), dejando preparada la frontera transaccional para que `CU-05` acople `ConsultarDescuentoSIAPort`.
 
-- [ ] CU-04-T03 Crear migración de restricciones e implementar `GestorTransaccionesPostgres` y repositorios transaccionales
+- [X] CU-04-T03 Crear migración de restricciones e implementar `GestorTransaccionesPostgres` y repositorios transaccionales
       Archivos: `backend/db/migrations/003_cu04_compradores_indices.sql`, `backend/src/adapters/out/persistence/__init__.py`, `backend/src/adapters/out/persistence/conexion.py`, `backend/src/adapters/out/persistence/gestor_transacciones_postgres.py`, `backend/src/adapters/out/persistence/repositorio_eventos_postgres.py`, `backend/src/adapters/out/persistence/repositorio_reservas_postgres.py`, `backend/src/adapters/out/persistence/repositorio_boletas_postgres.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 22, 23, 24, 25
       Depende de: CU-04-T02 *(requiere migración y repositorios base de `CU-03-T03`)*
