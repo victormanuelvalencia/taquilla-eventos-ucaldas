@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Final, LiteralString
 from uuid import UUID
 
+from ....core.domain import Comprador, ValidacionDominioError
 from .conexion import ConexionPostgres
 
 if TYPE_CHECKING:
@@ -15,6 +16,19 @@ _SQL_CONTAR_BOLETAS_EMITIDAS_POR_LOCALIDAD: Final[LiteralString] = """
     FROM boletas
     WHERE evento_id = ANY(%s)
     GROUP BY localidad_id
+"""
+
+_SQL_CONTAR_BOLETAS_EMITIDAS_LOCALIDAD: Final[LiteralString] = """
+    SELECT COUNT(*) AS total_emitidas
+    FROM boletas
+    WHERE localidad_id = %s
+"""
+
+_SQL_CONTAR_BOLETAS_COMPRADOR_EVENTO: Final[LiteralString] = """
+    SELECT COUNT(*) AS total_boletas
+    FROM boletas
+    WHERE evento_id = %s
+      AND comprador_documento = %s
 """
 
 
@@ -32,7 +46,7 @@ class RepositorioBoletasPostgres:
         if not evento_ids:
             return {}
 
-        with self._conexion.conexion(autocommit=True) as conn:
+        with self._conexion.sesion_lectura() as conn:
             filas = conn.execute(
                 _SQL_CONTAR_BOLETAS_EMITIDAS_POR_LOCALIDAD,
                 (list(evento_ids),),
@@ -44,6 +58,37 @@ class RepositorioBoletasPostgres:
             clave = localidad_id if isinstance(localidad_id, UUID) else UUID(str(localidad_id))
             resultado[clave] = int(fila["total_emitidas"])
         return resultado
+
+    def contar_boletas_emitidas_localidad(self, localidad_id: UUID) -> int:
+        """Retorna la cantidad total de boletas emitidas para una localidad específica."""
+        _validar_uuid(localidad_id, "la localidad")
+        with self._conexion.sesion_lectura() as conn:
+            fila = conn.execute(
+                _SQL_CONTAR_BOLETAS_EMITIDAS_LOCALIDAD,
+                (localidad_id,),
+            ).fetchone()
+        if fila is None:
+            return 0
+        return int(fila["total_emitidas"])
+
+    def contar_boletas_comprador_evento(self, evento_id: UUID, documento: str) -> int:
+        """Retorna la cantidad de boletas pagadas o emitidas del comprador para un evento."""
+        _validar_uuid(evento_id, "el evento")
+        documento_limpio = Comprador.validar_documento(documento)
+        with self._conexion.sesion_lectura() as conn:
+            fila = conn.execute(
+                _SQL_CONTAR_BOLETAS_COMPRADOR_EVENTO,
+                (evento_id, documento_limpio),
+            ).fetchone()
+        if fila is None:
+            return 0
+        return int(fila["total_boletas"])
+
+
+def _validar_uuid(valor: UUID, nombre_campo: str) -> None:
+    candidato: object = valor
+    if not isinstance(candidato, UUID):
+        raise ValidacionDominioError(f"El identificador de {nombre_campo} debe ser un UUID válido.")
 
 
 if TYPE_CHECKING:
