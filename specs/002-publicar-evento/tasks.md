@@ -32,7 +32,7 @@
       Depende de: CU-02-T04
       Alcance y calidad: Extiende el cliente OpenAPI (`frontend/src/api/organizador.ts`), el store `Pinia` y las vistas del organizador para publicar eventos propios en estado `borrador`, reflejar inmediatamente el cambio a estado `publicado` y deshabilitar la edición de datos generales, localidades y nueva publicación tras publicar o cancelar. En manejo de errores, muestra los mensajes devueltos por el backend (p. ej., rechazo por falta de localidades) sin duplicar validaciones autoritativas en el cliente.
 
-- [ ] CU-02-T06 Ejecutar validación funcional y arquitectónica de CU-02
+- [X] CU-02-T06 Ejecutar validación funcional y arquitectónica de CU-02
       Archivos: `specs/002-publicar-evento/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
       Depende de: CU-02-T05
