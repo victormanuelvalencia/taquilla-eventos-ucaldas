@@ -9,12 +9,21 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from ..adapters.in_.http import crear_router_organizador, registrar_manejadores_error
+from ..adapters.in_.http.adaptador_demo_reloj import crear_router_demo_reloj
+from ..adapters.in_.http.adaptador_web_comprador import crear_router_comprador
+from ..adapters.in_.http.control_tiempo_demo import ControlTiempoDemo
+from ..adapters.out.clock import RelojControlable, RelojSistema
 from ..adapters.out.persistence import ConexionPostgres, RepositorioEventosPostgres
-from ..core.application import PublicarEvento, RegistrarEvento
+from ..adapters.out.persistence.repositorio_boletas_postgres import RepositorioBoletasPostgres
+from ..adapters.out.persistence.repositorio_reservas_postgres import RepositorioReservasPostgres
+from ..core.application import ConsultarCartelera, PublicarEvento, RegistrarEvento
+from ..core.ports.out import Reloj
 
 _RAIZ_REPOSITORIO = Path(__file__).resolve().parents[3]
 _HOST_DEFECTO = "0.0.0.0"
 _PUERTO_DEFECTO = 8000
+_RELOJ_MODO_DEFECTO = "sistema"
+_MODOS_RELOJ_VALIDOS: tuple[str, ...] = ("sistema", "controlable")
 _ORIGENES_CORS_DEFECTO: tuple[str, ...] = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -89,6 +98,20 @@ def _leer_origenes_cors() -> tuple[str, ...]:
     return origenes
 
 
+def _validar_reloj_modo(modo: str) -> str:
+    modo_limpio = modo.strip().lower()
+    if not modo_limpio:
+        return _RELOJ_MODO_DEFECTO
+    if modo_limpio not in _MODOS_RELOJ_VALIDOS:
+        raise ValueError("La variable de entorno RELOJ_MODO debe ser 'sistema' o 'controlable'.")
+    return modo_limpio
+
+
+def _leer_reloj_modo() -> str:
+    valor_crudo = os.environ.get("RELOJ_MODO", _RELOJ_MODO_DEFECTO)
+    return _validar_reloj_modo(valor_crudo)
+
+
 @dataclass(frozen=True)
 class ConfiguracionAplicacion:
     """Configuración de arranque del backend leída desde variables de entorno."""
@@ -97,6 +120,7 @@ class ConfiguracionAplicacion:
     backend_host: str = _HOST_DEFECTO
     backend_port: int = _PUERTO_DEFECTO
     cors_origins: tuple[str, ...] = _ORIGENES_CORS_DEFECTO
+    reloj_modo: str = _RELOJ_MODO_DEFECTO
 
     @classmethod
     def desde_entorno(cls, ruta_env: Path | None = None) -> "ConfiguracionAplicacion":
@@ -113,6 +137,7 @@ class ConfiguracionAplicacion:
             backend_host=backend_host,
             backend_port=_leer_puerto_entorno(),
             cors_origins=_leer_origenes_cors(),
+            reloj_modo=_leer_reloj_modo(),
         )
 
 
@@ -121,9 +146,14 @@ class ContenedorAplicacion:
     """Agrupa las instancias ensambladas del núcleo y sus adaptadores de salida."""
 
     conexion: ConexionPostgres
+    reloj: Reloj
     repositorio_eventos: RepositorioEventosPostgres
+    repositorio_reservas: RepositorioReservasPostgres
+    repositorio_boletas: RepositorioBoletasPostgres
     registrar_evento: RegistrarEvento
     publicar_evento: PublicarEvento
+    consultar_cartelera: ConsultarCartelera
+    control_tiempo_demo: ControlTiempoDemo | None = None
 
 
 def construir_dependencias(
@@ -131,15 +161,38 @@ def construir_dependencias(
 ) -> ContenedorAplicacion:
     """Compone los adaptadores de salida y casos de uso según la configuración activa."""
     config_activa = config or ConfiguracionAplicacion.desde_entorno()
+    reloj_modo = _validar_reloj_modo(config_activa.reloj_modo)
+
+    control_tiempo_demo: ControlTiempoDemo | None = None
+    if reloj_modo == "controlable":
+        reloj_controlable = RelojControlable()
+        reloj: Reloj = reloj_controlable
+        control_tiempo_demo = reloj_controlable
+    else:
+        reloj = RelojSistema()
+
     conexion = ConexionPostgres(database_url=config_activa.database_url)
     repositorio_eventos = RepositorioEventosPostgres(conexion=conexion)
+    repositorio_reservas = RepositorioReservasPostgres(conexion=conexion)
+    repositorio_boletas = RepositorioBoletasPostgres(conexion=conexion)
     registrar_evento = RegistrarEvento(repositorio_eventos=repositorio_eventos)
     publicar_evento = PublicarEvento(repositorio_eventos=repositorio_eventos)
+    consultar_cartelera = ConsultarCartelera(
+        repositorio_eventos=repositorio_eventos,
+        repositorio_reservas=repositorio_reservas,
+        repositorio_boletas=repositorio_boletas,
+        reloj=reloj,
+    )
     return ContenedorAplicacion(
         conexion=conexion,
+        reloj=reloj,
         repositorio_eventos=repositorio_eventos,
+        repositorio_reservas=repositorio_reservas,
+        repositorio_boletas=repositorio_boletas,
         registrar_evento=registrar_evento,
         publicar_evento=publicar_evento,
+        consultar_cartelera=consultar_cartelera,
+        control_tiempo_demo=control_tiempo_demo,
     )
 
 
@@ -173,6 +226,9 @@ def crear_aplicacion(config: ConfiguracionAplicacion | None = None) -> FastAPI:
             publicar_evento=contenedor.publicar_evento,
         )
     )
+    aplicacion.include_router(crear_router_comprador(contenedor.consultar_cartelera))
+    if contenedor.control_tiempo_demo is not None:
+        aplicacion.include_router(crear_router_demo_reloj(contenedor.control_tiempo_demo))
     return aplicacion
 
 
