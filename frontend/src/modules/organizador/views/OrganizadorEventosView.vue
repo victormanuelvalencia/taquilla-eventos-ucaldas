@@ -81,6 +81,11 @@ async function manejarRegistroEvento(): Promise<void> {
     limpiarFormularioEvento();
   }
 }
+
+async function manejarPublicarEvento(eventoId: string): Promise<void> {
+  errorFormulario.value = null;
+  await store.publicarEvento(eventoId);
+}
 </script>
 
 <template>
@@ -89,8 +94,9 @@ async function manejarRegistroEvento(): Promise<void> {
       <div>
         <h1 class="cabecera__titulo">Módulo de Organizador</h1>
         <p class="cabecera__descripcion">
-          Selecciona tu perfil registrado para consultar tus eventos propios y registrar nuevos
-          eventos en estado borrador (horarios en America/Bogota y precios en COP).
+          Selecciona tu perfil registrado para consultar tus eventos propios, registrar nuevos
+          eventos en borrador y publicarlos en cartelera (horarios en America/Bogota y precios en
+          COP).
         </p>
       </div>
     </header>
@@ -193,7 +199,7 @@ async function manejarRegistroEvento(): Promise<void> {
                       : `${evento.localidades.length} localidad(es)`
                   }}
                 </td>
-                <td>
+                <td class="tabla__acciones">
                   <RouterLink
                     class="enlace-accion"
                     :to="{
@@ -203,6 +209,25 @@ async function manejarRegistroEvento(): Promise<void> {
                   >
                     Ver detalle
                   </RouterLink>
+                  <button
+                    type="button"
+                    class="boton boton--publicar boton--compacto"
+                    :disabled="evento.estado !== 'borrador' || store.procesando"
+                    :title="
+                      evento.estado === 'publicado'
+                        ? 'Este evento ya se encuentra publicado en cartelera'
+                        : evento.estado === 'cancelado'
+                          ? 'Un evento cancelado no puede publicarse'
+                          : 'Publicar evento en cartelera'
+                    "
+                    @click="manejarPublicarEvento(evento.id)"
+                  >
+                    {{
+                      store.publicandoEventoId === evento.id
+                        ? "Publicando..."
+                        : "Publicar en cartelera"
+                    }}
+                  </button>
                 </td>
               </tr>
             </tbody>
@@ -492,6 +517,13 @@ async function manejarRegistroEvento(): Promise<void> {
   text-decoration: underline;
 }
 
+.tabla__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
 .evento-form {
   display: flex;
   flex-direction: column;
@@ -609,6 +641,20 @@ async function manejarRegistroEvento(): Promise<void> {
 
 .boton--secundario:hover:not(:disabled) {
   background-color: #e2e8f0;
+}
+
+.boton--compacto {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.boton--publicar {
+  background-color: var(--color-exito);
+  color: #ffffff;
+}
+
+.boton--publicar:hover:not(:disabled) {
+  background-color: #166534;
 }
 
 .boton--peligro-suave {
