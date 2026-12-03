@@ -1,6 +1,6 @@
 # Documento de arquitectura: Sistema de boletería para eventos culturales universitarios (Taquilla Eventos UCaldas)
 
-> Versión 0.2 (Iteración 1 — 01/12/2026) | Estado: **ADRs aceptados e implementación inicial en curso** (Visión, drivers, 7 ADRs en estado `Aceptado`, vistas lógica y de desarrollo, y artefactos `spec.md`, `plan.md` y `tasks.md` de `CU-01` a `CU-06` completos; vistas restantes, `CU-07` a `CU-10`, implementación restante en `backend/` y `frontend/`, y `validacion.md` en desarrollo para las Iteraciones 1 y 2).
+> Versión 0.3 (Iteración 1 — 02/12/2026) | Estado: **ADRs aceptados; CU-01 a CU-03 validados y CU-04 en implementación** (Visión, drivers, 7 ADRs en estado `Aceptado`, vistas lógica y de desarrollo, artefactos `spec.md`, `plan.md` y `tasks.md` de `CU-01` a `CU-06` completos y `validacion.md` de `CU-01` a `CU-03` cerrados; vistas restantes, `CU-05` a `CU-10` y `validacion.md` correspondientes en desarrollo para las Iteraciones 1 y 2).
 
 Este documento es el mapa del proyecto. Enlaza a los demás archivos y no los copia: un dato escrito en dos lugares termina diciendo dos cosas distintas. Su estructura es una adaptación de arc42.
 
@@ -18,7 +18,7 @@ Funcionalidades: [Catálogo de casos de uso](drivers.md#1-lista-de-casos-de-uso)
 - **Pagos, Confirmación Tardía y Emisión QR:** [CU-06](../specs/006-procesar-pago/spec.md), `CU-07` *(pendiente: `specs/007-confirmacion-tardia/`)*, `CU-08` *(pendiente: `specs/008-emitir-boletas-qr/`)*.
 - **Vigencia Temporal y Cierre de Ventas:** `CU-09` *(pendiente: `specs/009-liberar-reservas-cerrar-ventas/`)*.
 
-*(Nota de estado SDD: `CU-01` a `CU-06` cuentan con `spec.md`, `plan.md` y `tasks.md` revisados; el backend base de `CU-01` está en implementación mientras `CU-02` a `CU-10`, `frontend/` y los reportes `validacion.md` avanzan en las Iteraciones 1 y 2.)*
+*(Nota de estado SDD: `CU-01` a `CU-06` cuentan con `spec.md`, `plan.md` y `tasks.md` revisados; `CU-01` a `CU-03` están implementados y validados de principio a fin con su `validacion.md` en `backend/` y `frontend/`, `CU-04` está en curso y `CU-05` a `CU-10` avanzan en las Iteraciones 1 y 2.)*
 
 ---
 
