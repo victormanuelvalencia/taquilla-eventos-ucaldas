@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from ...domain import Evento, Organizador
+from ...domain import Evento, Localidad, Organizador
 
 
 class RepositorioEventos(Protocol):
@@ -42,4 +42,12 @@ class RepositorioEventos(Protocol):
 
     def obtener_evento(self, evento_id: UUID) -> Evento | None:
         """Obtiene un evento con sus localidades por identificador o None si no existe."""
+        ...
+
+    def obtener_evento_con_localidad_bloqueada(
+        self,
+        evento_id: UUID,
+        localidad_id: UUID,
+    ) -> tuple[Evento, Localidad] | tuple[Evento, None] | None:
+        """Obtiene el evento y bloquea la localidad solicitada en la transacción activa."""
         ...
