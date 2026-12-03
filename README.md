@@ -38,11 +38,12 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 ├── prompts/                    Plantillas SDD del curso (0-arranque a 5-validar)
 ├── specs/                      Una carpeta por caso de uso (001 a 006 listos; 007 a 010 pendientes): spec, plan, tareas y validación
 ├── scripts/
-│   ├── __init__.py             Paquete de utilidades y carga de demostración
-│   └── datos_demo.py           Carga idempotente de organizadores y eventos semilla en PostgreSQL
+│   ├── __init__.py                         Paquete de utilidades y carga de demostración
+│   ├── datos_demo.py                       Carga idempotente de eventos, compradores y reservas demo
+│   └── validar_concurrencia_reservas.py    Demostración HTTP concurrente de cero sobreventa (EAC-01)
 ├── backend/
-│   ├── pyproject.toml          Dependencias Python, import-linter, ruff y mypy
-│   ├── db/migrations/          Migraciones SQL explícitas (001_esquema_inicial.sql)
+│   ├── pyproject.toml                      Dependencias Python, import-linter, ruff y mypy
+│   ├── db/migrations/                      Migraciones SQL explícitas (001 a 003)
 │   └── src/
 │       ├── core/               Núcleo hexagonal puro (domain, ports, application — 0 dependencias externas)
 │       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL; pasarelas/SIA/reloj/QR en curso)
@@ -86,16 +87,18 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    ```bash
    docker compose up -d postgres
    ```
-   Si el volumen ya existía, reaplicar las migraciones idempotentes (`001_esquema_inicial.sql` y `002_reservas_pagos_boletas.sql`):
+   Si el volumen ya existía, reaplicar las migraciones idempotentes (`001_esquema_inicial.sql`, `002_reservas_pagos_boletas.sql` y `003_cu04_compradores_indices.sql`):
    - Bash:
      ```bash
      docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/001_esquema_inicial.sql
      docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/002_reservas_pagos_boletas.sql
+     docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/003_cu04_compradores_indices.sql
      ```
    - PowerShell:
      ```powershell
      Get-Content backend\db\migrations\001_esquema_inicial.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
      Get-Content backend\db\migrations\002_reservas_pagos_boletas.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
+     Get-Content backend\db\migrations\003_cu04_compradores_indices.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
      ```
 4. Crear el entorno virtual en `backend/`, activarlo e instalar las dependencias y herramientas estáticas (`fastapi`, `uvicorn`, `pydantic`, `psycopg`, `import-linter`, `ruff`, `mypy`) manteniendo el entorno activo para los pasos siguientes:
    ```bash

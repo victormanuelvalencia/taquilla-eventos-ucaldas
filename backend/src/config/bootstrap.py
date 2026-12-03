@@ -13,10 +13,19 @@ from ..adapters.in_.http.adaptador_demo_reloj import crear_router_demo_reloj
 from ..adapters.in_.http.adaptador_web_comprador import crear_router_comprador
 from ..adapters.in_.http.control_tiempo_demo import ControlTiempoDemo
 from ..adapters.out.clock import RelojControlable, RelojSistema
-from ..adapters.out.persistence import ConexionPostgres, RepositorioEventosPostgres
+from ..adapters.out.persistence import (
+    ConexionPostgres,
+    GestorTransaccionesPostgres,
+    RepositorioEventosPostgres,
+)
 from ..adapters.out.persistence.repositorio_boletas_postgres import RepositorioBoletasPostgres
 from ..adapters.out.persistence.repositorio_reservas_postgres import RepositorioReservasPostgres
-from ..core.application import ConsultarCartelera, PublicarEvento, RegistrarEvento
+from ..core.application import (
+    ConsultarCartelera,
+    CrearReserva,
+    PublicarEvento,
+    RegistrarEvento,
+)
 from ..core.ports.out import Reloj
 
 _RAIZ_REPOSITORIO = Path(__file__).resolve().parents[3]
@@ -147,12 +156,14 @@ class ContenedorAplicacion:
 
     conexion: ConexionPostgres
     reloj: Reloj
+    gestor_transacciones: GestorTransaccionesPostgres
     repositorio_eventos: RepositorioEventosPostgres
     repositorio_reservas: RepositorioReservasPostgres
     repositorio_boletas: RepositorioBoletasPostgres
     registrar_evento: RegistrarEvento
     publicar_evento: PublicarEvento
     consultar_cartelera: ConsultarCartelera
+    crear_reserva: CrearReserva
     control_tiempo_demo: ControlTiempoDemo | None = None
 
 
@@ -172,6 +183,7 @@ def construir_dependencias(
         reloj = RelojSistema()
 
     conexion = ConexionPostgres(database_url=config_activa.database_url)
+    gestor_transacciones = GestorTransaccionesPostgres(conexion=conexion)
     repositorio_eventos = RepositorioEventosPostgres(conexion=conexion)
     repositorio_reservas = RepositorioReservasPostgres(conexion=conexion)
     repositorio_boletas = RepositorioBoletasPostgres(conexion=conexion)
@@ -183,15 +195,24 @@ def construir_dependencias(
         repositorio_boletas=repositorio_boletas,
         reloj=reloj,
     )
+    crear_reserva = CrearReserva(
+        gestor_transacciones=gestor_transacciones,
+        repositorio_eventos=repositorio_eventos,
+        repositorio_reservas=repositorio_reservas,
+        repositorio_boletas=repositorio_boletas,
+        reloj=reloj,
+    )
     return ContenedorAplicacion(
         conexion=conexion,
         reloj=reloj,
+        gestor_transacciones=gestor_transacciones,
         repositorio_eventos=repositorio_eventos,
         repositorio_reservas=repositorio_reservas,
         repositorio_boletas=repositorio_boletas,
         registrar_evento=registrar_evento,
         publicar_evento=publicar_evento,
         consultar_cartelera=consultar_cartelera,
+        crear_reserva=crear_reserva,
         control_tiempo_demo=control_tiempo_demo,
     )
 
@@ -226,7 +247,12 @@ def crear_aplicacion(config: ConfiguracionAplicacion | None = None) -> FastAPI:
             publicar_evento=contenedor.publicar_evento,
         )
     )
-    aplicacion.include_router(crear_router_comprador(contenedor.consultar_cartelera))
+    aplicacion.include_router(
+        crear_router_comprador(
+            consultar_cartelera=contenedor.consultar_cartelera,
+            crear_reserva=contenedor.crear_reserva,
+        )
+    )
     if contenedor.control_tiempo_demo is not None:
         aplicacion.include_router(crear_router_demo_reloj(contenedor.control_tiempo_demo))
     return aplicacion

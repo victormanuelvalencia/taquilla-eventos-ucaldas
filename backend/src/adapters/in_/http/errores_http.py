@@ -10,21 +10,28 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
 from ....core.domain import (
+    CantidadReservaInvalidaError,
     ConflictoDominioError,
+    CupoInsuficienteError,
+    DatosCompradorInvalidosError,
     ErrorDominio,
+    EventoNoDisponibleEnCarteleraError,
+    EventoNoDisponibleParaReservaError,
     EventoNoEditableError,
     EventoNoEncontradoError,
     EventoNoPerteneceAOrganizadorError,
     EventoNoPublicableError,
+    EventoSinLocalidadesError,
+    InconsistenciaContactoCompradorError,
+    LimiteBoletasCompradorError,
     LocalidadNoEncontradaError,
+    LocalidadNoPerteneceAEventoError,
     NombreLocalidadDuplicadoError,
     OrganizadorNoEncontradoError,
     RecursoNoEncontradoError,
+    TransicionEstadoReservaInvalidaError,
     ValidacionDominioError,
-)
-from ....core.domain.excepciones import (
-    EventoNoDisponibleEnCarteleraError,
-    EventoSinLocalidadesError,
+    VentasCerradasEventoError,
 )
 
 
@@ -60,6 +67,14 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
         status.HTTP_404_NOT_FOUND,
         "evento_no_disponible_en_cartelera",
     ),
+    EventoNoDisponibleParaReservaError: (
+        status.HTTP_404_NOT_FOUND,
+        "evento_no_disponible_para_reserva",
+    ),
+    LocalidadNoPerteneceAEventoError: (
+        status.HTTP_404_NOT_FOUND,
+        "localidad_no_pertenece_a_evento",
+    ),
     LocalidadNoEncontradaError: (
         status.HTTP_404_NOT_FOUND,
         "localidad_no_encontrada",
@@ -67,6 +82,26 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
     RecursoNoEncontradoError: (
         status.HTTP_404_NOT_FOUND,
         "recurso_no_encontrado",
+    ),
+    InconsistenciaContactoCompradorError: (
+        status.HTTP_409_CONFLICT,
+        "inconsistencia_contacto_comprador",
+    ),
+    VentasCerradasEventoError: (
+        status.HTTP_409_CONFLICT,
+        "ventas_cerradas_evento",
+    ),
+    CupoInsuficienteError: (
+        status.HTTP_409_CONFLICT,
+        "cupo_insuficiente",
+    ),
+    LimiteBoletasCompradorError: (
+        status.HTTP_409_CONFLICT,
+        "limite_boletas_comprador",
+    ),
+    TransicionEstadoReservaInvalidaError: (
+        status.HTTP_409_CONFLICT,
+        "transicion_estado_reserva_invalida",
     ),
     NombreLocalidadDuplicadoError: (
         status.HTTP_409_CONFLICT,
@@ -83,6 +118,14 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
     ConflictoDominioError: (
         status.HTTP_409_CONFLICT,
         "conflicto_dominio",
+    ),
+    DatosCompradorInvalidosError: (
+        status.HTTP_400_BAD_REQUEST,
+        "datos_comprador_invalidos",
+    ),
+    CantidadReservaInvalidaError: (
+        status.HTTP_400_BAD_REQUEST,
+        "cantidad_reserva_invalida",
     ),
     EventoSinLocalidadesError: (
         status.HTTP_400_BAD_REQUEST,
@@ -109,13 +152,13 @@ RESPUESTAS_ERROR_HTTP: Final[dict[int | str, dict[str, Any]]] = {
     },
     status.HTTP_404_NOT_FOUND: {
         "model": ErrorHTTP,
-        "description": "Organizador, evento o localidad solicitada no existe.",
+        "description": "Organizador, evento o localidad solicitada no existe o no está disponible.",
     },
     status.HTTP_409_CONFLICT: {
         "model": ErrorHTTP,
         "description": (
-            "Conflicto con el estado del evento (no editable o no publicable) "
-            "o duplicidad de localidad."
+            "Conflicto de estado o regla de negocio (cupo insuficiente, tope de 4 boletas, "
+            "ventas cerradas, inconsistencia de contacto, evento no editable o duplicidad)."
         ),
     },
     status.HTTP_422_UNPROCESSABLE_CONTENT: {

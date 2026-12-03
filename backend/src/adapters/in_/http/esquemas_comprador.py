@@ -1,14 +1,23 @@
-"""Esquemas Pydantic (DTOs) y conversiones de zona horaria para el módulo Comprador (CU-03)."""
+"""Esquemas Pydantic (DTOs) y conversiones de zona horaria para el módulo Comprador (CU-03, CU-04)."""
 
+import math
 from datetime import date, datetime, time, timedelta, timezone
+from typing import Annotated, Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-from ....core.ports.in_ import EventoCartelera, LocalidadDisponibilidad
+from ....core.domain import EstadoReserva
+from ....core.ports.in_ import (
+    CrearReservaComando,
+    EventoCartelera,
+    LocalidadDisponibilidad,
+    ReservaCreada,
+)
 
 ZONA_BOGOTA = ZoneInfo("America/Bogota")
+_MENSAJE_CANTIDAD_ENTERA = "La cantidad de boletas debe ser un número entero."
 
 
 def _convertir_utc_a_bogota(valor: datetime) -> datetime:
@@ -23,6 +32,97 @@ def convertir_fecha_bogota_a_rango_utc(fecha: date) -> tuple[datetime, datetime]
     inicio_bogota = datetime.combine(fecha, time.min, tzinfo=ZONA_BOGOTA)
     fin_bogota = inicio_bogota + timedelta(days=1)
     return inicio_bogota.astimezone(timezone.utc), fin_bogota.astimezone(timezone.utc)
+
+
+def _validar_cantidad_entera(valor: Any) -> Any:
+    """Evita coerción silenciosa de booleanos o decimales antes de validar entero en Pydantic."""
+    if isinstance(valor, bool):
+        raise ValueError(_MENSAJE_CANTIDAD_ENTERA)
+    if isinstance(valor, float) and (not math.isfinite(valor) or not valor.is_integer()):
+        raise ValueError(_MENSAJE_CANTIDAD_ENTERA)
+    return valor
+
+
+CantidadReservaEntera = Annotated[int, BeforeValidator(_validar_cantidad_entera)]
+
+
+class CrearReservaPeticion(BaseModel):
+    """DTO de entrada público (sin contraseña) para crear una reserva temporal (CU-04)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evento_id: UUID = Field(..., description="Identificador UUID del evento publicado.")
+    localidad_id: UUID = Field(..., description="Identificador UUID de la localidad seleccionada.")
+    cantidad: CantidadReservaEntera = Field(
+        ...,
+        description="Cantidad de boletas a reservar (entre 1 y 4).",
+    )
+    documento: str = Field(
+        ...,
+        description="Documento de identidad del comprador (5 a 12 dígitos numéricos).",
+    )
+    correo: str = Field(..., description="Correo electrónico del comprador.")
+    celular: str = Field(
+        ...,
+        description="Número celular del comprador (7 a 15 dígitos numéricos).",
+    )
+
+    def a_comando(self) -> CrearReservaComando:
+        """Transforma la petición HTTP en el comando puro para CrearReservaPort."""
+        return CrearReservaComando(
+            evento_id=self.evento_id,
+            localidad_id=self.localidad_id,
+            cantidad=self.cantidad,
+            documento=self.documento,
+            correo=self.correo,
+            celular=self.celular,
+        )
+
+
+class ReservaCreadaRespuesta(BaseModel):
+    """DTO público con el detalle de la reserva temporal creada (sin exponer aforo total)."""
+
+    id: UUID
+    evento_id: UUID
+    evento_nombre: str
+    localidad_id: UUID
+    localidad_nombre: str
+    comprador_documento: str
+    cantidad: int
+    monto_total_cop: int = Field(
+        ...,
+        description="Monto total en pesos colombianos (COP).",
+    )
+    aplico_descuento_sia: bool
+    porcentaje_descuento_sia: float
+    estado: EstadoReserva
+    creada_en: datetime = Field(
+        ...,
+        description="Fecha y hora de creación de la reserva en zona horaria America/Bogota.",
+    )
+    expira_en: datetime = Field(
+        ...,
+        description="Fecha y hora límite de vigencia (10 minutos) en zona horaria America/Bogota.",
+    )
+
+    @classmethod
+    def desde_proyeccion(cls, reserva: ReservaCreada) -> "ReservaCreadaRespuesta":
+        """Construye la respuesta HTTP a partir de la proyección ReservaCreada."""
+        return cls(
+            id=reserva.id,
+            evento_id=reserva.evento_id,
+            evento_nombre=reserva.evento_nombre,
+            localidad_id=reserva.localidad_id,
+            localidad_nombre=reserva.localidad_nombre,
+            comprador_documento=reserva.comprador_documento,
+            cantidad=reserva.cantidad,
+            monto_total_cop=int(reserva.monto_total_cop),
+            aplico_descuento_sia=reserva.aplico_descuento_sia,
+            porcentaje_descuento_sia=float(reserva.porcentaje_descuento_sia),
+            estado=reserva.estado,
+            creada_en=_convertir_utc_a_bogota(reserva.creada_en),
+            expira_en=_convertir_utc_a_bogota(reserva.expira_en),
+        )
 
 
 class LocalidadPublicaRespuesta(BaseModel):
