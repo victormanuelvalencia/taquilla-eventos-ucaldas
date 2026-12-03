@@ -38,7 +38,7 @@
       Depende de: CU-03-T05
       Alcance y calidad: Implementa los clientes OpenAPI (`comprador.ts`, `demoReloj.ts`), el store `Pinia` y las vistas públicas del comprador accesibles sin cuenta ni contraseña (`EAC-06`): `CarteleraView.vue` con orden cronológico, búsqueda por texto, filtro por fecha, estado vacío limpio y visualización estricta de `nombre`, `fecha`, `hora de inicio`, `lugar` y localidades con `precio en COP` y `cupo disponible` (marcando `0` como agotado sin mostrar organizador ni `aforo` total); `EventoPublicoDetalleView.vue` con manejo uniforme de error cuando el evento no está disponible; y `DemoRelojBar.vue` (visible solo si el backend expone `/api/demo/reloj`) para avanzar minutos y refrescar la cartelera en tiempo real durante la demo.
 
-- [ ] CU-03-T07 Ejecutar validación funcional y arquitectónica de `CU-03`
+- [X] CU-03-T07 Ejecutar validación funcional y arquitectónica de `CU-03`
       Archivos: `specs/003-consultar-cartelera/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
       Depende de: CU-03-T06
