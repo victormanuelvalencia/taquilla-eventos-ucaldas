@@ -6,7 +6,7 @@ Sistema de boletería en línea para los eventos culturales de la Universidad de
 - **Curso:** Arquitectura de Soluciones de Software
 - **Docente:** Johnny Alexander Salazar Cardona
 - **Repositorio:** [victormanuelvalencia/taquilla-eventos-ucaldas](https://github.com/victormanuelvalencia/taquilla-eventos-ucaldas)
-- **Estado del proyecto:** Iteración 1 en curso — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`), vistas lógica (`01-logica.puml`) y de desarrollo (`03-desarrollo.puml`), `docs/arquitectura.md` y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentra implementado el backend hexagonal base de `CU-01` (`domain/`, `ports/`, `RegistrarEvento`, `RepositorioEventosPostgres`, `AdaptadorWebOrganizador`, `bootstrap.py`), el andamiaje base de `frontend/` (`CU-01-T07`), `001_esquema_inicial.sql`, `docker-compose.yml` y `scripts/datos_demo.py`; vistas restantes (`contexto`, `procesos`, `física` y `secuencias/`), `docs/USO_IA.md`, vistas del módulo organizador (`CU-01-T08`) y casos de uso `CU-02` a `CU-10` están en desarrollo o pendientes conforme al plan de iteraciones.
+- **Estado del proyecto:** Iteración 1 en curso — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`), vistas lógica (`01-logica.puml`) y de desarrollo (`03-desarrollo.puml`), `docs/arquitectura.md` y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentran implementados y validados de principio a fin `CU-01`, `CU-02` y `CU-03` (núcleo hexagonal, adaptadores HTTP/PostgreSQL/Reloj, módulos web de Organizador y Comprador en `frontend/`, migraciones `001`–`003`, `docker-compose.yml` y `scripts/datos_demo.py`), y `CU-04` está en curso (dominio, puertos, caso de uso `CrearReserva` y persistencia transaccional); `CU-05` a `CU-10`, `docs/USO_IA.md` y las vistas restantes (`contexto`, `procesos`, `física` y `secuencias/`) están en desarrollo o pendientes conforme al plan de iteraciones.
 
 ## Propósito
 
@@ -39,15 +39,15 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 ├── specs/                      Una carpeta por caso de uso (001 a 006 listos; 007 a 010 pendientes): spec, plan, tareas y validación
 ├── scripts/
 │   ├── __init__.py             Paquete de utilidades y carga de demostración
-│   └── datos_demo.py           Carga idempotente de organizadores y eventos semilla en PostgreSQL
+│   └── datos_demo.py           Carga idempotente de organizadores, eventos, compradores, reservas, pagos y boletas semilla en PostgreSQL
 ├── backend/
 │   ├── pyproject.toml          Dependencias Python, import-linter, ruff y mypy
-│   ├── db/migrations/          Migraciones SQL explícitas (001_esquema_inicial.sql)
+│   ├── db/migrations/          Migraciones SQL explícitas (001_esquema_inicial.sql a 003_cu04_compradores_indices.sql)
 │   └── src/
 │       ├── core/               Núcleo hexagonal puro (domain, ports, application — 0 dependencias externas)
-│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL; pasarelas/SIA/reloj/QR en curso)
+│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL, Reloj; pasarelas/SIA/mensajería/QR en curso)
 │       └── config/             Composition Root (bootstrap.py)
-└── frontend/                   Andamiaje web Vue 3 + TypeScript + Vite (vistas del organizador en CU-01-T08)
+└── frontend/                   Aplicación web Vue 3 + TypeScript + Vite (módulos Organizador, Comprador y reloj demo)
 ```
 
 ## Del caso de uso al tablero
@@ -86,16 +86,18 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    ```bash
    docker compose up -d postgres
    ```
-   Si el volumen ya existía, reaplicar las migraciones idempotentes (`001_esquema_inicial.sql` y `002_reservas_pagos_boletas.sql`):
+   Si el volumen ya existía, reaplicar las migraciones idempotentes (`001_esquema_inicial.sql`, `002_reservas_pagos_boletas.sql` y `003_cu04_compradores_indices.sql`):
    - Bash:
      ```bash
      docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/001_esquema_inicial.sql
      docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/002_reservas_pagos_boletas.sql
+     docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/003_cu04_compradores_indices.sql
      ```
    - PowerShell:
      ```powershell
      Get-Content backend\db\migrations\001_esquema_inicial.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
      Get-Content backend\db\migrations\002_reservas_pagos_boletas.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
+     Get-Content backend\db\migrations\003_cu04_compradores_indices.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
      ```
 4. Crear el entorno virtual en `backend/`, activarlo e instalar las dependencias y herramientas estáticas (`fastapi`, `uvicorn`, `pydantic`, `psycopg`, `import-linter`, `ruff`, `mypy`) manteniendo el entorno activo para los pasos siguientes:
    ```bash
@@ -117,7 +119,7 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    uvicorn src.config.bootstrap:crear_aplicacion --factory --host 0.0.0.0 --port 8000 --reload
    ```
    *(Se emplea `--factory` sobre `crear_aplicacion` para evitar efectos secundarios al importar `bootstrap.py` desde utilidades como `scripts/datos_demo.py`. También puede iniciarse sin `--reload` con `python -m src.config.bootstrap`, leyendo `BACKEND_HOST`, `BACKEND_PORT` y `RELOJ_MODO` desde `.env`.)*
-7. Instalar dependencias e iniciar el servidor de desarrollo del frontend (en otra terminal, disponible en `http://localhost:5173` con proxy `/api` hacia `http://localhost:8000` para los módulos web de Organizador y Comprador):
+7. Instalar dependencias e iniciar el servidor de desarrollo del frontend (en otra terminal, disponible en `http://localhost:5173`, consumiendo `http://localhost:8000` vía CORS o proxy `/api` si `VITE_API_BASE_URL=""` para los módulos web de Organizador y Comprador):
    ```bash
    cd frontend
    npm install
@@ -137,7 +139,7 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
      npm run typecheck
      npm run build
      ```
-   En esta etapa están implementados el backend hexagonal base de `CU-01` (`bootstrap.py` + `scripts/datos_demo.py`) y el andamiaje base de `frontend/` (`CU-01-T07`); las vistas del módulo organizador llegan en `CU-01-T08` y los adaptadores configurables (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`, `RELOJ_MODO`) a partir de `CU-03`–`CU-06`.
+   En esta etapa están implementados y validados `CU-01` a `CU-03` (`bootstrap.py`, `scripts/datos_demo.py`, módulos web de Organizador y Comprador, y `Reloj`), y `CU-04` está en curso; los adaptadores configurables restantes (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`) llegan a partir de `CU-05`–`CU-06`.
 
 > El gerente de soporte mantiene esta sección al día cada vez que cambia el entorno.
 

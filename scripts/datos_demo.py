@@ -1,4 +1,4 @@
-"""Carga idempotente de datos semilla de demostración en PostgreSQL (CU-01, CU-02, CU-03)."""
+"""Carga idempotente de datos semilla de demostración en PostgreSQL (CU-01 a CU-04)."""
 
 import sys
 from dataclasses import dataclass
@@ -452,18 +452,23 @@ _EVENTOS_SEMILLA: Final[tuple[EventoSemilla, ...]] = (
 _COMPRADORES_SEMILLA: Final[tuple[CompradorSemilla, ...]] = (
     CompradorSemilla(
         documento="1053800101",
-        correo="ana.estudiante@ucaldas.edu.co",
-        celular="3105550101",
+        correo="est@ucaldas.edu.co",
+        celular="3005551122",
     ),
     CompradorSemilla(
         documento="1053800102",
-        correo="carlos.egresado@ucaldas.edu.co",
-        celular="3105550102",
+        correo="egresado@ucaldas.edu.co",
+        celular="3112223344",
     ),
     CompradorSemilla(
         documento="1053800103",
-        correo="laura.publico@correo.com",
-        celular="3105550103",
+        correo="doble@ucaldas.edu.co",
+        celular="3123334455",
+    ),
+    CompradorSemilla(
+        documento="1053800001",
+        correo="carlos@correo.com",
+        celular="3001234567",
     ),
 )
 
