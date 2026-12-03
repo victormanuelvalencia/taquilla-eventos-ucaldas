@@ -1,4 +1,4 @@
-"""Carga idempotente de datos semilla de demostración en PostgreSQL (CU-01, CU-02)."""
+"""Carga idempotente de datos semilla de demostración en PostgreSQL (CU-01, CU-02, CU-03)."""
 
 import sys
 from dataclasses import dataclass
@@ -26,6 +26,9 @@ _NAMESPACE_DEMO: Final[UUID] = uuid5(
     UUID("6ba7b810-9dad-11d1-80b4-00c04fd430c8"),
     "taquilla.ucaldas.edu.co",
 )
+_QR_PNG_BASE64_DEMO: Final[str] = (
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
 
 _SQL_UPSERT_ORGANIZADOR: Final[str] = """
     INSERT INTO organizadores (id, nombre, correo)
@@ -46,6 +49,70 @@ _SQL_INSERTAR_LOCALIDAD_IDEMPOTENTE: Final[str] = """
     INSERT INTO localidades (id, evento_id, nombre, aforo, precio_cop)
     VALUES (%s, %s, %s, %s, %s)
     ON CONFLICT (id) DO NOTHING
+"""
+
+_SQL_UPSERT_COMPRADOR: Final[str] = """
+    INSERT INTO compradores (documento, correo, celular)
+    VALUES (%s, %s, %s)
+    ON CONFLICT (documento) DO UPDATE
+    SET correo = EXCLUDED.correo,
+        celular = EXCLUDED.celular
+"""
+
+_SQL_INSERTAR_RESERVA_IDEMPOTENTE: Final[str] = """
+    INSERT INTO reservas (
+        id,
+        evento_id,
+        localidad_id,
+        comprador_documento,
+        cantidad,
+        monto_total_cop,
+        aplico_descuento_sia,
+        porcentaje_descuento_sia,
+        estado,
+        creada_en,
+        expira_en
+    )
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    ON CONFLICT (id) DO NOTHING
+    RETURNING id
+"""
+
+_SQL_INSERTAR_PAGO_IDEMPOTENTE: Final[str] = """
+    INSERT INTO pagos (
+        id,
+        reserva_id,
+        proveedor_pasarela,
+        referencia_externa,
+        monto_cop,
+        estado,
+        creado_en,
+        actualizado_en
+    )
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+    ON CONFLICT (id) DO NOTHING
+    RETURNING id
+"""
+
+_SQL_INSERTAR_BOLETA_IDEMPOTENTE: Final[str] = """
+    INSERT INTO boletas (
+        id,
+        codigo,
+        evento_id,
+        localidad_id,
+        reserva_id,
+        pago_id,
+        comprador_documento,
+        precio_pagado_cop,
+        tiene_descuento_sia,
+        qr_contenido,
+        qr_imagen_base64,
+        qr_formato,
+        emitida_en
+    )
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    ON CONFLICT (id) DO NOTHING
+    RETURNING id
 """
 
 
@@ -73,6 +140,33 @@ class EventoSemilla:
 
 
 @dataclass(frozen=True)
+class CompradorSemilla:
+    """Definición declarativa de un comprador de prueba sin contraseña."""
+
+    documento: str
+    correo: str
+    celular: str
+
+
+@dataclass(frozen=True)
+class ReservaSemilla:
+    """Definición declarativa de una reserva semilla junto con su pago y boletas opcionales."""
+
+    clave: str
+    clave_evento: str
+    clave_localidad: str
+    comprador_documento: str
+    cantidad: int
+    monto_total_cop: Decimal
+    estado: str
+    creada_en_bogota: tuple[int, int, int, int, int]
+    expira_en_bogota: tuple[int, int, int, int, int]
+    estado_pago: str | None = None
+    emitir_boletas: bool = False
+    precio_boleta_cop: Decimal | None = None
+
+
+@dataclass(frozen=True)
 class ResultadoCargaDemo:
     """Resumen de ejecución del script idempotente de datos de demostración."""
 
@@ -80,6 +174,10 @@ class ResultadoCargaDemo:
     eventos_creados: int
     eventos_existentes: int
     localidades_creadas: int
+    compradores_sincronizados: int = 0
+    reservas_creadas: int = 0
+    pagos_creados: int = 0
+    boletas_creadas: int = 0
 
 
 _ORGANIZADORES_SEMILLA: Final[tuple[tuple[str, str], ...]] = (
@@ -231,6 +329,424 @@ _EVENTOS_SEMILLA: Final[tuple[EventoSemilla, ...]] = (
             ),
         ),
     ),
+    EventoSemilla(
+        clave="evento:gala-folclorica-ucaldas",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Gala Folclórica UCaldas",
+        fecha_hora_bogota=(2026, 12, 15, 19, 0),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:gala-folclorica-ucaldas:platea",
+                nombre="Platea",
+                aforo=10,
+                precio_cop=Decimal("45000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:obra-matinal-universitaria",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Obra Matinal Universitaria",
+        fecha_hora_bogota=(2026, 12, 18, 10, 0),
+        lugar="Sala Carlos Náder",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:obra-matinal-universitaria:general",
+                nombre="General",
+                aforo=80,
+                precio_cop=Decimal("20000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:recital-vespertino-cuerdas",
+        correo_organizador="bienestar@ucaldas.edu.co",
+        nombre="Recital Vespertino de Cuerdas",
+        fecha_hora_bogota=(2026, 12, 18, 17, 0),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:recital-vespertino-cuerdas:general",
+                nombre="General",
+                aforo=120,
+                precio_cop=Decimal("25000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:charla-historia-cultural",
+        correo_organizador="bienestar@ucaldas.edu.co",
+        nombre="Charla Historia Cultural UCaldas",
+        fecha_hora_bogota=(2026, 12, 19, 10, 0),
+        lugar="Auditorio Tulio Gómez Estrada",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:charla-historia-cultural:entrada-libre",
+                nombre="Entrada libre",
+                aforo=200,
+                precio_cop=Decimal("0"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:noche-jazz-universitario",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Noche de Jazz Universitario",
+        fecha_hora_bogota=(2026, 12, 24, 19, 0),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:noche-jazz-universitario:platea",
+                nombre="Platea",
+                aforo=20,
+                precio_cop=Decimal("45000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:noche-jazz-universitario:balcon",
+                nombre="Balcón",
+                aforo=30,
+                precio_cop=Decimal("25000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:obra-teatro-universitario",
+        correo_organizador="bienestar@ucaldas.edu.co",
+        nombre="Obra de Teatro Universitario",
+        fecha_hora_bogota=(2026, 12, 26, 18, 0),
+        lugar="Sala Carlos Náder",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:obra-teatro-universitario:unica",
+                nombre="Única",
+                aforo=12,
+                precio_cop=Decimal("15000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:concierto-apertura-pasado",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Concierto de Apertura Pasado",
+        fecha_hora_bogota=(2026, 11, 15, 19, 0),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:concierto-apertura-pasado:general",
+                nombre="General",
+                aforo=100,
+                precio_cop=Decimal("20000"),
+            ),
+        ),
+    ),
+)
+
+_COMPRADORES_SEMILLA: Final[tuple[CompradorSemilla, ...]] = (
+    CompradorSemilla(
+        documento="1053800101",
+        correo="ana.estudiante@ucaldas.edu.co",
+        celular="3105550101",
+    ),
+    CompradorSemilla(
+        documento="1053800102",
+        correo="carlos.egresado@ucaldas.edu.co",
+        celular="3105550102",
+    ),
+    CompradorSemilla(
+        documento="1053800103",
+        correo="laura.publico@correo.com",
+        celular="3105550103",
+    ),
+)
+
+_RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
+    # Concierto Sinfónico (aforo 300): 10 boletas emitidas + 9 cupos en reservas vigentes = 281 disponibles
+    ReservaSemilla(
+        clave="reserva:sinfonico:confirmada-1",
+        clave_evento="evento:concierto-sinfonico",
+        clave_localidad="localidad:concierto-sinfonico:general",
+        comprador_documento="1053800101",
+        cantidad=4,
+        monto_total_cop=Decimal("120000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 10, 0),
+        expira_en_bogota=(2026, 12, 1, 10, 10),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("30000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:sinfonico:confirmada-2",
+        clave_evento="evento:concierto-sinfonico",
+        clave_localidad="localidad:concierto-sinfonico:general",
+        comprador_documento="1053800102",
+        cantidad=4,
+        monto_total_cop=Decimal("120000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 11, 0),
+        expira_en_bogota=(2026, 12, 1, 11, 10),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("30000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:sinfonico:confirmada-3",
+        clave_evento="evento:concierto-sinfonico",
+        clave_localidad="localidad:concierto-sinfonico:general",
+        comprador_documento="1053800103",
+        cantidad=2,
+        monto_total_cop=Decimal("60000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 12, 0),
+        expira_en_bogota=(2026, 12, 1, 12, 10),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("30000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:sinfonico:vigente-pendiente",
+        clave_evento="evento:concierto-sinfonico",
+        clave_localidad="localidad:concierto-sinfonico:general",
+        comprador_documento="1053800101",
+        cantidad=4,
+        monto_total_cop=Decimal("120000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 22, 18, 45),
+        expira_en_bogota=(2026, 12, 22, 18, 55),
+        estado_pago="pendiente",
+    ),
+    ReservaSemilla(
+        clave="reserva:sinfonico:vigente-rechazado",
+        clave_evento="evento:concierto-sinfonico",
+        clave_localidad="localidad:concierto-sinfonico:general",
+        comprador_documento="1053800102",
+        cantidad=2,
+        monto_total_cop=Decimal("60000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 22, 18, 46),
+        expira_en_bogota=(2026, 12, 22, 18, 56),
+        estado_pago="rechazado",
+    ),
+    ReservaSemilla(
+        clave="reserva:sinfonico:vigente-sin-pago",
+        clave_evento="evento:concierto-sinfonico",
+        clave_localidad="localidad:concierto-sinfonico:general",
+        comprador_documento="1053800103",
+        cantidad=3,
+        monto_total_cop=Decimal("90000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 22, 18, 47),
+        expira_en_bogota=(2026, 12, 22, 18, 57),
+    ),
+    ReservaSemilla(
+        clave="reserva:sinfonico:expirada-con-pendiente",
+        clave_evento="evento:concierto-sinfonico",
+        clave_localidad="localidad:concierto-sinfonico:general",
+        comprador_documento="1053800101",
+        cantidad=4,
+        monto_total_cop=Decimal("120000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 11, 30, 14, 0),
+        expira_en_bogota=(2026, 11, 30, 14, 10),
+        estado_pago="pendiente",
+    ),
+    ReservaSemilla(
+        clave="reserva:sinfonico:anulada",
+        clave_evento="evento:concierto-sinfonico",
+        clave_localidad="localidad:concierto-sinfonico:general",
+        comprador_documento="1053800102",
+        cantidad=3,
+        monto_total_cop=Decimal("90000"),
+        estado="anulada",
+        creada_en_bogota=(2026, 11, 30, 15, 0),
+        expira_en_bogota=(2026, 11, 30, 15, 10),
+    ),
+    ReservaSemilla(
+        clave="reserva:sinfonico:vencida",
+        clave_evento="evento:concierto-sinfonico",
+        clave_localidad="localidad:concierto-sinfonico:general",
+        comprador_documento="1053800103",
+        cantidad=2,
+        monto_total_cop=Decimal("60000"),
+        estado="vencida",
+        creada_en_bogota=(2026, 11, 30, 16, 0),
+        expira_en_bogota=(2026, 11, 30, 16, 10),
+    ),
+    # Charla Historia Cultural (0 COP): 1 boleta gratuita sin pago asociado -> 199 disponibles
+    ReservaSemilla(
+        clave="reserva:charla-historia:gratuita-1",
+        clave_evento="evento:charla-historia-cultural",
+        clave_localidad="localidad:charla-historia-cultural:entrada-libre",
+        comprador_documento="1053800101",
+        cantidad=1,
+        monto_total_cop=Decimal("0"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 9, 0),
+        expira_en_bogota=(2026, 12, 1, 9, 10),
+        estado_pago=None,
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("0"),
+    ),
+    # Noche de Jazz Universitario: Platea agotada (16 emitidas + 4 vigentes = 0), Balcón 25 disponibles
+    ReservaSemilla(
+        clave="reserva:jazz:platea-confirmada-1",
+        clave_evento="evento:noche-jazz-universitario",
+        clave_localidad="localidad:noche-jazz-universitario:platea",
+        comprador_documento="1053800101",
+        cantidad=4,
+        monto_total_cop=Decimal("180000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 13, 0),
+        expira_en_bogota=(2026, 12, 1, 13, 10),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("45000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:jazz:platea-confirmada-2",
+        clave_evento="evento:noche-jazz-universitario",
+        clave_localidad="localidad:noche-jazz-universitario:platea",
+        comprador_documento="1053800102",
+        cantidad=4,
+        monto_total_cop=Decimal("180000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 13, 15),
+        expira_en_bogota=(2026, 12, 1, 13, 25),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("45000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:jazz:platea-confirmada-3",
+        clave_evento="evento:noche-jazz-universitario",
+        clave_localidad="localidad:noche-jazz-universitario:platea",
+        comprador_documento="1053800103",
+        cantidad=4,
+        monto_total_cop=Decimal("180000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 13, 30),
+        expira_en_bogota=(2026, 12, 1, 13, 40),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("45000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:jazz:platea-confirmada-4",
+        clave_evento="evento:noche-jazz-universitario",
+        clave_localidad="localidad:noche-jazz-universitario:platea",
+        comprador_documento="1053800101",
+        cantidad=4,
+        monto_total_cop=Decimal("180000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 13, 45),
+        expira_en_bogota=(2026, 12, 1, 13, 55),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("45000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:jazz:platea-vigente",
+        clave_evento="evento:noche-jazz-universitario",
+        clave_localidad="localidad:noche-jazz-universitario:platea",
+        comprador_documento="1053800102",
+        cantidad=4,
+        monto_total_cop=Decimal("180000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 24, 18, 45),
+        expira_en_bogota=(2026, 12, 24, 18, 55),
+        estado_pago="pendiente",
+    ),
+    ReservaSemilla(
+        clave="reserva:jazz:balcon-confirmada-1",
+        clave_evento="evento:noche-jazz-universitario",
+        clave_localidad="localidad:noche-jazz-universitario:balcon",
+        comprador_documento="1053800103",
+        cantidad=4,
+        monto_total_cop=Decimal("100000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 14, 0),
+        expira_en_bogota=(2026, 12, 1, 14, 10),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("25000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:jazz:balcon-confirmada-2",
+        clave_evento="evento:noche-jazz-universitario",
+        clave_localidad="localidad:noche-jazz-universitario:balcon",
+        comprador_documento="1053800101",
+        cantidad=1,
+        monto_total_cop=Decimal("25000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 14, 15),
+        expira_en_bogota=(2026, 12, 1, 14, 25),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("25000"),
+    ),
+    # Obra de Teatro Universitario: 12 emitidas (totalmente agotada, sigue visible en cartelera)
+    ReservaSemilla(
+        clave="reserva:teatro-univ:confirmada-1",
+        clave_evento="evento:obra-teatro-universitario",
+        clave_localidad="localidad:obra-teatro-universitario:unica",
+        comprador_documento="1053800101",
+        cantidad=4,
+        monto_total_cop=Decimal("60000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 15, 0),
+        expira_en_bogota=(2026, 12, 1, 15, 10),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("15000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:teatro-univ:confirmada-2",
+        clave_evento="evento:obra-teatro-universitario",
+        clave_localidad="localidad:obra-teatro-universitario:unica",
+        comprador_documento="1053800102",
+        cantidad=4,
+        monto_total_cop=Decimal("60000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 15, 15),
+        expira_en_bogota=(2026, 12, 1, 15, 25),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("15000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:teatro-univ:confirmada-3",
+        clave_evento="evento:obra-teatro-universitario",
+        clave_localidad="localidad:obra-teatro-universitario:unica",
+        comprador_documento="1053800103",
+        cantidad=4,
+        monto_total_cop=Decimal("60000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 15, 30),
+        expira_en_bogota=(2026, 12, 1, 15, 40),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("15000"),
+    ),
+    # Gala Folclórica UCaldas (2026-12-15 19:00): reserva de 3 que expira a las 18:59 (EAC-03)
+    ReservaSemilla(
+        clave="reserva:gala-folclorica:vigente-eac03",
+        clave_evento="evento:gala-folclorica-ucaldas",
+        clave_localidad="localidad:gala-folclorica-ucaldas:platea",
+        comprador_documento="1053800103",
+        cantidad=3,
+        monto_total_cop=Decimal("135000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 15, 18, 49),
+        expira_en_bogota=(2026, 12, 15, 18, 59),
+    ),
 )
 
 
@@ -321,8 +837,103 @@ def _insertar_evento_semilla(conn: Connection[DictRow], evento: Evento) -> tuple
     return True, len(evento.localidades)
 
 
+def _asegurar_compradores(conn: Connection[DictRow]) -> int:
+    parametros = [
+        (comprador.documento, comprador.correo, comprador.celular)
+        for comprador in _COMPRADORES_SEMILLA
+    ]
+    with conn.cursor() as cursor:
+        cursor.executemany(_SQL_UPSERT_COMPRADOR, parametros)
+    return len(_COMPRADORES_SEMILLA)
+
+
+def _insertar_reserva_y_derivados(
+    conn: Connection[DictRow],
+    semilla: ReservaSemilla,
+) -> tuple[int, int, int]:
+    reserva_id = _uuid_demo(semilla.clave)
+    evento_id = _uuid_demo(semilla.clave_evento)
+    localidad_id = _uuid_demo(semilla.clave_localidad)
+    creada_en = _fecha_bogota_a_utc(semilla.creada_en_bogota)
+    expira_en = _fecha_bogota_a_utc(semilla.expira_en_bogota)
+
+    fila_reserva = conn.execute(
+        _SQL_INSERTAR_RESERVA_IDEMPOTENTE,
+        (
+            reserva_id,
+            evento_id,
+            localidad_id,
+            semilla.comprador_documento,
+            semilla.cantidad,
+            semilla.monto_total_cop,
+            False,
+            Decimal("0"),
+            semilla.estado,
+            creada_en,
+            expira_en,
+        ),
+    ).fetchone()
+    reservas_creadas = 1 if fila_reserva is not None else 0
+
+    pago_id: UUID | None = None
+    pagos_creados = 0
+    if semilla.estado_pago is not None:
+        pago_id = _uuid_demo(f"{semilla.clave}:pago")
+        referencia_externa = f"DEMO-REF-{pago_id.hex[:12].upper()}"
+        fila_pago = conn.execute(
+            _SQL_INSERTAR_PAGO_IDEMPOTENTE,
+            (
+                pago_id,
+                reserva_id,
+                "simulada_a",
+                referencia_externa,
+                semilla.monto_total_cop,
+                semilla.estado_pago,
+                creada_en,
+                creada_en,
+            ),
+        ).fetchone()
+        if fila_pago is not None:
+            pagos_creados = 1
+
+    boletas_creadas = 0
+    if semilla.emitir_boletas:
+        precio_boleta = (
+            semilla.precio_boleta_cop
+            if semilla.precio_boleta_cop is not None
+            else Decimal("0")
+        )
+        for indice in range(1, semilla.cantidad + 1):
+            boleta_clave = f"{semilla.clave}:boleta:{indice}"
+            boleta_id = _uuid_demo(boleta_clave)
+            codigo = _uuid_demo(f"codigo:{boleta_clave}").hex
+            qr_contenido = f"boleta:{codigo}|evento:{evento_id}|localidad:{localidad_id}"
+            fila_boleta = conn.execute(
+                _SQL_INSERTAR_BOLETA_IDEMPOTENTE,
+                (
+                    boleta_id,
+                    codigo,
+                    evento_id,
+                    localidad_id,
+                    reserva_id,
+                    pago_id,
+                    semilla.comprador_documento,
+                    precio_boleta,
+                    False,
+                    qr_contenido,
+                    _QR_PNG_BASE64_DEMO,
+                    "PNG",
+                    creada_en,
+                ),
+            ).fetchone()
+            if fila_boleta is not None:
+                boletas_creadas += 1
+
+    return reservas_creadas, pagos_creados, boletas_creadas
+
+
 def cargar_datos_demo(conexion: ConexionPostgres | None = None) -> ResultadoCargaDemo:
-    """Carga de forma idempotente los organizadores y eventos semilla en PostgreSQL."""
+    """Carga de forma idempotente los organizadores, eventos y movimientos semilla en PostgreSQL."""
     if conexion is None:
         cargar_variables_entorno()
         conexion_activa = ConexionPostgres.desde_entorno()
@@ -332,6 +943,9 @@ def cargar_datos_demo(conexion: ConexionPostgres | None = None) -> ResultadoCarg
     eventos_creados = 0
     eventos_existentes = 0
     localidades_creadas = 0
+    reservas_creadas = 0
+    pagos_creados = 0
+    boletas_creadas = 0
 
     with conexion_activa.transaccion() as conn:
         organizadores_por_correo = _asegurar_organizadores(conn)
@@ -345,11 +959,22 @@ def cargar_datos_demo(conexion: ConexionPostgres | None = None) -> ResultadoCarg
             else:
                 eventos_existentes += 1
 
+        compradores_sincronizados = _asegurar_compradores(conn)
+        for reserva_semilla in _RESERVAS_SEMILLA:
+            r_creadas, p_creados, b_creadas = _insertar_reserva_y_derivados(conn, reserva_semilla)
+            reservas_creadas += r_creadas
+            pagos_creados += p_creados
+            boletas_creadas += b_creadas
+
     return ResultadoCargaDemo(
         organizadores=tuple(organizadores_por_correo.values()),
         eventos_creados=eventos_creados,
         eventos_existentes=eventos_existentes,
         localidades_creadas=localidades_creadas,
+        compradores_sincronizados=compradores_sincronizados,
+        reservas_creadas=reservas_creadas,
+        pagos_creados=pagos_creados,
+        boletas_creadas=boletas_creadas,
     )
 
 
@@ -364,6 +989,13 @@ def main() -> None:
         f"creados={resultado.eventos_creados}, "
         f"ya_existentes={resultado.eventos_existentes}, "
         f"localidades_creadas={resultado.localidades_creadas}."
+    )
+    print(
+        "Resumen de cartelera/reservas: "
+        f"compradores={resultado.compradores_sincronizados}, "
+        f"reservas_creadas={resultado.reservas_creadas}, "
+        f"pagos_creados={resultado.pagos_creados}, "
+        f"boletas_creadas={resultado.boletas_creadas}."
     )
 
 

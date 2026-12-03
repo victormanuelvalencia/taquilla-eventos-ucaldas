@@ -26,7 +26,7 @@
       Depende de: CU-03-T02
       Alcance y calidad: Implementa `RelojSistema` (UTC real) y `RelojControlable` (con `threading.Lock` para seguridad ante lecturas y ajustes concurrentes en UTC y operaciones `fijar`, `avanzar_minutos` y `restablecer` conforme a `ADR-003`). Define el protocolo local `ControlTiempoDemo` y el router FastAPI `AdaptadorDemoReloj` (`/api/demo/reloj`, montado únicamente en modo `controlable`), validando entradas con Pydantic para permitir demostrar vencimientos de 10 minutos y cierre a la hora de inicio en `< 2 min` sin esperas físicas (`EAC-03`).
 
-- [ ] CU-03-T05 Implementar `AdaptadorWebComprador`, composición en `bootstrap.py` y datos demo de cartelera
+- [X] CU-03-T05 Implementar `AdaptadorWebComprador`, composición en `bootstrap.py` y datos demo de cartelera
       Archivos: `backend/src/adapters/in_/http/esquemas_comprador.py`, `backend/src/adapters/in_/http/errores_http.py`, `backend/src/adapters/in_/http/adaptador_web_comprador.py`, `backend/src/config/bootstrap.py`, `scripts/datos_demo.py`, `.env.example`, `README.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
       Depende de: CU-03-T03, CU-03-T04

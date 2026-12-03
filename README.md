@@ -80,14 +80,23 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    - `DATABASE_URL` *(obligatoria)*: cadena de conexión PostgreSQL.
    - `BACKEND_HOST` *(defecto `0.0.0.0`)* y `BACKEND_PORT` *(defecto `8000`)*.
    - `CORS_ORIGINS` *(defecto `http://localhost:5173,http://127.0.0.1:5173`)*: orígenes permitidos para el frontend.
+   - `RELOJ_MODO` *(defecto `sistema`)*: selecciona `RelojSistema` (`sistema`) o `RelojControlable` (`controlable`, habilitando `/api/demo/reloj` para pruebas temporales de `EAC-03`).
    - `ENV_FILE` *(opcional)*: ruta explícita a un archivo `.env` alternativo.
-3. Levantar PostgreSQL 16 con Docker Compose (en el primer arranque aplica `backend/db/migrations/001_esquema_inicial.sql`):
+3. Levantar PostgreSQL 16 con Docker Compose (en el primer arranque aplica las migraciones de `backend/db/migrations/`):
    ```bash
    docker compose up -d postgres
    ```
-   Si el volumen ya existía, reaplicar la migración idempotente:
-   - Bash: `docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/001_esquema_inicial.sql`
-   - PowerShell: `Get-Content backend\db\migrations\001_esquema_inicial.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas`
+   Si el volumen ya existía, reaplicar las migraciones idempotentes (`001_esquema_inicial.sql` y `002_reservas_pagos_boletas.sql`):
+   - Bash:
+     ```bash
+     docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/001_esquema_inicial.sql
+     docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < backend/db/migrations/002_reservas_pagos_boletas.sql
+     ```
+   - PowerShell:
+     ```powershell
+     Get-Content backend\db\migrations\001_esquema_inicial.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
+     Get-Content backend\db\migrations\002_reservas_pagos_boletas.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
+     ```
 4. Crear el entorno virtual en `backend/`, activarlo e instalar las dependencias y herramientas estáticas (`fastapi`, `uvicorn`, `pydantic`, `psycopg`, `import-linter`, `ruff`, `mypy`) manteniendo el entorno activo para los pasos siguientes:
    ```bash
    cd backend
@@ -97,18 +106,18 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    pip install -e ".[dev]"
    cd ..
    ```
-5. Cargar de forma idempotente los datos de demostración en PostgreSQL desde la raíz del repositorio (crea los organizadores `"Oficina de Cultura UCaldas"` con correo `cultura@ucaldas.edu.co` y `"Bienestar Universitario"` con correo `bienestar@ucaldas.edu.co`, además de eventos semilla con localidades en COP en estados `borrador`, `publicado` y `cancelado`):
+5. Cargar de forma idempotente los datos de demostración en PostgreSQL desde la raíz del repositorio (crea organizadores `"Oficina de Cultura UCaldas"` y `"Bienestar Universitario"`, eventos semilla en estados `borrador`, `publicado` y `cancelado` —incluyendo localidades gratuitas de `0 COP`, agotadas y eventos pasados—, compradores de prueba, reservas en distintos estados, pagos y boletas emitidas):
    ```bash
    python scripts/datos_demo.py
    ```
    *(También puede ejecutarse como módulo desde la raíz: `python -m scripts.datos_demo`.)*
-6. Iniciar el servidor backend FastAPI + Uvicorn (OpenAPI disponible en `http://localhost:8000/docs`):
+6. Iniciar el servidor backend FastAPI + Uvicorn (OpenAPI disponible en `http://localhost:8000/docs`, incluyendo la cartelera pública `/api/comprador/cartelera` y, cuando `RELOJ_MODO=controlable`, el panel API `/api/demo/reloj`):
    ```bash
    cd backend
    uvicorn src.config.bootstrap:crear_aplicacion --factory --host 0.0.0.0 --port 8000 --reload
    ```
-   *(Se emplea `--factory` sobre `crear_aplicacion` para evitar efectos secundarios al importar `bootstrap.py` desde utilidades como `scripts/datos_demo.py`. También puede iniciarse sin `--reload` con `python -m src.config.bootstrap`, leyendo `BACKEND_HOST` y `BACKEND_PORT` desde `.env`.)*
-7. Instalar dependencias e iniciar el servidor de desarrollo del frontend (en otra terminal, disponible en `http://localhost:5173` con proxy `/api` hacia `http://localhost:8000`):
+   *(Se emplea `--factory` sobre `crear_aplicacion` para evitar efectos secundarios al importar `bootstrap.py` desde utilidades como `scripts/datos_demo.py`. También puede iniciarse sin `--reload` con `python -m src.config.bootstrap`, leyendo `BACKEND_HOST`, `BACKEND_PORT` y `RELOJ_MODO` desde `.env`.)*
+7. Instalar dependencias e iniciar el servidor de desarrollo del frontend (en otra terminal, disponible en `http://localhost:5173` con proxy `/api` hacia `http://localhost:8000` para los módulos web de Organizador y Comprador):
    ```bash
    cd frontend
    npm install

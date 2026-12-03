@@ -22,7 +22,10 @@ from ....core.domain import (
     RecursoNoEncontradoError,
     ValidacionDominioError,
 )
-from ....core.domain.excepciones import EventoSinLocalidadesError
+from ....core.domain.excepciones import (
+    EventoNoDisponibleEnCarteleraError,
+    EventoSinLocalidadesError,
+)
 
 
 class DetalleCampoErrorHTTP(BaseModel):
@@ -52,6 +55,10 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
     EventoNoEncontradoError: (
         status.HTTP_404_NOT_FOUND,
         "evento_no_encontrado",
+    ),
+    EventoNoDisponibleEnCarteleraError: (
+        status.HTTP_404_NOT_FOUND,
+        "evento_no_disponible_en_cartelera",
     ),
     LocalidadNoEncontradaError: (
         status.HTTP_404_NOT_FOUND,
@@ -155,6 +162,8 @@ def _traducir_mensaje_validacion(error: dict[str, Any], campo: str) -> str:
         return f"El campo '{campo}' debe ser un UUID válido."
     if tipo.startswith("datetime_"):
         return f"El campo '{campo}' debe ser una fecha y hora ISO-8601 válida."
+    if tipo.startswith("date_"):
+        return f"El campo '{campo}' debe ser una fecha válida con formato YYYY-MM-DD."
     if tipo in {"int_parsing", "int_from_float", "int_type"}:
         return f"El campo '{campo}' debe ser un número entero válido."
     if tipo == "string_type":
