@@ -158,6 +158,29 @@ _SQL_OBTENER_EVENTO: Final[LiteralString] = (
 """
 )
 
+_SQL_OBTENER_CABECERA_EVENTO: Final[LiteralString] = """
+    SELECT
+        id AS evento_id,
+        organizador_id,
+        nombre AS evento_nombre,
+        fecha_hora_inicio,
+        lugar,
+        estado
+    FROM eventos
+    WHERE id = %s
+"""
+
+_SQL_BLOQUEAR_LOCALIDAD_POR_EVENTO: Final[LiteralString] = """
+    SELECT
+        id AS localidad_id,
+        nombre AS localidad_nombre,
+        aforo AS localidad_aforo,
+        precio_cop AS localidad_precio_cop
+    FROM localidades
+    WHERE id = %s AND evento_id = %s
+    FOR UPDATE
+"""
+
 _ERRORES_POR_RESTRICCION: Final[dict[str, tuple[type[ErrorDominio], str]]] = {
     "uq_localidades_evento_nombre_ci": (
         NombreLocalidadDuplicadoError,
@@ -347,6 +370,34 @@ class RepositorioEventosPostgres:
         if not eventos:
             return None
         return eventos[0]
+
+    def obtener_evento_con_localidad_bloqueada(
+        self,
+        evento_id: UUID,
+        localidad_id: UUID,
+    ) -> tuple[Evento, Localidad] | tuple[Evento, None] | None:
+        """Obtiene el evento y bloquea con FOR UPDATE la localidad solicitada en la transacción activa."""
+        candidato_evento: object = evento_id
+        if not isinstance(candidato_evento, UUID):
+            raise ValidacionDominioError("El identificador del evento debe ser un UUID válido.")
+        candidato_localidad: object = localidad_id
+        if not isinstance(candidato_localidad, UUID):
+            raise ValidacionDominioError("El identificador de la localidad debe ser un UUID válido.")
+
+        conn = self._conexion.requerir_transaccion_activa()
+        fila_evento = conn.execute(_SQL_OBTENER_CABECERA_EVENTO, (evento_id,)).fetchone()
+        if fila_evento is None:
+            return None
+
+        fila_localidad = conn.execute(
+            _SQL_BLOQUEAR_LOCALIDAD_POR_EVENTO,
+            (localidad_id, evento_id),
+        ).fetchone()
+        if fila_localidad is None:
+            return _mapear_evento(fila_evento, []), None
+
+        localidad = _mapear_localidad(fila_localidad, evento_id)
+        return _mapear_evento(fila_evento, [localidad]), localidad
 
 
 def _actualizar_borrador_en_transaccion(

@@ -1,10 +1,22 @@
 """Adaptador PostgreSQL del puerto de salida RepositorioReservas."""
 
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Final, LiteralString
+from typing import TYPE_CHECKING, Any, Final, LiteralString
 from uuid import UUID
 
-from ....core.domain import ValidacionDominioError
+from psycopg import errors as pg_errors
+
+from ....core.domain import (
+    CantidadReservaInvalidaError,
+    Comprador,
+    ConflictoDominioError,
+    DatosCompradorInvalidosError,
+    ErrorDominio,
+    EventoNoDisponibleParaReservaError,
+    LocalidadNoPerteneceAEventoError,
+    Reserva,
+    ValidacionDominioError,
+)
 from .conexion import ConexionPostgres
 
 if TYPE_CHECKING:
@@ -21,6 +33,112 @@ _SQL_CONTAR_CUPOS_VIGENTES_POR_LOCALIDAD: Final[LiteralString] = """
     GROUP BY localidad_id
 """
 
+_SQL_BLOQUEAR_COMPRADOR: Final[LiteralString] = """
+    SELECT documento, correo, celular
+    FROM compradores
+    WHERE documento = %s
+    FOR UPDATE
+"""
+
+_SQL_INSERTAR_COMPRADOR_SI_NO_EXISTE: Final[LiteralString] = """
+    INSERT INTO compradores (documento, correo, celular)
+    VALUES (%s, %s, %s)
+    ON CONFLICT (documento) DO NOTHING
+"""
+
+_SQL_CONTAR_CUPOS_VIGENTES_LOCALIDAD: Final[LiteralString] = """
+    SELECT COALESCE(SUM(cantidad), 0) AS total_reservados
+    FROM reservas
+    WHERE localidad_id = %s
+      AND estado = 'vigente'
+      AND expira_en > %s
+"""
+
+_SQL_CONTAR_CUPOS_VIGENTES_COMPRADOR_EVENTO: Final[LiteralString] = """
+    SELECT COALESCE(SUM(cantidad), 0) AS total_reservados
+    FROM reservas
+    WHERE evento_id = %s
+      AND comprador_documento = %s
+      AND estado = 'vigente'
+      AND expira_en > %s
+"""
+
+_SQL_INSERTAR_RESERVA: Final[LiteralString] = """
+    INSERT INTO reservas (
+        id,
+        evento_id,
+        localidad_id,
+        comprador_documento,
+        cantidad,
+        monto_total_cop,
+        aplico_descuento_sia,
+        porcentaje_descuento_sia,
+        estado,
+        creada_en,
+        expira_en
+    )
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+"""
+
+_ERRORES_POR_RESTRICCION: Final[dict[str, tuple[type[ErrorDominio], str]]] = {
+    "chk_compradores_documento_no_vacio": (
+        DatosCompradorInvalidosError,
+        "El documento del comprador es obligatorio.",
+    ),
+    "chk_compradores_documento_formato": (
+        DatosCompradorInvalidosError,
+        "El documento debe contener únicamente dígitos numéricos entre 5 y 12 caracteres.",
+    ),
+    "chk_compradores_correo_no_vacio": (
+        DatosCompradorInvalidosError,
+        "El correo del comprador es obligatorio.",
+    ),
+    "chk_compradores_celular_no_vacio": (
+        DatosCompradorInvalidosError,
+        "El celular del comprador es obligatorio.",
+    ),
+    "chk_compradores_celular_formato": (
+        DatosCompradorInvalidosError,
+        "El celular debe contener únicamente dígitos numéricos entre 7 y 15 caracteres.",
+    ),
+    "reservas_pkey": (
+        ConflictoDominioError,
+        "Ya existe una reserva registrada con ese identificador.",
+    ),
+    "reservas_evento_id_fkey": (
+        EventoNoDisponibleParaReservaError,
+        "El evento no está disponible para reservar.",
+    ),
+    "reservas_localidad_id_fkey": (
+        LocalidadNoPerteneceAEventoError,
+        "La localidad no pertenece al evento seleccionado.",
+    ),
+    "reservas_comprador_documento_fkey": (
+        ConflictoDominioError,
+        "El comprador asociado a la reserva no se encuentra registrado.",
+    ),
+    "chk_reservas_cantidad_valida": (
+        CantidadReservaInvalidaError,
+        "Cada reserva permite únicamente entre 1 y 4 boletas.",
+    ),
+    "chk_reservas_monto_total_entero": (
+        ValidacionDominioError,
+        "El monto total en COP de la reserva debe ser un número entero mayor o igual a cero.",
+    ),
+    "chk_reservas_porcentaje_descuento_valido": (
+        ValidacionDominioError,
+        "El porcentaje de descuento SIA debe estar entre 0 y 100.",
+    ),
+    "chk_reservas_estado_valido": (
+        ValidacionDominioError,
+        "El estado de la reserva no es válido.",
+    ),
+    "chk_reservas_vigencia_coherente": (
+        ValidacionDominioError,
+        "La fecha de expiración de la reserva debe ser posterior a su creación.",
+    ),
+}
+
 
 class RepositorioReservasPostgres:
     """Implementación en PostgreSQL del puerto RepositorioReservas con SQL parametrizado."""
@@ -34,13 +152,11 @@ class RepositorioReservasPostgres:
         ahora: datetime,
     ) -> dict[UUID, int]:
         """Retorna la suma de cupos en reservas vigentes (expira_en > ahora) por localidad."""
-        if not isinstance(ahora, datetime) or ahora.tzinfo is None or ahora.utcoffset() is None:
-            raise ValidacionDominioError("La fecha y hora actual debe incluir zona horaria (UTC).")
+        ahora_utc = _asegurar_utc_estricto(ahora)
         if not evento_ids:
             return {}
 
-        ahora_utc = ahora.astimezone(timezone.utc)
-        with self._conexion.conexion(autocommit=True) as conn:
+        with self._conexion.sesion_lectura() as conn:
             filas = conn.execute(
                 _SQL_CONTAR_CUPOS_VIGENTES_POR_LOCALIDAD,
                 (list(evento_ids), ahora_utc),
@@ -52,6 +168,153 @@ class RepositorioReservasPostgres:
             clave = localidad_id if isinstance(localidad_id, UUID) else UUID(str(localidad_id))
             resultado[clave] = int(fila["total_reservados"])
         return resultado
+
+    def obtener_comprador_para_actualizacion(self, documento: str) -> Comprador | None:
+        """Obtiene y bloquea el registro del comprador por documento en la transacción activa."""
+        documento_limpio = Comprador.validar_documento(documento)
+        conn = self._conexion.requerir_transaccion_activa()
+        fila = conn.execute(_SQL_BLOQUEAR_COMPRADOR, (documento_limpio,)).fetchone()
+        if fila is None:
+            return None
+        return _mapear_comprador(fila)
+
+    def registrar_comprador(self, comprador: Comprador) -> Comprador:
+        """Registra un comprador nuevo si no existe y retorna el registro persistido y bloqueado."""
+        candidato: object = comprador
+        if not isinstance(candidato, Comprador):
+            raise ValidacionDominioError("El comprador proporcionado no es válido.")
+        comprador.validar_identificacion_sin_contrasena()
+
+        conn = self._conexion.requerir_transaccion_activa()
+        try:
+            conn.execute(
+                _SQL_INSERTAR_COMPRADOR_SI_NO_EXISTE,
+                (comprador.documento, comprador.correo, comprador.celular),
+            )
+            fila = conn.execute(_SQL_BLOQUEAR_COMPRADOR, (comprador.documento,)).fetchone()
+        except pg_errors.IntegrityError as exc:
+            raise _traducir_error_integridad(exc) from exc
+        except pg_errors.DataError as exc:
+            raise DatosCompradorInvalidosError(
+                "Los datos del comprador tienen un formato o longitud no soportados."
+            ) from exc
+
+        if fila is None:
+            raise ConflictoDominioError(
+                "No fue posible registrar o recuperar el comprador en la transacción."
+            )
+        return _mapear_comprador(fila)
+
+    def contar_cupos_vigentes_localidad(self, localidad_id: UUID, ahora: datetime) -> int:
+        """Retorna la suma de cupos en reservas vigentes (expira_en > ahora) de una localidad."""
+        _validar_uuid(localidad_id, "la localidad")
+        ahora_utc = _asegurar_utc_estricto(ahora)
+        with self._conexion.sesion_lectura() as conn:
+            fila = conn.execute(
+                _SQL_CONTAR_CUPOS_VIGENTES_LOCALIDAD,
+                (localidad_id, ahora_utc),
+            ).fetchone()
+        if fila is None:
+            return 0
+        return int(fila["total_reservados"])
+
+    def contar_cupos_vigentes_comprador_evento(
+        self,
+        evento_id: UUID,
+        documento: str,
+        ahora: datetime,
+    ) -> int:
+        """Retorna la suma de boletas en reservas vigentes del comprador para un evento."""
+        _validar_uuid(evento_id, "el evento")
+        documento_limpio = Comprador.validar_documento(documento)
+        ahora_utc = _asegurar_utc_estricto(ahora)
+        with self._conexion.sesion_lectura() as conn:
+            fila = conn.execute(
+                _SQL_CONTAR_CUPOS_VIGENTES_COMPRADOR_EVENTO,
+                (evento_id, documento_limpio, ahora_utc),
+            ).fetchone()
+        if fila is None:
+            return 0
+        return int(fila["total_reservados"])
+
+    def guardar_reserva(self, reserva: Reserva) -> None:
+        """Persiste una nueva reserva dentro de la transacción activa."""
+        candidato: object = reserva
+        if not isinstance(candidato, Reserva):
+            raise ValidacionDominioError("La reserva proporcionada no es válida.")
+
+        conn = self._conexion.requerir_transaccion_activa()
+        creada_utc = _asegurar_utc_estricto(
+            reserva.creada_en,
+            "La fecha y hora de creación de la reserva debe incluir zona horaria (UTC).",
+        )
+        expira_utc = _asegurar_utc_estricto(
+            reserva.expira_en,
+            "La fecha y hora de expiración de la reserva debe incluir zona horaria (UTC).",
+        )
+
+        try:
+            conn.execute(
+                _SQL_INSERTAR_RESERVA,
+                (
+                    reserva.id,
+                    reserva.evento_id,
+                    reserva.localidad_id,
+                    reserva.comprador_documento,
+                    reserva.cantidad,
+                    reserva.monto_total_cop,
+                    reserva.aplico_descuento_sia,
+                    reserva.porcentaje_descuento_sia,
+                    reserva.estado.value,
+                    creada_utc,
+                    expira_utc,
+                ),
+            )
+        except pg_errors.IntegrityError as exc:
+            raise _traducir_error_integridad(exc) from exc
+        except pg_errors.DataError as exc:
+            raise ValidacionDominioError(
+                "Los datos de la reserva tienen un formato o rango no soportado."
+            ) from exc
+
+
+def _validar_uuid(valor: UUID, nombre_campo: str) -> None:
+    candidato: object = valor
+    if not isinstance(candidato, UUID):
+        raise ValidacionDominioError(f"El identificador de {nombre_campo} debe ser un UUID válido.")
+
+
+def _asegurar_utc_estricto(
+    instante: Any,
+    mensaje_error: str = "La fecha y hora actual debe incluir zona horaria (UTC).",
+) -> datetime:
+    if not isinstance(instante, datetime) or instante.tzinfo is None or instante.utcoffset() is None:
+        raise ValidacionDominioError(mensaje_error)
+    return instante.astimezone(timezone.utc)
+
+
+def _mapear_comprador(fila: dict[str, Any]) -> Comprador:
+    return Comprador(
+        documento=str(fila["documento"]),
+        correo=str(fila["correo"]),
+        celular=str(fila["celular"]),
+    )
+
+
+def _traducir_error_integridad(exc: pg_errors.IntegrityError) -> ErrorDominio:
+    restriccion = exc.diag.constraint_name
+    if restriccion is not None and restriccion in _ERRORES_POR_RESTRICCION:
+        clase_error, mensaje = _ERRORES_POR_RESTRICCION[restriccion]
+        return clase_error(mensaje)
+    if isinstance(exc, pg_errors.UniqueViolation):
+        return ConflictoDominioError("Conflicto de unicidad al persistir el comprador o la reserva.")
+    if isinstance(exc, pg_errors.ForeignKeyViolation):
+        return ConflictoDominioError("La operación viola una referencia de integridad en base de datos.")
+    if isinstance(exc, pg_errors.CheckViolation):
+        return ValidacionDominioError(
+            "Los datos incumplen las restricciones de validación en base de datos."
+        )
+    return ConflictoDominioError("Error de integridad al persistir el comprador o la reserva.")
 
 
 if TYPE_CHECKING:
