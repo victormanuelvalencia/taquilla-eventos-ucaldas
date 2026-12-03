@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, LiteralString
 from uuid import UUID
 
 from psycopg import Connection
@@ -30,24 +30,24 @@ from .conexion import ConexionPostgres
 if TYPE_CHECKING:
     from ....core.ports.out import RepositorioEventos
 
-_SQL_LISTAR_ORGANIZADORES: Final[str] = """
+_SQL_LISTAR_ORGANIZADORES: Final[LiteralString] = """
     SELECT id, nombre, correo
     FROM organizadores
     ORDER BY nombre ASC, correo ASC
 """
 
-_SQL_OBTENER_ORGANIZADOR: Final[str] = """
+_SQL_OBTENER_ORGANIZADOR: Final[LiteralString] = """
     SELECT id, nombre, correo
     FROM organizadores
     WHERE id = %s
 """
 
-_SQL_INSERTAR_EVENTO: Final[str] = """
+_SQL_INSERTAR_EVENTO: Final[LiteralString] = """
     INSERT INTO eventos (id, organizador_id, nombre, fecha_hora_inicio, lugar, estado)
     VALUES (%s, %s, %s, %s, %s, %s)
 """
 
-_SQL_BLOQUEAR_EVENTO: Final[str] = """
+_SQL_BLOQUEAR_EVENTO: Final[LiteralString] = """
     SELECT
         id AS evento_id,
         organizador_id,
@@ -60,7 +60,7 @@ _SQL_BLOQUEAR_EVENTO: Final[str] = """
     FOR UPDATE
 """
 
-_SQL_ACTUALIZAR_EVENTO_BORRADOR: Final[str] = """
+_SQL_ACTUALIZAR_EVENTO_BORRADOR: Final[LiteralString] = """
     UPDATE eventos
     SET organizador_id = %s,
         nombre = %s,
@@ -88,7 +88,7 @@ _SQL_BLOQUEAR_LOCALIDADES_EVENTO: Final[str] = """
     FOR UPDATE
 """
 
-_SQL_BLOQUEAR_IDS_LOCALIDADES_EVENTO: Final[str] = """
+_SQL_BLOQUEAR_IDS_LOCALIDADES_EVENTO: Final[LiteralString] = """
     SELECT id
     FROM localidades
     WHERE evento_id = %s
@@ -96,17 +96,17 @@ _SQL_BLOQUEAR_IDS_LOCALIDADES_EVENTO: Final[str] = """
     FOR UPDATE
 """
 
-_SQL_ELIMINAR_LOCALIDADES_POR_IDS: Final[str] = """
+_SQL_ELIMINAR_LOCALIDADES_POR_IDS: Final[LiteralString] = """
     DELETE FROM localidades
     WHERE evento_id = %s AND id = ANY(%s)
 """
 
-_SQL_INSERTAR_LOCALIDAD: Final[str] = """
+_SQL_INSERTAR_LOCALIDAD: Final[LiteralString] = """
     INSERT INTO localidades (id, evento_id, nombre, aforo, precio_cop)
     VALUES (%s, %s, %s, %s, %s)
 """
 
-_SQL_ACTUALIZAR_LOCALIDAD: Final[str] = """
+_SQL_ACTUALIZAR_LOCALIDAD: Final[LiteralString] = """
     UPDATE localidades
     SET nombre = %s,
         aforo = %s,
@@ -114,7 +114,7 @@ _SQL_ACTUALIZAR_LOCALIDAD: Final[str] = """
     WHERE id = %s AND evento_id = %s
 """
 
-_SELECT_EVENTO_CON_LOCALIDADES: Final[str] = """
+_SELECT_EVENTO_CON_LOCALIDADES: Final[LiteralString] = """
     SELECT
         e.id AS evento_id,
         e.organizador_id,
@@ -130,7 +130,7 @@ _SELECT_EVENTO_CON_LOCALIDADES: Final[str] = """
     LEFT JOIN localidades AS l ON l.evento_id = e.id
 """
 
-_SQL_LISTAR_EVENTOS_POR_ORGANIZADOR: Final[str] = (
+_SQL_LISTAR_EVENTOS_POR_ORGANIZADOR: Final[LiteralString] = (
     _SELECT_EVENTO_CON_LOCALIDADES
     + """
     WHERE e.organizador_id = %s
@@ -138,7 +138,19 @@ _SQL_LISTAR_EVENTOS_POR_ORGANIZADOR: Final[str] = (
 """
 )
 
-_SQL_OBTENER_EVENTO: Final[str] = (
+_SQL_LISTAR_EVENTOS_EN_CARTELERA: Final[LiteralString] = (
+    _SELECT_EVENTO_CON_LOCALIDADES
+    + """
+    WHERE e.estado = %s
+      AND e.fecha_hora_inicio > %s
+      AND (%s::text IS NULL OR e.nombre ILIKE %s ESCAPE '!')
+      AND (%s::timestamptz IS NULL OR e.fecha_hora_inicio >= %s)
+      AND (%s::timestamptz IS NULL OR e.fecha_hora_inicio < %s)
+    ORDER BY e.fecha_hora_inicio ASC, e.nombre ASC, e.id ASC, l.nombre ASC, l.id ASC
+"""
+)
+
+_SQL_OBTENER_EVENTO: Final[LiteralString] = (
     _SELECT_EVENTO_CON_LOCALIDADES
     + """
     WHERE e.id = %s
@@ -289,11 +301,43 @@ class RepositorioEventosPostgres:
         fecha_inicio_utc: datetime | None = None,
         fecha_fin_utc: datetime | None = None,
     ) -> list[Evento]:
-        """Retorna eventos publicados no iniciados ordenados cronológicamente (CU-03-T03)."""
-        del ahora, texto_busqueda, fecha_inicio_utc, fecha_fin_utc
-        raise NotImplementedError(
-            "La consulta de eventos en cartelera pública se implementa en CU-03-T03."
+        """Retorna eventos publicados no iniciados ordenados cronológicamente de menor a mayor."""
+        ahora_utc = _asegurar_utc_estricto(
+            ahora,
+            "La fecha y hora actual debe incluir zona horaria (UTC).",
         )
+        patron_busqueda = _construir_patron_ilike(texto_busqueda)
+        inicio_utc = (
+            _asegurar_utc_estricto(
+                fecha_inicio_utc,
+                "La fecha inicial del filtro debe incluir zona horaria (UTC).",
+            )
+            if fecha_inicio_utc is not None
+            else None
+        )
+        fin_utc = (
+            _asegurar_utc_estricto(
+                fecha_fin_utc,
+                "La fecha final del filtro debe incluir zona horaria (UTC).",
+            )
+            if fecha_fin_utc is not None
+            else None
+        )
+        with self._conexion.conexion(autocommit=True) as conn:
+            filas = conn.execute(
+                _SQL_LISTAR_EVENTOS_EN_CARTELERA,
+                (
+                    EstadoEvento.publicado.value,
+                    ahora_utc,
+                    patron_busqueda,
+                    patron_busqueda,
+                    inicio_utc,
+                    inicio_utc,
+                    fin_utc,
+                    fin_utc,
+                ),
+            ).fetchall()
+        return _construir_eventos_desde_filas(filas)
 
     def obtener_evento(self, evento_id: UUID) -> Evento | None:
         """Obtiene un evento con sus localidades por identificador o None si no existe."""
@@ -496,6 +540,24 @@ def _asegurar_utc(valor: Any) -> datetime:
     if valor.tzinfo is None or valor.utcoffset() is None:
         return valor.replace(tzinfo=timezone.utc)
     return valor.astimezone(timezone.utc)
+
+
+def _asegurar_utc_estricto(valor: Any, mensaje_error: str) -> datetime:
+    if not isinstance(valor, datetime) or valor.tzinfo is None or valor.utcoffset() is None:
+        raise ValidacionDominioError(mensaje_error)
+    return valor.astimezone(timezone.utc)
+
+
+def _construir_patron_ilike(texto_busqueda: str | None) -> str | None:
+    if texto_busqueda is None:
+        return None
+    if not isinstance(texto_busqueda, str):
+        raise ValidacionDominioError("El texto de búsqueda debe ser una cadena de texto válida.")
+    texto_limpio = texto_busqueda.strip()
+    if not texto_limpio:
+        return None
+    escapado = texto_limpio.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    return f"%{escapado}%"
 
 
 def _a_estado_evento(valor: Any) -> EstadoEvento:
