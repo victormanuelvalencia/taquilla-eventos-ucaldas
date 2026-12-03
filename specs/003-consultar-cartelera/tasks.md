@@ -20,7 +20,7 @@
       Depende de: CU-03-T02
       Alcance y calidad: Agrega `002_reservas_pagos_boletas.sql` (`compradores`, `reservas`, `pagos` con índice único parcial `uq_pago_pendiente_reserva` y `boletas` con `UNIQUE (codigo)` y `pago_id` anulable para localidades gratuitas de `0 COP` conforme a `ADR-002`, `ADR-005` y `ADR-006`, más índices para cartelera y reservas vigentes). Implementa en `RepositorioEventosPostgres` la consulta cronológica filtrada (`estado = 'publicado' AND fecha_hora_inicio > %s`, `ILIKE` y rango UTC) y crea `RepositorioReservasPostgres` (`estado = 'vigente' AND expira_en > %s`) y `RepositorioBoletasPostgres` con `psycopg` v3 y SQL parametrizado (prevención de inyección SQL, sin usar `NOW()` de PostgreSQL y asegurando consultas agregadas rápidas para responder en `< 2 s` según `EAC-06`).
 
-- [ ] CU-03-T04 Implementar adaptadores de tiempo (`RelojSistema`, `RelojControlable`) y `AdaptadorDemoReloj`
+- [X] CU-03-T04 Implementar adaptadores de tiempo (`RelojSistema`, `RelojControlable`) y `AdaptadorDemoReloj`
       Archivos: `backend/src/adapters/out/clock/__init__.py`, `backend/src/adapters/out/clock/reloj_sistema.py`, `backend/src/adapters/out/clock/reloj_controlable.py`, `backend/src/adapters/in_/http/control_tiempo_demo.py`, `backend/src/adapters/in_/http/esquemas_demo_reloj.py`, `backend/src/adapters/in_/http/adaptador_demo_reloj.py`
       Escenarios: 8, 13, 18, 20
       Depende de: CU-03-T02
