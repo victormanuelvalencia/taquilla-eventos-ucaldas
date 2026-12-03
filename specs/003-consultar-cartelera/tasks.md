@@ -32,7 +32,7 @@
       Depende de: CU-03-T03, CU-03-T04
       Alcance y calidad: Expone los endpoints públicos `GET /api/comprador/cartelera` (filtros opcionales `busqueda` y `fecha`) y `GET /api/comprador/cartelera/{evento_id}` en `AdaptadorWebComprador` sin requerir autenticación ni datos personales. Convierte fechas/horas entre `America/Bogota` y UTC (`ADR-003`), garantiza en los DTOs Pydantic que no se filtren `organizador` ni `aforo` total, y mapea `EventoNoDisponibleEnCarteleraError` a un `404` uniforme. Configura `RELOJ_MODO` (`sistema` | `controlable`) en `.env.example`, `README.md` y `bootstrap.py` (inyectando el reloj correspondiente y montando `AdaptadorDemoReloj` solo en modo `controlable`), y amplía `scripts/datos_demo.py` con eventos de múltiples organizadores/fechas, localidades gratuitas/agotadas, evento agotado, borradores/cancelados/pasados y reservas/pagos/boletas para cubrir todos los escenarios.
 
-- [ ] CU-03-T06 Implementar `Módulo Web Comprador` (cartelera, filtros, detalle y panel reloj demo)
+- [X] CU-03-T06 Implementar `Módulo Web Comprador` (cartelera, filtros, detalle y panel reloj demo)
       Archivos: `frontend/src/api/comprador.ts`, `frontend/src/api/demoReloj.ts`, `frontend/src/router/index.ts`, `frontend/src/App.vue`, `frontend/src/modules/comprador/store.ts`, `frontend/src/modules/comprador/components/DemoRelojBar.vue`, `frontend/src/modules/comprador/views/CarteleraView.vue`, `frontend/src/modules/comprador/views/EventoPublicoDetalleView.vue`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
       Depende de: CU-03-T05
