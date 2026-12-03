@@ -15,7 +15,10 @@ from ....core.domain import (
     ErrorDominio,
     EstadoEvento,
     Evento,
+    EventoNoEditableError,
     EventoNoEncontradoError,
+    EventoNoPerteneceAOrganizadorError,
+    EventoNoPublicableError,
     Localidad,
     NombreLocalidadDuplicadoError,
     Organizador,
@@ -45,26 +48,51 @@ _SQL_INSERTAR_EVENTO: Final[LiteralString] = """
 """
 
 _SQL_BLOQUEAR_EVENTO: Final[LiteralString] = """
-    SELECT id
+    SELECT
+        id AS evento_id,
+        organizador_id,
+        nombre AS evento_nombre,
+        fecha_hora_inicio,
+        lugar,
+        estado
     FROM eventos
     WHERE id = %s
     FOR UPDATE
 """
 
-_SQL_ACTUALIZAR_EVENTO: Final[LiteralString] = """
+_SQL_ACTUALIZAR_EVENTO_BORRADOR: Final[LiteralString] = """
     UPDATE eventos
     SET organizador_id = %s,
         nombre = %s,
         fecha_hora_inicio = %s,
         lugar = %s,
         estado = %s
-    WHERE id = %s
+    WHERE id = %s AND estado = %s
+"""
+
+_SQL_TRANSICIONAR_ESTADO_EVENTO: Final[str] = """
+    UPDATE eventos
+    SET estado = %s
+    WHERE id = %s AND estado = %s
+"""
+
+_SQL_BLOQUEAR_LOCALIDADES_EVENTO: Final[str] = """
+    SELECT
+        id AS localidad_id,
+        nombre AS localidad_nombre,
+        aforo AS localidad_aforo,
+        precio_cop AS localidad_precio_cop
+    FROM localidades
+    WHERE evento_id = %s
+    ORDER BY nombre ASC, id ASC
+    FOR UPDATE
 """
 
 _SQL_BLOQUEAR_IDS_LOCALIDADES_EVENTO: Final[LiteralString] = """
     SELECT id
     FROM localidades
     WHERE evento_id = %s
+    ORDER BY id ASC
     FOR UPDATE
 """
 
@@ -216,29 +244,46 @@ class RepositorioEventosPostgres:
                 _insertar_localidades(conn, evento.id, evento.localidades)
         except pg_errors.IntegrityError as exc:
             raise _traducir_error_integridad(exc) from exc
+        except pg_errors.DataError as exc:
+            raise ValidacionDominioError(
+                "Los datos del evento o sus localidades tienen un formato o rango no soportado."
+            ) from exc
 
     def actualizar_evento(self, evento: Evento) -> None:
-        """Actualiza atómicamente un evento existente y sincroniza sus localidades."""
+        """Persiste atómicamente cambios en borrador o la publicación del evento con bloqueo FOR UPDATE."""
+        candidato: object = evento
+        if not isinstance(candidato, Evento):
+            raise ValidacionDominioError("El evento proporcionado para actualizar no es válido.")
+
         try:
             with self._conexion.transaccion() as conn:
-                bloqueado = conn.execute(_SQL_BLOQUEAR_EVENTO, (evento.id,)).fetchone()
-                if bloqueado is None:
+                fila_evento = conn.execute(_SQL_BLOQUEAR_EVENTO, (evento.id,)).fetchone()
+                if fila_evento is None:
                     raise EventoNoEncontradoError("El evento solicitado no existe.")
 
-                conn.execute(
-                    _SQL_ACTUALIZAR_EVENTO,
-                    (
-                        evento.organizador_id,
-                        evento.nombre,
-                        _asegurar_utc(evento.fecha_hora_inicio),
-                        evento.lugar,
-                        evento.estado.value,
-                        evento.id,
-                    ),
-                )
-                _sincronizar_localidades(conn, evento)
+                organizador_actual_id = _a_uuid(fila_evento["organizador_id"])
+                if organizador_actual_id != evento.organizador_id:
+                    raise EventoNoPerteneceAOrganizadorError(
+                        "El evento no pertenece al organizador seleccionado."
+                    )
+
+                estado_actual = _a_estado_evento(fila_evento["estado"])
+                estado_objetivo: object = evento.estado
+                if estado_objetivo is EstadoEvento.publicado:
+                    _publicar_evento_en_transaccion(conn, fila_evento, estado_actual, evento)
+                elif estado_objetivo is EstadoEvento.borrador:
+                    _actualizar_borrador_en_transaccion(conn, estado_actual, evento)
+                else:
+                    raise ValidacionDominioError(
+                        "Estado de evento no soportado para actualización: "
+                        "solo se admiten los estados 'borrador' y 'publicado'."
+                    )
         except pg_errors.IntegrityError as exc:
             raise _traducir_error_integridad(exc) from exc
+        except pg_errors.DataError as exc:
+            raise ValidacionDominioError(
+                "Los datos del evento o sus localidades tienen un formato o rango no soportado."
+            ) from exc
 
     def listar_eventos_por_organizador(self, organizador_id: UUID) -> list[Evento]:
         """Retorna únicamente los eventos asociados al identificador del organizador."""
@@ -302,6 +347,83 @@ class RepositorioEventosPostgres:
         if not eventos:
             return None
         return eventos[0]
+
+
+def _actualizar_borrador_en_transaccion(
+    conn: Connection[DictRow],
+    estado_actual: EstadoEvento,
+    evento: Evento,
+) -> None:
+    if estado_actual is EstadoEvento.publicado:
+        raise EventoNoEditableError(
+            "Un evento en estado 'publicado' no puede editarse y sus localidades son "
+            "inmutables; solo se pueden editar eventos en estado 'borrador'."
+        )
+    if estado_actual is EstadoEvento.cancelado:
+        raise EventoNoEditableError(
+            "Un evento en estado 'cancelado' no puede editarse; solo se pueden editar "
+            "eventos en estado 'borrador'."
+        )
+
+    resultado = conn.execute(
+        _SQL_ACTUALIZAR_EVENTO_BORRADOR,
+        (
+            evento.organizador_id,
+            evento.nombre,
+            _asegurar_utc(evento.fecha_hora_inicio),
+            evento.lugar,
+            EstadoEvento.borrador.value,
+            evento.id,
+            EstadoEvento.borrador.value,
+        ),
+    )
+    if resultado.rowcount != 1:
+        raise EventoNoEditableError("Solo se pueden editar eventos en estado 'borrador'.")
+    _sincronizar_localidades(conn, evento)
+
+
+def _publicar_evento_en_transaccion(
+    conn: Connection[DictRow],
+    fila_evento: DictRow,
+    estado_actual: EstadoEvento,
+    evento: Evento,
+) -> None:
+    if estado_actual is EstadoEvento.publicado:
+        raise EventoNoPublicableError(
+            "El evento ya se encuentra publicado y solo pueden publicarse "
+            "eventos en estado 'borrador'."
+        )
+    if estado_actual is EstadoEvento.cancelado:
+        raise EventoNoPublicableError(
+            "Un evento en estado 'cancelado' no puede publicarse; solo pueden "
+            "publicarse eventos en estado 'borrador'."
+        )
+
+    filas_localidades = conn.execute(_SQL_BLOQUEAR_LOCALIDADES_EVENTO, (evento.id,)).fetchall()
+    localidades_persistidas = [
+        _mapear_localidad(fila_localidad, evento.id) for fila_localidad in filas_localidades
+    ]
+    evento_persistido = _mapear_evento(fila_evento, localidades_persistidas)
+    evento_persistido.publicar()
+
+    resultado = conn.execute(
+        _SQL_TRANSICIONAR_ESTADO_EVENTO,
+        (
+            EstadoEvento.publicado.value,
+            evento.id,
+            EstadoEvento.borrador.value,
+        ),
+    )
+    if resultado.rowcount != 1:
+        raise EventoNoPublicableError(
+            "El evento ya no se encuentra en estado 'borrador' para publicarse."
+        )
+
+    evento.nombre = evento_persistido.nombre
+    evento.fecha_hora_inicio = evento_persistido.fecha_hora_inicio
+    evento.lugar = evento_persistido.lugar
+    evento.localidades = list(evento_persistido.localidades)
+    evento.estado = EstadoEvento.publicado
 
 
 def _insertar_localidades(
@@ -375,7 +497,7 @@ def _mapear_evento(fila: DictRow, localidades: list[Localidad]) -> Evento:
         nombre=_a_texto(fila["evento_nombre"]),
         fecha_hora_inicio=_asegurar_utc(fila["fecha_hora_inicio"]),
         lugar=_a_texto(fila["lugar"]),
-        estado=EstadoEvento(_a_texto(fila["estado"])),
+        estado=_a_estado_evento(fila["estado"]),
         localidades=localidades,
     )
 
@@ -436,6 +558,13 @@ def _construir_patron_ilike(texto_busqueda: str | None) -> str | None:
         return None
     escapado = texto_limpio.replace("!", "!!").replace("%", "!%").replace("_", "!_")
     return f"%{escapado}%"
+
+
+def _a_estado_evento(valor: Any) -> EstadoEvento:
+    try:
+        return EstadoEvento(_a_texto(valor))
+    except ValueError as exc:
+        raise ValidacionDominioError("El estado del evento almacenado no es válido.") from exc
 
 
 def _a_uuid(valor: Any) -> UUID:
