@@ -20,13 +20,13 @@
       Depende de: CU-02-T02
       Alcance y calidad: Implementa en `RepositorioEventosPostgres` (con `psycopg` v3 y SQL explícito parametrizado para prevenir inyección SQL) la persistencia atómica de la transición de `estado` a `'publicado'` sobre `eventos`. En concurrencia y manejo de errores, ejecuta la lectura previa y actualización dentro de una transacción ACID local con bloqueo pesimista de fila (`SELECT ... FROM eventos WHERE id = %s FOR UPDATE`) para serializar publicaciones concurrentes o ediciones simultáneas del borrador y traduce fallos de integridad a excepciones controladas.
 
-- [ ] CU-02-T04 Exponer endpoint de publicación en `AdaptadorWebOrganizador`, composición y datos demo
+- [X] CU-02-T04 Exponer endpoint de publicación en `AdaptadorWebOrganizador`, composición y datos demo
       Archivos: `backend/src/adapters/in_/http/esquemas_organizador.py`, `backend/src/adapters/in_/http/errores_http.py`, `backend/src/adapters/in_/http/adaptador_web_organizador.py`, `backend/src/config/bootstrap.py`, `scripts/datos_demo.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
       Depende de: CU-02-T03
       Alcance y calidad: Agrega el endpoint REST/OpenAPI de publicación en `AdaptadorWebOrganizador` (delegando exclusivamente en `PublicarEventoPort` sin lógica de negocio en FastAPI/Pydantic), registra la inyección de `PublicarEvento` en `bootstrap.py` y actualiza `scripts/datos_demo.py` con eventos semilla para demostrar borradores publicables (pagado, gratuito y con fecha pasada), borrador sin localidades y eventos en estados `publicado` y `cancelado` de distintos organizadores. En seguridad y manejo de errores, exige el organizador seleccionado y traduce excepciones de dominio a códigos HTTP claros (`403`, `404`, `409`, `400`/`422`).
 
-- [ ] CU-02-T05 Integrar acción de publicar evento y bloqueo visual en Módulo Web Organizador
+- [X] CU-02-T05 Integrar acción de publicar evento y bloqueo visual en Módulo Web Organizador
       Archivos: `frontend/src/api/organizador.ts`, `frontend/src/modules/organizador/store.ts`, `frontend/src/modules/organizador/views/OrganizadorEventosView.vue`, `frontend/src/modules/organizador/views/EventoDetalleView.vue`
       Escenarios: 1, 2, 3, 4, 5, 12, 13, 14, 15
       Depende de: CU-02-T04

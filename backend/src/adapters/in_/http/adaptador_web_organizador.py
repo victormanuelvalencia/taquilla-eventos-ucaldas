@@ -1,4 +1,4 @@
-"""Adaptador de entrada HTTP (FastAPI) para el módulo Organizador (CU-01)."""
+"""Adaptador de entrada HTTP (FastAPI) para el módulo Organizador (CU-01, CU-02)."""
 
 from typing import Annotated
 from uuid import UUID
@@ -9,6 +9,7 @@ from ....core.ports.in_ import (
     ActualizarLocalidadComando,
     AgregarLocalidadComando,
     EliminarLocalidadComando,
+    PublicarEventoPort,
     RegistrarEventoPort,
 )
 from .errores_http import RESPUESTAS_ERROR_HTTP, RutaConMapeoErrores
@@ -18,6 +19,7 @@ from .esquemas_organizador import (
     LocalidadPeticion,
     OrganizadorRespuesta,
     RegistrarEventoPeticion,
+    construir_comando_publicar_evento,
 )
 
 OrganizadorSeleccionado = Annotated[
@@ -32,10 +34,15 @@ LocalidadIdRuta = Annotated[UUID, Path(description="Identificador UUID de la loc
 
 
 class AdaptadorWebOrganizador:
-    """Expone los endpoints REST/OpenAPI del módulo Organizador sobre RegistrarEventoPort."""
+    """Expone los endpoints REST/OpenAPI del módulo Organizador sobre sus puertos de entrada."""
 
-    def __init__(self, registrar_evento: RegistrarEventoPort) -> None:
+    def __init__(
+        self,
+        registrar_evento: RegistrarEventoPort,
+        publicar_evento: PublicarEventoPort,
+    ) -> None:
         self._registrar_evento = registrar_evento
+        self._publicar_evento = publicar_evento
         self.router = self._construir_router()
 
     def _construir_router(self) -> APIRouter:
@@ -90,6 +97,15 @@ class AdaptadorWebOrganizador:
             response_model=EventoRespuesta,
             status_code=status.HTTP_200_OK,
             summary="Editar datos generales de un evento en borrador",
+            responses=RESPUESTAS_ERROR_HTTP,
+        )
+        router.add_api_route(
+            "/eventos/{evento_id}/publicar",
+            self.publicar_evento,
+            methods=["POST"],
+            response_model=EventoRespuesta,
+            status_code=status.HTTP_200_OK,
+            summary="Publicar en cartelera un evento en borrador",
             responses=RESPUESTAS_ERROR_HTTP,
         )
         router.add_api_route(
@@ -218,7 +234,27 @@ class AdaptadorWebOrganizador:
         )
         return EventoRespuesta.desde_entidad(evento)
 
+    def publicar_evento(
+        self,
+        evento_id: EventoIdRuta,
+        organizador_id: OrganizadorSeleccionado,
+    ) -> EventoRespuesta:
+        """Publica en cartelera un evento propio en estado borrador."""
+        evento = self._publicar_evento.publicar_evento(
+            construir_comando_publicar_evento(
+                organizador_id=organizador_id,
+                evento_id=evento_id,
+            )
+        )
+        return EventoRespuesta.desde_entidad(evento)
 
-def crear_router_organizador(registrar_evento: RegistrarEventoPort) -> APIRouter:
+
+def crear_router_organizador(
+    registrar_evento: RegistrarEventoPort,
+    publicar_evento: PublicarEventoPort,
+) -> APIRouter:
     """Construye y retorna el APIRouter FastAPI para el módulo Organizador."""
-    return AdaptadorWebOrganizador(registrar_evento=registrar_evento).router
+    return AdaptadorWebOrganizador(
+        registrar_evento=registrar_evento,
+        publicar_evento=publicar_evento,
+    ).router

@@ -15,12 +15,14 @@ from ....core.domain import (
     EventoNoEditableError,
     EventoNoEncontradoError,
     EventoNoPerteneceAOrganizadorError,
+    EventoNoPublicableError,
     LocalidadNoEncontradaError,
     NombreLocalidadDuplicadoError,
     OrganizadorNoEncontradoError,
     RecursoNoEncontradoError,
     ValidacionDominioError,
 )
+from ....core.domain.excepciones import EventoSinLocalidadesError
 
 
 class DetalleCampoErrorHTTP(BaseModel):
@@ -67,9 +69,17 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
         status.HTTP_409_CONFLICT,
         "evento_no_editable",
     ),
+    EventoNoPublicableError: (
+        status.HTTP_409_CONFLICT,
+        "evento_no_publicable",
+    ),
     ConflictoDominioError: (
         status.HTTP_409_CONFLICT,
         "conflicto_dominio",
+    ),
+    EventoSinLocalidadesError: (
+        status.HTTP_400_BAD_REQUEST,
+        "evento_sin_localidades",
     ),
     ValidacionDominioError: (
         status.HTTP_400_BAD_REQUEST,
@@ -84,7 +94,7 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
 RESPUESTAS_ERROR_HTTP: Final[dict[int | str, dict[str, Any]]] = {
     status.HTTP_400_BAD_REQUEST: {
         "model": ErrorHTTP,
-        "description": "Error de validación de invariantes o datos en el dominio.",
+        "description": "Error de validación de invariantes o requisitos de publicación en el dominio.",
     },
     status.HTTP_403_FORBIDDEN: {
         "model": ErrorHTTP,
@@ -96,7 +106,10 @@ RESPUESTAS_ERROR_HTTP: Final[dict[int | str, dict[str, Any]]] = {
     },
     status.HTTP_409_CONFLICT: {
         "model": ErrorHTTP,
-        "description": "Conflicto con el estado del evento o duplicidad de localidad.",
+        "description": (
+            "Conflicto con el estado del evento (no editable o no publicable) "
+            "o duplicidad de localidad."
+        ),
     },
     status.HTTP_422_UNPROCESSABLE_CONTENT: {
         "model": ErrorHTTP,

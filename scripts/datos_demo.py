@@ -1,4 +1,4 @@
-"""Carga idempotente de datos semilla de demostración en PostgreSQL (CU-01)."""
+"""Carga idempotente de datos semilla de demostración en PostgreSQL (CU-01, CU-02)."""
 
 import sys
 from dataclasses import dataclass
@@ -127,6 +127,22 @@ _EVENTOS_SEMILLA: Final[tuple[EventoSemilla, ...]] = (
         ),
     ),
     EventoSemilla(
+        clave="evento:recital-nocturno",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Recital Nocturno",
+        fecha_hora_bogota=(2020, 1, 10, 19, 0),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.borrador,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:recital-nocturno:general",
+                nombre="General",
+                aforo=100,
+                precio_cop=Decimal("20000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
         clave="evento:muestra-teatral-universitaria",
         correo_organizador="cultura@ucaldas.edu.co",
         nombre="Muestra Teatral Universitaria",
@@ -180,6 +196,38 @@ _EVENTOS_SEMILLA: Final[tuple[EventoSemilla, ...]] = (
                 nombre="General",
                 aforo=100,
                 precio_cop=Decimal("10000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:encuentro-coral-universitario",
+        correo_organizador="bienestar@ucaldas.edu.co",
+        nombre="Encuentro Coral Universitario",
+        fecha_hora_bogota=(2026, 12, 23, 18, 30),
+        lugar="Auditorio Tulio Gómez Estrada",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:encuentro-coral-universitario:general",
+                nombre="General",
+                aforo=180,
+                precio_cop=Decimal("15000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:ciclo-cine-foro-universitario",
+        correo_organizador="bienestar@ucaldas.edu.co",
+        nombre="Ciclo de Cine Foro Universitario",
+        fecha_hora_bogota=(2026, 12, 27, 17, 0),
+        lugar="Sala Carlos Náder",
+        estado=EstadoEvento.cancelado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:ciclo-cine-foro-universitario:entrada-libre",
+                nombre="Entrada libre",
+                aforo=90,
+                precio_cop=Decimal("0"),
             ),
         ),
     ),

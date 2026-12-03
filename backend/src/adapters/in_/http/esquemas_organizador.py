@@ -1,4 +1,4 @@
-"""Esquemas Pydantic (DTOs) y conversiones de entrada/salida para el módulo Organizador."""
+"""Esquemas Pydantic (DTOs) y conversiones de entrada/salida para el módulo Organizador (CU-01, CU-02)."""
 
 import math
 from datetime import datetime, timezone
@@ -13,6 +13,7 @@ from ....core.domain import EstadoEvento, Evento, Localidad, Organizador
 from ....core.ports.in_ import (
     EditarEventoBorradorComando,
     LocalidadEntrada,
+    PublicarEventoComando,
     RegistrarEventoComando,
 )
 
@@ -160,6 +161,17 @@ class EditarEventoBorradorPeticion(BaseModel):
             fecha_hora_inicio=self.fecha_hora_inicio,
             lugar=self.lugar,
         )
+
+
+def construir_comando_publicar_evento(
+    organizador_id: UUID,
+    evento_id: UUID,
+) -> PublicarEventoComando:
+    """Construye el comando puro de publicación de evento para PublicarEventoPort."""
+    return PublicarEventoComando(
+        organizador_id=organizador_id,
+        evento_id=evento_id,
+    )
 
 
 class OrganizadorRespuesta(BaseModel):

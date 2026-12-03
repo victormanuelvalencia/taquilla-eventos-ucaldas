@@ -120,6 +120,7 @@ export const useOrganizadorStore = defineStore("organizador", () => {
   const cargandoEventos = ref(false);
   const cargandoDetalle = ref(false);
   const procesando = ref(false);
+  const publicandoEventoId = ref<string | null>(null);
 
   const error = ref<string | null>(null);
   const erroresCampos = ref<DetalleCampoError[]>([]);
@@ -299,6 +300,29 @@ export const useOrganizadorStore = defineStore("organizador", () => {
     }
   }
 
+  async function publicarEvento(eventoId: string): Promise<EventoDto | null> {
+    limpiarMensajes();
+    procesando.value = true;
+    publicandoEventoId.value = eventoId;
+
+    try {
+      const organizadorId = requerirOrganizadorSeleccionado();
+      const publicado = await clienteOrganizador.publicarEvento(organizadorId, eventoId);
+      if (eventoActual.value?.id === publicado.id) {
+        eventoActual.value = publicado;
+      }
+      sincronizarEventoEnLista(publicado);
+      mensajeExito.value = `Evento "${publicado.nombre}" publicado en cartelera.`;
+      return publicado;
+    } catch (causa) {
+      registrarError(causa);
+      return null;
+    } finally {
+      procesando.value = false;
+      publicandoEventoId.value = null;
+    }
+  }
+
   async function agregarLocalidad(
     eventoId: string,
     peticion: LocalidadPeticion,
@@ -388,6 +412,7 @@ export const useOrganizadorStore = defineStore("organizador", () => {
     cargandoEventos,
     cargandoDetalle,
     procesando,
+    publicandoEventoId,
     error,
     erroresCampos,
     mensajeExito,
@@ -401,6 +426,7 @@ export const useOrganizadorStore = defineStore("organizador", () => {
     registrarEvento,
     consultarEventoDetalle,
     editarEventoBorrador,
+    publicarEvento,
     agregarLocalidad,
     actualizarLocalidad,
     eliminarLocalidad,
