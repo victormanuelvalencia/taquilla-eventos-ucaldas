@@ -2,7 +2,7 @@
 
 > **Referencia:** Descomposición de [`specs/004-crear-reserva/spec.md`](spec.md) y [`specs/004-crear-reserva/plan.md`](plan.md). Se construye sobre la base modular de dominio, persistencia, reloj y módulo comprador establecida en `CU-01` a `CU-03`, organizada en 6 tareas ordenadas de adentro hacia afuera *(la integración del SIA y los descuentos institucionales pertenecen exclusivamente a `CU-05`)*.
 
-- [ ] CU-04-T01 Implementar entidades e invariantes de comprador y reserva temporal en el dominio
+- [X] CU-04-T01 Implementar entidades e invariantes de comprador y reserva temporal en el dominio
       Archivos: `backend/src/core/domain/__init__.py`, `backend/src/core/domain/excepciones.py`, `backend/src/core/domain/comprador.py`, `backend/src/core/domain/reserva.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
       Depende de: ninguna *(requiere base de dominio de `CU-01-T01` y `CU-03-T01`)*
