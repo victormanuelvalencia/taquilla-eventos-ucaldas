@@ -54,10 +54,10 @@ participant "Servicio de mensajería" as mensajeria <<Externo>>
 
 note over pasarela, mensajeria
   **Contexto arquitectónico ESC-03 (CU-07 — proyectado según drivers.md y ADR-002 a ADR-005):**
-  • Un Pago en estado 'pendiente' recibe aprobación asíncrona tras vencer el plazo de 10 min de su Reserva (ADR-003, ADR-005).
-  • Idempotencia por clave externa (proveedor_pasarela, referencia_externa) respaldada por uq_pagos_proveedor_referencia (EAC-04).
-  • Cero sobreventa (EAC-01 / ADR-002): revalidación atómica en PostgreSQL con pg_advisory_xact_lock y SELECT ... FOR UPDATE.
-  • Desacople (EAC-02 / ADR-004): PasarelaPago (reembolso por la misma pasarela) y ServicioMensajeria inyectados vía .env en bootstrap.py.
+- Un Pago en estado 'pendiente' recibe aprobación asíncrona tras vencer el plazo de 10 min de su Reserva (ADR-003, ADR-005).
+- Idempotencia por clave externa (proveedor_pasarela, referencia_externa) respaldada por uq_pagos_proveedor_referencia (EAC-04).
+- Cero sobreventa (EAC-01 / ADR-002): revalidación atómica en PostgreSQL con pg_advisory_xact_lock y SELECT ... FOR UPDATE.
+- Desacople (EAC-02 / ADR-004): PasarelaPago (reembolso por la misma pasarela) y ServicioMensajeria inyectados vía .env en bootstrap.py.
 end note
 
 ' ============================================================================
@@ -71,9 +71,9 @@ activate api
 
 api -> api : Obtiene instante actual en UTC vía puerto Reloj\n[ahora = reloj.ahora(); nunca NOW() de PostgreSQL — ADR-003]
 
-api -> db : BEGIN (ISOLATION LEVEL READ COMMITTED)\n+ Consulta Pago por (proveedor_pasarela, referencia_externa)\njunto con Reserva, Evento y Comprador [SQL / TCP — psycopg v3]
+api -> db : BEGIN (ISOLATION LEVEL READ COMMITTED)\n+ Consulta Pago por (proveedor_pasarela, referencia_externa)\njunto con Reserva, Evento, Comprador y existencia de Boletas [SQL / TCP — psycopg v3]
 activate db
-db --> api : Registro de Pago, Reserva, Evento y Comprador (o vacío)
+db --> api : Registro de Pago, Reserva, Evento, Comprador y conteo de Boletas (o vacío)
 
 break Pago inexistente para (proveedor_pasarela, referencia_externa)
   api -> db : ROLLBACK (libera transacción)
@@ -81,16 +81,18 @@ break Pago inexistente para (proveedor_pasarela, referencia_externa)
   api --> pasarela : 404 Not Found (pago_no_encontrado)\n[HTTPS / JSON]
 end
 
-break Pago ya procesado en estado 'aprobado' (con boletas emitidas) o 'reembolsado' [Idempotencia — ADR-005 / EAC-04]
+break Pago en estado 'reembolsado' o en estado 'aprobado' con boletas ya emitidas [Idempotencia — ADR-005 / EAC-04]
   api -> db : ROLLBACK (sin repetir emisión de boletas ni reembolso)
   db --> api : OK
   api --> pasarela : 200 OK (confirmación idempotente ya procesada)\n[HTTPS / JSON]
 end
 
 note over api
-  Si el Pago continúa en estado **pendiente** y la Reserva ya venció
-  (ahora >= expira_en o estado = 'vencida'), se ejecuta la revalidación atómica
-  antes de decidir entre confirmar la compra o reembolsar automáticamente.
+  - Si el Pago ya está **aprobado** pero aún no tiene boletas persistidas (falla post-commit bajo DT-03),
+    se hace ROLLBACK y se delega de forma idempotente en CU-08 para completar la emisión.
+  - Si el Pago continúa en estado **pendiente** y la Reserva ya venció
+    (ahora >= expira_en o estado = 'vencida'), se ejecuta la revalidación atómica
+    antes de decidir entre confirmar la compra o reembolsar automáticamente.
 end note
 
 ' ============================================================================
@@ -101,10 +103,17 @@ end note
 api -> db : 1) Adquiere bloqueo lógico pg_advisory_xact_lock(evento_id, comprador_documento)\n2) Bloquea fila de Localidad (SELECT ... FROM localidades ... FOR UPDATE)\n3) Bloquea filas de Reserva y Pago (SELECT ... FOR UPDATE)\n[SQL / TCP — orden determinista anti-deadlock, ADR-002]
 note right of db
   **Orden determinista de bloqueos (ADR-002 / EAC-01):**
-  Serializa confirmaciones tardías frente a reservas concurrentes (CU-04),
-  garantizando 0% de sobreventa, tope de 4 boletas y unicidad SIA.
+  Serializa confirmaciones tardías frente a reservas concurrentes (CU-04)
+  y webhooks duplicados simultáneos, garantizando 0% de sobreventa,
+  tope de 4 boletas y unicidad SIA.
 end note
-db --> api : Filas bloqueadas + cupo ocupado real (reservas vigentes con\nexpira_en > ahora + boletas emitidas) + acumulado del comprador\n+ uso previo del descuento SIA en el evento
+db --> api : Filas bloqueadas (estado vigente de Pago) + cupo ocupado real (reservas vigentes con\nexpira_en > ahora + boletas emitidas) + acumulado del comprador\n+ uso previo del descuento SIA en el evento
+
+break Re-verificación post-bloqueo: Pago ya no está en estado 'pendiente' [Anti-TOCTOU — EAC-04]
+  api -> db : ROLLBACK (otro webhook concurrente ya aprobó o reembolsó este Pago)
+  db --> api : OK
+  api --> pasarela : 200 OK (confirmación idempotente ya procesada)\n[HTTPS / JSON]
+end
 
 api -> api : Evalúa las 5 condiciones atómicas de revalidación (ADR-005):\n(a) evento.estado == 'publicado'\n(b) ahora < evento.fecha_hora_inicio [cierre de ventas — ADR-003]\n(c) cupo_disponible >= reserva.cantidad [0% sobreventa — EAC-01]\n(d) boletas_pagadas + cupos_reservas_vigentes_otros + reserva.cantidad <= 4\n(e) Si reserva.aplico_descuento_sia = true, sin otro descuento SIA activo/pagado
 
@@ -147,13 +156,13 @@ alt Todas las condiciones (a)–(e) se cumplen [Confirmación tardía válida]
 
 else Falla alguna condición (a)–(e) [Evento cerrado/cancelado, sin cupo, tope de 4 excedido o conflicto SIA]
 
-  api -> db : ROLLBACK (libera bloqueos FOR UPDATE y pg_advisory_xact_lock;\nmantiene Reserva en 'vencida' y aforo intacto — 0% sobreventa, EAC-01)
+  api -> db : ROLLBACK (libera bloqueos FOR UPDATE y pg_advisory_xact_lock;\nmantiene la Reserva sin confirmar — vencida por plazo — y aforo intacto, EAC-01)
   db --> api : Transacción y bloqueos liberados
   deactivate db
 
   api -> api : Resuelve en bootstrap.py la misma Pasarela de pago registrada\nen pago.proveedor_pasarela (ADR-004)
 
-  api -> pasarela : Solicita reembolso automático por la misma pasarela\n[HTTPS / REST (simulado en MVP) ·\n(pago.proveedor_pasarela, pago.referencia_externa, pago.monto_cop)]
+  api -> pasarela : Solicita reembolso automático por la misma pasarela\n[HTTPS / REST (simulado en MVP) ·\n(pago.proveedor_pasarela, pago.referencia_externa, pago.monto_cop)\n+ clave_idempotencia_reembolso derivada de (proveedor_pasarela, referencia_externa)]
 
   alt Reembolso aprobado por Pasarela de pago
     pasarela --> api : Confirmación de reembolso automático
