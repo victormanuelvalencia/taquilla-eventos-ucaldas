@@ -61,12 +61,12 @@ participant "SIA" as sia <<Externo>>
 
 note over comprador, sia
   **Contexto arquitectónico ESC-01 (CU-04 + CU-05):**
-  • Arquitectura Hexagonal (ADR-001): núcleo puro en backend/src/core/ desacoplado de HTTP, PostgreSQL y SIA.
-  • Concurrencia y cero sobreventa (EAC-01 / ADR-002): transacción ACID (READ COMMITTED) con orden determinista de bloqueos
+- Arquitectura Hexagonal (ADR-001): núcleo puro en backend/src/core/ desacoplado de HTTP, PostgreSQL y SIA.
+- Concurrencia y cero sobreventa (EAC-01 / ADR-002): transacción ACID (READ COMMITTED) con orden determinista de bloqueos
     (pg_advisory_xact_lock -> compradores FOR UPDATE -> localidades FOR UPDATE) e índices de 003_cu04_compradores_indices.sql.
-  • Tiempo determinista (EAC-03 / ADR-003): evaluación con ahora_UTC del puerto Reloj (RelojSistema o RelojControlable), nunca NOW() de BD.
-  • Descuento institucional SIA (CU-05 / ADR-004): puerto ServicioSIA inyectado vía .env (SIA_PROVEEDOR=simulado), respaldo 0% + advertencia_sia.
-  • Estado real: núcleo/BD CU-04 (T01–T03, migración 003) en main; endpoint/UI CU-04 (T04–T05) en curso; integración CU-05 especificada (specs/005).
+- Tiempo determinista (EAC-03 / ADR-003): evaluación con ahora_UTC del puerto Reloj (RelojSistema o RelojControlable), nunca NOW() de BD.
+- Descuento institucional SIA (CU-05 / ADR-004): puerto ServicioSIA inyectado vía .env (SIA_PROVEEDOR=simulado), respaldo 0% + advertencia_sia.
+- Estado real: núcleo/BD CU-04 (T01–T03, migración 003) en main; endpoint/UI CU-04 (T04–T05) en curso; integración CU-05 especificada (specs/005).
 end note
 
 ' ============================================================================
@@ -165,15 +165,20 @@ api -> db : Verifica si el comprador ya ocupó el descuento SIA en el evento\n(r
 db --> api : beneficio_sia_ocupado (true | false)
 
 opt precio_cop > 0 COP y beneficio_sia_ocupado == false [CU-05 vía puerto ServicioSIA configurado por .env]
-  api -> sia : Consulta vinculación académica por documento\n[HTTPS / REST (simulado en MVP — SIA_PROVEEDOR=simulado)]
+  api -> sia : Consulta vinculación académica por documento\n[HTTPS / REST · timeout estricto — simulado en MVP vía SIA_PROVEEDOR=simulado]
   activate sia
+  note right of sia
+    **Control de contención:**
+    La llamada usa un timeout estricto para evitar retener
+    los bloqueos FOR UPDATE sobre localidades si el SIA responde lento.
+  end note
 
   alt Respuesta válida del SIA
     sia --> api : Vinculación académica (es_estudiante, es_egresado)\n[HTTPS / REST]
     api -> api : Aplica descuento en máximo 1 boleta\n(50% estudiante o ambos, 30% egresado, 0% público general)\ncon redondeo bancario ROUND_HALF_EVEN en COP;\nfija monto_total_cop y aplico_descuento_sia = (% > 0)
 
-  else Falla técnica o indisponibilidad del SIA (ServicioSIAError / SIA_SIMULAR_FALLA=true)
-    sia --x api : Error técnico / servicio SIA no disponible
+  else Falla técnica, timeout o indisponibilidad del SIA (ServicioSIAError / SIA_SIMULAR_FALLA=true)
+    sia --x api : Error técnico / timeout / servicio SIA no disponible
     api -> api : Respaldo a tarifa de público general (0%, aplico_descuento_sia = false,\npreserva el derecho SIA para futuras reservas)\ny genera advertencia_sia explícita
   end
   deactivate sia
