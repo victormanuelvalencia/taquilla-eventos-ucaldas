@@ -1,0 +1,58 @@
+@startuml contexto
+title Contexto del Sistema — Taquilla Eventos UCaldas (C4 Nivel 1)
+
+left to right direction
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundCorner 10
+skinparam defaultFontSize 12
+
+skinparam rectangle {
+  BackgroundColor<<Sistema>> #1168bd
+  FontColor<<Sistema>> #ffffff
+  BorderColor<<Sistema>> #0b4884
+  BackgroundColor<<Externo>> #6b7280
+  FontColor<<Externo>> #ffffff
+  BorderColor<<Externo>> #4b5563
+}
+
+skinparam actor {
+  BackgroundColor #08427b
+  FontColor #08427b
+  BorderColor #0b4884
+}
+
+skinparam actor<<Demo>> {
+  BackgroundColor #b45309
+  FontColor #92400e
+  BorderColor #78350f
+}
+
+actor "Organizador\n[Persona]" as organizador
+actor "Comprador\n[Persona]" as comprador
+actor "Evaluador (Modo Demo)\n[Persona — condicional:\nRELOJ_MODO=controlable]" as evaluador <<Demo>>
+
+rectangle "Taquilla Eventos UCaldas\n[Sistema de software]\nPlataforma web dual (administración y compra)\npara gestionar eventos culturales, reservas,\ndescuentos SIA, pagos, reembolsos y boletas QR\nsin sobreventa" as sistema <<Sistema>>
+
+rectangle "SIA\n[Sistema externo]\nSistema de Información Académica\n(adaptador simulado en MVP)" as sia <<Externo>>
+rectangle "Pasarela de pago\n[Sistema externo]\nProveedor de cobros y reembolsos\n(adaptadores simulados intercambiables en MVP)" as pasarela <<Externo>>
+rectangle "Servicio de mensajería\n[Sistema externo]\nEntrega de boletas QR y notificaciones\n(adaptadores simulados consola/archivo en MVP)" as mensajeria <<Externo>>
+
+organizador --> sistema : Registra eventos en borrador,\npublica cartelera y cancela eventos\n[HTTPS]
+comprador --> sistema : Consulta cartelera, reserva boletas,\npaga y descarga boletas QR sin contraseña\n[HTTPS]
+evaluador --> sistema : Fija o adelanta la hora simulada\npara validar vencimientos y cierres\n[HTTPS]
+
+sistema --> sia : Consulta vinculación académica\n(estudiante / egresado) por documento\n[HTTPS / REST (simulado en MVP)]
+sistema --> pasarela : Inicia cobros, consulta estados\ny solicita reembolsos automáticos\n[HTTPS / REST (simulado en MVP)]
+pasarela --> sistema : Envía confirmaciones asíncronas\ny notificaciones tardías de pago\n[Webhook / HTTPS (simulado en MVP)]
+sistema --> mensajeria : Envía boletas con código QR y notifica\nreembolsos o cancelaciones de eventos\n[SMTP / API HTTPS (consola o archivo en MVP)]
+
+legend right
+  |= Elemento |= Significado |
+  | <#08427b> Actor | Persona usuaria del sistema en operación normal |
+  | <#b45309> Actor Demo | Persona evaluadora activa solo si RELOJ_MODO=controlable |
+  | <#1168bd> Caja azul | Sistema de software en alcance (caja negra) |
+  | <#6b7280> Caja gris | Sistema externo desacoplado (simulado por configuración en MVP) |
+endlegend
+@enduml
