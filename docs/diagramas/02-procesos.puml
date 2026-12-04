@@ -1,0 +1,127 @@
+@startuml 02-procesos
+title Vista de Procesos / Contenedores — Taquilla Eventos UCaldas (C4 Nivel 2)
+
+left to right direction
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundCorner 10
+skinparam defaultFontSize 12
+
+skinparam actor {
+  BackgroundColor #08427b
+  FontColor #08427b
+  BorderColor #0b4884
+}
+
+skinparam actor<<Demo>> {
+  BackgroundColor #b45309
+  FontColor #92400e
+  BorderColor #78350f
+}
+
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #0b4884
+  FontColor #0b4884
+}
+
+skinparam rectangle {
+  BackgroundColor<<Contenedor>> #1168bd
+  FontColor<<Contenedor>> #ffffff
+  BorderColor<<Contenedor>> #0b4884
+  BackgroundColor<<Externo>> #6b7280
+  FontColor<<Externo>> #ffffff
+  BorderColor<<Externo>> #4b5563
+}
+
+skinparam database {
+  BackgroundColor<<BaseDatos>> #0f766e
+  FontColor<<BaseDatos>> #ffffff
+  BorderColor<<BaseDatos>> #115e59
+}
+
+skinparam note {
+  BackgroundColor #FEF9C3
+  BorderColor #CA8A04
+  FontSize 11
+}
+
+' ============================================================================
+' ACTORES (idénticos a contexto.puml)
+' ============================================================================
+actor "Organizador\n[Persona]" as organizador
+actor "Comprador\n[Persona]" as comprador
+actor "Evaluador (Modo Demo)\n[Persona — condicional:\nRELOJ_MODO=controlable]" as evaluador <<Demo>>
+
+' ============================================================================
+' LÍMITE DEL SISTEMA: TAQUILLA EVENTOS UCALDAS (Contenedores C4 Nivel 2)
+' ============================================================================
+package "Taquilla Eventos UCaldas [Sistema de software]" as limite_sistema {
+
+  rectangle "Aplicación web\n[Contenedor: SPA Vue 3 + TypeScript + Vite]\nMódulos Organizador y Comprador (vue-router, Pinia),\nclientes API y DemoRelojBar condicional" as web <<Contenedor>>
+
+  rectangle "API de taquilla\n[Contenedor: Python 3.12+ / FastAPI + Uvicorn]\nMonolito hexagonal: adaptadores HTTP, núcleo puro,\nComposition Root (bootstrap.py), receptor webhook\ny PlanificadorExpiracion (en progreso / proyectado)" as api <<Contenedor>>
+
+  database "PostgreSQL\n[Contenedor: PostgreSQL 16 (Docker)]\nEsquema relacional (migraciones 001–003),\ntransacciones ACID, pg_advisory_xact_lock,\nSELECT ... FOR UPDATE e índices parciales" as db <<BaseDatos>>
+
+  rectangle "Script de datos demo\n[Contenedor: Python CLI — scripts/datos_demo.py]\nCarga idempotente de organizadores, eventos,\ncompradores, reservas, pagos, boletas y SIA demo" as demo <<Contenedor>>
+}
+
+' ============================================================================
+' SISTEMAS EXTERNOS (idénticos a contexto.puml)
+' ============================================================================
+rectangle "SIA\n[Sistema externo]\nSistema de Información Académica\n(adaptador simulado en MVP)" as sia <<Externo>>
+rectangle "Pasarela de pago\n[Sistema externo]\nProveedor de cobros y reembolsos\n(adaptadores simulados intercambiables en MVP)" as pasarela <<Externo>>
+rectangle "Servicio de mensajería\n[Sistema externo]\nEntrega de boletas QR y notificaciones\n(adaptadores simulados consola/archivo en MVP)" as mensajeria <<Externo>>
+
+' ============================================================================
+' INTERACCIONES CON VERBO DE NEGOCIO Y PROTOCOLO
+' ============================================================================
+organizador --> web : Registra eventos en borrador, publica\ncartelera y cancela eventos\n[HTTPS]
+comprador --> web : Consulta cartelera, reserva boletas,\npaga y descarga boletas QR sin contraseña\n[HTTPS]
+evaluador --> web : Fija o adelanta la hora simulada desde\nDemoRelojBar (solo si RELOJ_MODO=controlable)\n[HTTPS]
+
+web --> api : Invoca operaciones de organizador, comprador\ny control de reloj demo (/api/...)\n[HTTPS / JSON]
+
+api --> db : Lee y persiste eventos, localidades, compradores,\nreservas, pagos y boletas con bloqueos ACID\n[SQL / TCP (psycopg v3)]
+
+demo --> db : Carga idempotente de eventos, localidades,\ncompradores, reservas, pagos y boletas semilla\n[SQL / TCP (psycopg v3)]
+demo ..> sia : Carga vinculaciones académicas de prueba\n(proyectado para SIASimulado en CU-05)\n[Configuración local / Python]
+
+api --> sia : Consulta vinculación académica por documento\n(puerto ServicioSIA — proyectado CU-05)\n[HTTPS / REST (simulado en MVP)]
+api --> pasarela : Inicia cobros, consulta estados y solicita reembolsos\n(puerto PasarelaPago — proyectado CU-06/07/10)\n[HTTPS / REST (simulado en MVP)]
+pasarela --> api : Envía confirmaciones asíncronas y notificaciones\ntardías de pago (proyectado CU-07)\n[Webhook / HTTPS (simulado en MVP)]
+api --> mensajeria : Envía boletas con código QR y notifica reembolsos\no cancelaciones (puerto ServicioMensajeria — proyectado CU-07/08/10)\n[SMTP / API HTTPS (consola o archivo en MVP)]
+
+' ============================================================================
+' NOTAS ARQUITECTÓNICAS (DT-03, ESTADO REAL Y RELOJ)
+' ============================================================================
+note bottom of api
+  **Ausencia intencional de broker externo (DT-03):**
+  - El MVP opera sin cola/broker externo (RabbitMQ/Kafka).
+  - La emisión QR (CU-06 -> CU-08) se ejecuta en proceso
+    post-commit fuera de la transacción financiera.
+  - En RELOJ_MODO=sistema, PlanificadorExpiracion (CU-09)
+    corre en proceso; en RELOJ_MODO=controlable, el reloj
+    se controla vía /api/demo/reloj.
+end note
+
+note top of limite_sistema
+  **Fidelidad al estado real en main:**
+  - Implementados: Aplicación web (CU-01–CU-03, DemoRelojBar),
+    API de taquilla (CU-01–CU-03, /api/demo/reloj, núcleo/BD CU-04),
+    PostgreSQL (001–003) y Script de datos demo.
+  - En curso / proyectados: endpoint/UI CU-04-T04+, CU-05–CU-10,
+    receptor webhook y PlanificadorExpiracion.
+end note
+
+legend right
+  |= Elemento |= Significado |
+  | <#08427b> Actor | Persona usuaria en operación normal |
+  | <#b45309> Actor Demo | Persona evaluadora activa solo si RELOJ_MODO=controlable |
+  | <#1168bd> Contenedor | Aplicación ejecutable dentro del límite del sistema |
+  | <#0f766e> Base de datos | Almacén relacional transaccional en PostgreSQL 16 |
+  | <#6b7280> Sistema externo | Proveedor externo desacoplado tras puerto de salida |
+endlegend
+@enduml
