@@ -1,0 +1,191 @@
+@startuml 04-fisica
+title Vista Física / Despliegue (4+1) — Taquilla Eventos UCaldas (C4 Despliegue)
+
+left to right direction
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundCorner 10
+skinparam defaultFontSize 11
+
+skinparam actor {
+  BackgroundColor #08427b
+  FontColor #08427b
+  BorderColor #0b4884
+}
+
+skinparam actor<<Demo>> {
+  BackgroundColor #b45309
+  FontColor #92400e
+  BorderColor #78350f
+}
+
+skinparam node {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+  BackgroundColor<<Docker>> #ECFEFF
+  BorderColor<<Docker>> #0E7490
+  FontColor<<Docker>> #155E75
+  BackgroundColor<<Proveedores>> #F3F4F6
+  BorderColor<<Proveedores>> #4B5563
+  FontColor<<Proveedores>> #1F2937
+}
+
+skinparam rectangle {
+  BackgroundColor<<Proceso>> #1168bd
+  FontColor<<Proceso>> #FFFFFF
+  BorderColor<<Proceso>> #0b4884
+  BackgroundColor<<SPA>> #1d4ed8
+  FontColor<<SPA>> #FFFFFF
+  BorderColor<<SPA>> #1e40af
+  BackgroundColor<<Externo>> #6b7280
+  FontColor<<Externo>> #FFFFFF
+  BorderColor<<Externo>> #4b5563
+}
+
+skinparam artifact {
+  BackgroundColor #FFFBEB
+  BorderColor #D97706
+  FontColor #78350F
+}
+
+skinparam folder {
+  BackgroundColor #EFF6FF
+  BorderColor #2563EB
+  FontColor #1E3A8A
+}
+
+skinparam storage {
+  BackgroundColor #CCFBF1
+  BorderColor #0F766E
+  FontColor #134E4A
+}
+
+skinparam database {
+  BackgroundColor<<BaseDatos>> #0f766e
+  FontColor<<BaseDatos>> #FFFFFF
+  BorderColor<<BaseDatos>> #115e59
+}
+
+skinparam note {
+  BackgroundColor #FEF9C3
+  BorderColor #CA8A04
+  FontSize 10
+}
+
+' ============================================================================
+' ACTORES (idénticos a contexto.puml y 02-procesos.puml)
+' ============================================================================
+actor "Organizador\n[Persona]" as organizador
+actor "Comprador\n[Persona]" as comprador
+actor "Evaluador (Modo Demo)\n[Persona — condicional:\nRELOJ_MODO=controlable]" as evaluador <<Demo>>
+
+' ============================================================================
+' 1. NAVEGADOR DE USUARIO (Dispositivo cliente)
+' ============================================================================
+node "Navegador de Usuario\n[Dispositivo cliente: Chrome / Firefox / Edge]" as navegador {
+  rectangle "Aplicación web (SPA en ejecución)\n[Vue 3 + TypeScript + vue-router + Pinia]\nMódulos Organizador (/organizador) y\nComprador (/cartelera + DemoRelojBar)" as spa <<SPA>>
+}
+
+' ============================================================================
+' 2. HOST LOCAL / SERVIDOR (Entorno reproducible de desarrollo y ejecución)
+' ============================================================================
+node "Host local / servidor\n[SO local: Windows / Linux / macOS — Node.js LTS + Python 3.12+]" as host {
+
+  rectangle "Vite Dev Server\n[Proceso Node.js — Vite 6]\n0.0.0.0:5173 (frontend/)\nSirve SPA y proxy /api -> :8000" as vite <<Proceso>>
+
+  rectangle "API de taquilla\n[Proceso Python 3.12+ — FastAPI + Uvicorn ASGI]\n0.0.0.0:8000 (backend/ — bootstrap.py)\nAdaptadores HTTP, núcleo puro, Reloj,\nReceptorConfirmacionPago y PlanificadorExpiracion (proy.)" as api <<Proceso>>
+
+  rectangle "Script de datos demo\n[Proceso CLI Python 3.12+ bajo demanda]\nscripts/datos_demo.py\nCarga idempotente (CU-01–CU-04 en main;\nSIA demo / CU-06 proyectado)" as demo <<Proceso>>
+
+  artifact ".env\n[Configuración local — plantilla .env.example]\nmain: DATABASE_URL, POSTGRES_*, BACKEND_HOST,\nBACKEND_PORT, CORS_ORIGINS, RELOJ_MODO, ENV_FILE\nCU-05/06/proy.: SIA_PROVEEDOR, SIA_SIMULAR_FALLA,\nPASARELA_PAGO, PASARELA_ESTADO_DEFECTO,\nPASARELA_SIMULAR_FALLA, MENSAJERIA_PROVEEDOR" as env_file
+
+  folder "./backend/db/migrations/\n[SQL idempotente en host]\n001_esquema_inicial.sql [main]\n002_reservas_pagos_boletas.sql [main]\n003_cu04_compradores_indices.sql [main]\n004_cu06_pagos_indices.sql [specs/006]" as migraciones
+}
+
+' ============================================================================
+' 3. CONTENEDOR DOCKER POSTGRESQL (docker-compose.yml)
+' ============================================================================
+node "Docker Engine — docker-compose.yml" as docker_host <<Docker>> {
+
+  node "Contenedor Docker: taquilla-ucaldas-postgres\n[Imagen: postgres:16-alpine | restart: unless-stopped]\nTZ=UTC | PGTZ=UTC | Puerto: ${POSTGRES_PORT:-5432}:5432\nHealthcheck: pg_isready -U $POSTGRES_USER -d $POSTGRES_DB" as pg_container <<Docker>> {
+    database "PostgreSQL 16\n[BD: taquilla_ucaldas]\nTIMESTAMPTZ en UTC, ACID READ COMMITTED,\npg_advisory_xact_lock, FOR UPDATE,\nCHECK e índices únicos parciales" as db <<BaseDatos>>
+    folder "/docker-entrypoint-initdb.d\n[Montaje de solo lectura :ro]\nEjecución automática en primer arranque" as initdb
+  }
+
+  storage "Volumen Docker: postgres_data\n[/var/lib/postgresql/data]\nPersistencia local del motor PostgreSQL" as pg_vol
+}
+
+' ============================================================================
+' 4. ENTORNO DE PROVEEDORES EXTERNOS / SIMULADOS (vía .env)
+' ============================================================================
+node "Entorno de proveedores externos / simulados\n[Seleccionados en bootstrap.py vía .env — RT-02 / EAC-02 / ADR-004]" as proveedores <<Proveedores>> {
+
+  rectangle "SIA\n[ServicioSIA — especificado CU-05]\nMVP: SIASimulado (SIA_PROVEEDOR=simulado,\nSIA_SIMULAR_FALLA=false|true)\nProd. futura: API institucional HTTPS / REST" as sia <<Externo>>
+
+  rectangle "Pasarela de pago\n[PasarelaPago — especificado CU-06 / proy. CU-07, CU-10]\nMVP: PasarelaSimuladaA | PasarelaSimuladaB\n(PASARELA_PAGO, PASARELA_ESTADO_DEFECTO,\nPASARELA_SIMULAR_FALLA)\nProd. futura: HTTPS / REST + Webhook / HTTPS" as pasarela <<Externo>>
+
+  rectangle "Servicio de mensajería\n[ServicioMensajeria — proyectado CU-07, CU-08, CU-10]\nMVP: MensajeriaConsola | MensajeriaArchivo\n(MENSAJERIA_PROVEEDOR=consola|archivo — salida local)\nProd. futura: SMTP / API HTTPS" as mensajeria <<Externo>>
+}
+
+' ============================================================================
+' FLUJOS DE RED, MONTAJES Y CONFIGURACIÓN
+' ============================================================================
+organizador --> spa : Opera módulo Organizador\n[UI Web]
+comprador --> spa : Consulta cartelera, reserva, paga\ny descarga boletas QR\n[UI Web]
+evaluador --> spa : Controla DemoRelojBar\n(solo si RELOJ_MODO=controlable)\n[UI Web]
+
+spa --> vite : Descarga SPA y activos\n(y proxy /api si VITE_API_BASE_URL="")\n[HTTP :5173]
+vite --> api : Reenvía /api/* en modo proxy\n[HTTP :8000]
+spa --> api : Consume /api/organizador, /api/comprador\ny /api/demo/reloj (defecto CORS)\n[HTTP / JSON :8000]
+
+env_file ..> api : Carga variables de arranque\n(cargar_variables_entorno())
+env_file ..> demo : Carga DATABASE_URL
+env_file ..> pg_container : Inyecta POSTGRES_DB/USER/PASSWORD\ny POSTGRES_PORT (docker compose)
+
+api --> db : Transacciones ACID y consultas SQL\n[TCP :5432 — psycopg v3]
+demo --> db : Carga idempotente de datos semilla\n[TCP :5432 — psycopg v3]
+
+migraciones ..> initdb : Bind mount :ro\n(./backend/db/migrations)
+initdb ..> db : Inicializa esquema SQL\n(001–003 en main)
+db --> pg_vol : Persiste datos y WAL\n[/var/lib/postgresql/data]
+
+api --> sia : Consulta vinculación académica\n[En proceso (MVP) / HTTPS REST (futuro)]
+api --> pasarela : Inicia cobros, consulta y reembolsa\n[En proceso (MVP) / HTTPS REST (futuro)]
+pasarela --> api : Confirmación tardía asíncrona (CU-07)\n[Simulado (MVP) / Webhook HTTPS (futuro)]
+api --> mensajeria : Entrega boletas QR y avisos (CU-07/08/10)\n[Consola/Archivo (MVP) / SMTP-HTTPS (futuro)]
+demo ..> sia : Semilla de vinculaciones demo\n(proyectado CU-05)
+
+' ============================================================================
+' NOTAS DE DESPLIEGUE (UTC, INTERCAMBIO POR .env Y PROYECCIÓN)
+' ============================================================================
+note bottom of pg_container
+  **Consistencia temporal UTC (ADR-003):**
+  - Contenedor PostgreSQL fijado en TZ=UTC y PGTZ=UTC.
+  - Fechas almacenadas en TIMESTAMPTZ (UTC).
+  - El núcleo usa solo Reloj.ahora() (UTC), nunca NOW().
+  - Conversión America/Bogota solo en HTTP, datos_demo.py y SPA.
+end note
+
+note bottom of proveedores
+  **Intercambio sin tocar core/ (RT-02, EAC-02, ADR-004):**
+  - En el MVP los adaptadores simulados corren en proceso
+    dentro de API de taquilla (o escriben a consola/archivo).
+  - Cambiar PASARELA_PAGO, MENSAJERIA_PROVEEDOR, SIA_PROVEEDOR
+    o RELOJ_MODO requiere solo editar .env y reiniciar el backend
+    (0 archivos modificados en backend/src/core/, DT-05).
+end note
+
+legend right
+  |= Elemento |= Significado |
+  | <#08427b> Actor | Persona usuaria en operación normal |
+  | <#b45309> Actor Demo | Persona evaluadora activa solo si RELOJ_MODO=controlable |
+  | <#1d4ed8> SPA | Aplicación web ejecutándose en el Navegador de Usuario |
+  | <#1168bd> Proceso | Servicio o CLI ejecutándose en el Host local / servidor |
+  | <#0f766e> Base de datos | Motor PostgreSQL 16 dentro del contenedor Docker |
+  | <#6b7280> Proveedor | Entorno externo o adaptador simulado seleccionado vía .env |
+  | <#FFFBEB> Artefacto | Archivo de configuración (.env) o montaje de soporte |
+endlegend
+
+@enduml
