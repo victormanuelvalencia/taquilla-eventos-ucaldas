@@ -1,0 +1,279 @@
+@startuml 03-desarrollo
+title Vista de Desarrollo (4+1) — API de taquilla (C4 Nivel 3 y Vista de Usos sin ciclos)\nTaquilla Eventos UCaldas
+
+left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam packageStyle rectangle
+skinparam componentStyle rectangle
+skinparam defaultFontSize 11
+
+skinparam package {
+  BorderColor #334155
+  FontColor #0F172A
+  BackgroundColor #F8FAFC
+}
+
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #1E293B
+  FontColor #0F172A
+  BackgroundColor<<Implementado>> #FFFFFF
+  BorderColor<<Implementado>> #1D4ED8
+  BackgroundColor<<Especificado>> #FFFBEB
+  BorderColor<<Especificado>> #D97706
+  FontColor<<Especificado>> #78350F
+  BackgroundColor<<Proyectado>> #F1F5F9
+  BorderColor<<Proyectado>> #94A3B8
+  FontColor<<Proyectado>> #475569
+}
+
+skinparam interface {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+  BackgroundColor<<Implementado>> #EFF6FF
+  BorderColor<<Implementado>> #1D4ED8
+  BackgroundColor<<Especificado>> #FEF3C7
+  BorderColor<<Especificado>> #D97706
+  BackgroundColor<<Proyectado>> #F1F5F9
+  BorderColor<<Proyectado>> #94A3B8
+}
+
+skinparam note {
+  BackgroundColor #FEF9C3
+  BorderColor #CA8A04
+  FontSize 10
+}
+
+' ============================================================================
+' CONTENEDOR ÚNICO C4 NIVEL 3: API DE TAQUILLA (backend/src/)
+' ============================================================================
+package "API de taquilla [Contenedor: backend/src/ — Python 3.12+ / FastAPI + Uvicorn]" as api_taquilla #F8FAFC {
+
+  ' --------------------------------------------------------------------------
+  ' 1. COMPOSITION ROOT (config/)
+  ' --------------------------------------------------------------------------
+  package "config/ (Composition Root)" as config_pkg #FDF2F8 {
+    component "bootstrap.py [main]\nConfiguracionAplicacion · ContenedorAplicacion\nconstruir_dependencias() · crear_aplicacion()\nLee .env (RELOJ_MODO, y en CU-05/06:\nSIA_PROVEEDOR, PASARELA_PAGO, MENSAJERIA_PROVEEDOR)\ne inyecta adaptadores al núcleo" as bootstrap <<Implementado>>
+  }
+
+  ' --------------------------------------------------------------------------
+  ' 2. ADAPTADORES DE ENTRADA (adapters/in_/)
+  ' --------------------------------------------------------------------------
+  package "adapters/in_/ (Adaptadores de Entrada — Driving)" as adapters_in #EFF6FF {
+    package "http/ (FastAPI + Uvicorn + DTOs Pydantic)" as adapters_http #DBEAFE {
+      component "AdaptadorWebOrganizador\n[main: CU-01, CU-02]\n[proy.: CU-10]" as in_organizador <<Implementado>>
+      component "AdaptadorWebComprador\n[main: CU-03]\n[en curso: CU-04-T04; specs/006: CU-06]" as in_comprador <<Implementado>>
+      component "AdaptadorDemoReloj [main]\n(/api/demo/reloj si RELOJ_MODO=controlable;\ncallback al_cambiar_tiempo -> CU-09 proy.)" as in_demo_reloj <<Implementado>>
+      interface "ControlTiempoDemo [main]\n(Protocolo local fuera de core/)" as p_demo_reloj <<Implementado>>
+      component "ReceptorConfirmacionPago\n[proyectado: CU-07]\n(Webhook / confirmación tardía)" as in_webhook <<Proyectado>>
+    }
+    package "scheduler/ (Disparador Temporal)" as adapters_sched #DBEAFE {
+      component "PlanificadorExpiracion\n[proyectado: CU-09]\n(Ejecución periódica si RELOJ_MODO=sistema)" as in_scheduler <<Proyectado>>
+    }
+  }
+
+  ' --------------------------------------------------------------------------
+  ' 3. NÚCLEO HEXAGONAL PURO (core/ — Python 3.12+ stdlib únicamente)
+  ' --------------------------------------------------------------------------
+  package "core/ (Núcleo Puro — 0 dependencias de infraestructura)" as core #FEFCE8 {
+
+    package "ports/in_/ (Puertos de Entrada — typing.Protocol)" as ports_in #FEF3C7 {
+      interface "RegistrarEventoPort\n(CU-01) [main]" as p_cu01 <<Implementado>>
+      interface "PublicarEventoPort\n(CU-02) [main]" as p_cu02 <<Implementado>>
+      interface "ConsultarCarteleraPort\n(CU-03) [main]" as p_cu03 <<Implementado>>
+      interface "CrearReservaPort\n(CU-04) [main]" as p_cu04 <<Implementado>>
+      interface "ConsultarDescuentoSIAPort\n(CU-05) [specs/005]" as p_cu05 <<Especificado>>
+      interface "ProcesarPagoPort\n(CU-06) [specs/006]" as p_cu06 <<Especificado>>
+      interface "ProcesarConfirmacionTardiaPort\n(CU-07) [proyectado]" as p_cu07 <<Proyectado>>
+      interface "EmitirYEntregarBoletasPort\n(CU-08) [specs/006 — proy.]" as p_cu08 <<Especificado>>
+      interface "LiberarReservasYCerrarVentasPort\n(CU-09) [proyectado]" as p_cu09 <<Proyectado>>
+      interface "CancelarEventoPort\n(CU-10) [proyectado]" as p_cu10 <<Proyectado>>
+    }
+
+    package "application/ (Casos de Uso — Vista de Usos DAG acíclico)" as core_app #FEF9C3 {
+      component "RegistrarEvento\n(CU-01) [main]" as uc_01 <<Implementado>>
+      component "PublicarEvento\n(CU-02) [main]" as uc_02 <<Implementado>>
+      component "ConsultarCartelera\n(CU-03) [main]" as uc_03 <<Implementado>>
+      component "CrearReserva\n(CU-04) [main]" as uc_04 <<Implementado>>
+      component "ConsultarDescuentoSIA\n(CU-05) [specs/005]" as uc_05 <<Especificado>>
+      component "ProcesarPago\n(CU-06) [specs/006]" as uc_06 <<Especificado>>
+      component "ProcesarConfirmacionTardia\n(CU-07) [proyectado]" as uc_07 <<Proyectado>>
+      component "EmitirYEntregarBoletas\n(CU-08) [proyectado]" as uc_08 <<Proyectado>>
+      component "LiberarReservasYCerrarVentas\n(CU-09) [proyectado]" as uc_09 <<Proyectado>>
+      component "CancelarEvento\n(CU-10) [proyectado]" as uc_10 <<Proyectado>>
+    }
+
+    package "domain/ (Entidades, Enumeraciones y Objetos de Valor — Ver 01-logica.puml)" as core_domain #FDE68A {
+      component "Implementado [main]:\nOrganizador · Evento (EstadoEvento)\nLocalidad · Comprador · Reserva (EstadoReserva)\nexcepciones de dominio" as dom_main <<Implementado>>
+      component "Especificado [specs/005–006]:\nEstadoVinculacionSIA (CU-05)\nPago (EstadoPago) (CU-06)" as dom_spec <<Especificado>>
+      component "Proyectado [CU-08]:\nBoleta · CodigoQR" as dom_proy <<Proyectado>>
+    }
+
+    package "ports/out/ (Puertos de Salida — typing.Protocol)" as ports_out #FEF3C7 {
+      interface "RepositorioEventos\n[main]" as po_eventos <<Implementado>>
+      interface "RepositorioReservas\n[main]" as po_reservas <<Implementado>>
+      interface "RepositorioBoletas\n[main]" as po_boletas <<Implementado>>
+      interface "GestorTransacciones\n[main]" as po_tx <<Implementado>>
+      interface "Reloj\n(ahora -> datetime UTC) [main]" as po_reloj <<Implementado>>
+      interface "ServicioSIA\n(EstadoVinculacionSIA) [specs/005]" as po_sia <<Especificado>>
+      interface "RepositorioPagos\n[specs/006]" as po_pagos <<Especificado>>
+      interface "PasarelaPago\n(SolicitudCobro, ResultadoPago) [specs/006]" as po_pasarela <<Especificado>>
+      interface "ServicioMensajeria\n(MensajeNotificacion) [proyectado]" as po_mensajeria <<Proyectado>>
+      interface "GeneradorCodigoSeguro\n[proyectado]" as po_codigo <<Proyectado>>
+      interface "GeneradorQR\n(ImagenQR) [proyectado]" as po_qr <<Proyectado>>
+    }
+  }
+
+  ' --------------------------------------------------------------------------
+  ' 4. ADAPTADORES DE SALIDA (adapters/out/)
+  ' --------------------------------------------------------------------------
+  package "adapters/out/ (Adaptadores de Salida — Driven)" as adapters_out #F1F5F9 {
+    package "persistence/ (psycopg v3 + SQL parametrizado, ADR-002)" as out_persistence #E2E8F0 {
+      component "ConexionPostgres [main]\n(ContextVar transaccional)" as ad_conexion <<Implementado>>
+      component "RepositorioEventosPostgres\n[main]" as ad_repo_eventos <<Implementado>>
+      component "RepositorioReservasPostgres\n[main]" as ad_repo_reservas <<Implementado>>
+      component "RepositorioBoletasPostgres\n[main]" as ad_repo_boletas <<Implementado>>
+      component "GestorTransaccionesPostgres [main]\n(READ COMMITTED, pg_advisory_xact_lock)" as ad_tx <<Implementado>>
+      component "RepositorioPagosPostgres\n[specs/006]" as ad_repo_pagos <<Especificado>>
+    }
+
+    package "clock/ (RELOJ_MODO, ADR-003)" as out_clock #E2E8F0 {
+      component "RelojSistema [main]\n(sistema — UTC)" as ad_reloj_sys <<Implementado>>
+      component "RelojControlable [main]\n(controlable — Lock UTC)" as ad_reloj_ctrl <<Implementado>>
+    }
+
+    package "sia/ (SIA_PROVEEDOR, ADR-004)" as out_sia #E2E8F0 {
+      component "SIASimulado\n[specs/005]" as ad_sia <<Especificado>>
+    }
+
+    package "payments/ (PASARELA_PAGO, ADR-004)" as out_payments #E2E8F0 {
+      component "PasarelaSimuladaA\n(simulada_a) [specs/006]" as ad_pasarela_a <<Especificado>>
+      component "PasarelaSimuladaB\n(simulada_b) [specs/006]" as ad_pasarela_b <<Especificado>>
+    }
+
+    package "messaging/ (MENSAJERIA_PROVEEDOR, ADR-004)" as out_messaging #E2E8F0 {
+      component "MensajeriaConsola\n(consola) [proyectado]" as ad_msg_consola <<Proyectado>>
+      component "MensajeriaArchivo\n(archivo) [proyectado]" as ad_msg_archivo <<Proyectado>>
+    }
+
+    package "qr/ (ADR-006)" as out_qr #E2E8F0 {
+      component "GeneradorCodigoCSPRNG\n(secrets >= 128 bits) [proyectado]" as ad_codigo <<Proyectado>>
+      component "GeneradorQRLibreria\n(qrcode PNG/SVG Base64) [proyectado]" as ad_qr <<Proyectado>>
+    }
+  }
+}
+
+' ============================================================================
+' DEPENDENCIAS (REGLA ESTRICTA HACIA ADENTRO — RT-01 / PA-01)
+' ============================================================================
+
+' Composition Root -> ensambla adaptadores y casos de uso
+bootstrap ..> adapters_http : registra routers FastAPI
+bootstrap ..> adapters_sched : configura tarea periódica [proy.]
+bootstrap ..> core_app : instancia e inyecta casos de uso
+bootstrap ..> out_persistence : inyecta repositorios y TX
+bootstrap ..> out_clock : selecciona RELOJ_MODO
+bootstrap ..> out_sia : selecciona SIA_PROVEEDOR [specs/005]
+bootstrap ..> out_payments : selecciona PASARELA_PAGO [specs/006]
+bootstrap ..> out_messaging : selecciona MENSAJERIA_PROVEEDOR [proy.]
+bootstrap ..> out_qr : inyecta generadores [proy.]
+
+' Adaptadores de Entrada -> Puertos de Entrada (nunca a application/)
+in_organizador --> p_cu01
+in_organizador --> p_cu02
+in_organizador --> p_cu10 : [proyectado]
+
+in_comprador --> p_cu03
+in_comprador --> p_cu04 : [en curso CU-04-T04]
+in_comprador --> p_cu06 : [specs/006]
+
+in_webhook --> p_cu07 : [proyectado]
+
+in_demo_reloj --> p_demo_reloj : fija/avanza tiempo
+in_demo_reloj --> p_cu09 : callback al_cambiar_tiempo [proy.]
+in_scheduler --> p_cu09 : [proyectado]
+
+' Casos de Uso implementan Puertos de Entrada
+uc_01 ..|> p_cu01
+uc_02 ..|> p_cu02
+uc_03 ..|> p_cu03
+uc_04 ..|> p_cu04
+uc_05 ..|> p_cu05
+uc_06 ..|> p_cu06
+uc_07 ..|> p_cu07
+uc_08 ..|> p_cu08
+uc_09 ..|> p_cu09
+uc_10 ..|> p_cu10
+
+' VISTA DE USOS SIN CICLOS (DAG) ENTRE CASOS DE USO VÍA ports/in_/
+uc_04 --> p_cu05 : acopla tarifa SIA (CU-04 -> CU-05)
+uc_06 --> p_cu08 : post-commit tras pago aprobado / 0 COP\n(CU-06 -> CU-08)
+uc_07 --> p_cu08 : post-commit tras revalidación válida\n(CU-07 -> CU-08)
+
+' Casos de Uso -> Dominio y Puertos de Salida (import-linter: domain/ sin imports de ports/application)
+core_app --> core_domain : usa entidades e invariantes
+core_app --> ports_out : depende solo de Protocol
+
+' Adaptadores de Salida implementan Puertos de Salida (flechas hacia adentro)
+ad_repo_eventos --> ad_conexion : usa conexión / TX
+ad_repo_reservas --> ad_conexion
+ad_repo_boletas --> ad_conexion
+ad_tx --> ad_conexion
+ad_repo_pagos --> ad_conexion
+
+ad_repo_eventos ..|> po_eventos
+ad_repo_reservas ..|> po_reservas
+ad_repo_boletas ..|> po_boletas
+ad_tx ..|> po_tx
+ad_repo_pagos ..|> po_pagos
+
+ad_reloj_sys ..|> po_reloj
+ad_reloj_ctrl ..|> po_reloj
+ad_reloj_ctrl ..|> p_demo_reloj : subtipado estructural\n(inyectado por bootstrap)
+
+ad_sia ..|> po_sia
+ad_pasarela_a ..|> po_pasarela
+ad_pasarela_b ..|> po_pasarela
+ad_msg_consola ..|> po_mensajeria
+ad_msg_archivo ..|> po_mensajeria
+ad_codigo ..|> po_codigo
+ad_qr ..|> po_qr
+
+' Mapeo hacia dominio (siempre desde adapters/out/ hacia core/domain/)
+out_persistence ..> core_domain : mapea entidades y errores
+out_sia ..> dom_spec : retorna EstadoVinculacionSIA
+out_messaging ..> dom_proy : formatea datos de Boleta
+
+' ============================================================================
+' NOTAS DE VERIFICACIÓN ESTÁTICA Y DAG ACÍCLICO
+' ============================================================================
+note bottom of core
+  **Contratos estáticos (backend/pyproject.toml — ADR-001, ADR-003, ADR-007):**
+  1. import-linter: src.core NO importa adapters, config, fastapi, uvicorn,
+     pydantic, starlette, psycopg, qrcode, dotenv ni anyio.
+  2. import-linter: src.core.domain NO importa src.core.ports ni src.core.application.
+  3. import-linter: src.core.ports NO importa src.core.application.
+  4. ruff TID251: prohíbe datetime.now(), datetime.utcnow(), time.time() y
+     time.monotonic() dentro de src/core/. Verificado con mypy --strict.
+end note
+
+note right of core_app
+  **Vista de Usos sin ciclos (DAG):**
+  - Aristas únicas permitidas: CU-04 -> CU-05, CU-06 -> CU-08, CU-07 -> CU-08.
+  - CU-05 y CU-08 son nodos sumidero (solo dependen de domain/ y ports/out/).
+  - Ningún caso de uso invoca adaptadores ni retorna dependencias hacia atrás.
+end note
+
+legend right
+  |= Color / Etiqueta |= Estado real en el repositorio |
+  | <#FFFFFF> [main] | Implementado y verificado en main (CU-01–CU-03, núcleo/BD CU-04, Reloj, bootstrap) |
+  | <#FFFBEB> [specs/005–006 / en curso] | Especificado en specs/005–006 o en curso (CU-04-T04), aún sin integrar en main |
+  | <#F1F5F9> [proyectado] | Definido en drivers.md / ADR-001–007 para CU-07–CU-10 (sin specs/ aún) |
+  |= Relación |= Significado |
+  | --> | Dependencia de uso (siempre hacia adentro hacia puertos o dominio) |
+  | ..\|> | Implementación de Protocol (desde adaptadores o casos de uso hacia puertos) |
+  | ..> | Composición desde bootstrap.py o mapeo de entidades de dominio |
+endlegend
+@enduml
