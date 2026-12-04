@@ -1,0 +1,195 @@
+@startuml cu10-cancelar-evento
+title Escenario ESC-06 (+1) — CU-10: Cancelar evento cultural\nTaquilla Eventos UCaldas (POST /api/organizador/eventos/{id}/cancelar · EAC-02, EAC-04 · ADR-004, ADR-005)
+
+autonumber
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontSize 11
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+
+skinparam sequence {
+  ArrowColor #334155
+  LifeLineBorderColor #64748B
+  LifeLineBackgroundColor #F8FAFC
+  DividerBackgroundColor #EFF6FF
+  DividerBorderColor #1D4ED8
+  DividerFontColor #1E3A8A
+  GroupBackgroundColor #F8FAFC
+  GroupBorderColor #475569
+  GroupHeaderFontColor #0F172A
+  BoxPadding 10
+}
+
+skinparam actor {
+  BackgroundColor #08427b
+  BorderColor #0b4884
+  FontColor #08427b
+}
+
+skinparam participant {
+  BackgroundColor #1168bd
+  BorderColor #0b4884
+  FontColor #FFFFFF
+  BackgroundColor<<Externo>> #6b7280
+  BorderColor<<Externo>> #4b5563
+  FontColor<<Externo>> #FFFFFF
+}
+
+skinparam database {
+  BackgroundColor #0f766e
+  BorderColor #115e59
+  FontColor #FFFFFF
+}
+
+skinparam note {
+  BackgroundColor #FEF9C3
+  BorderColor #CA8A04
+  FontSize 10
+}
+
+' ============================================================================
+' PARTICIPANTES CANÓNICOS (exactos de docs/diagramas/02-procesos.puml)
+' ============================================================================
+actor "Organizador" as organizador
+participant "Aplicación web" as web
+participant "API de taquilla" as api
+database "PostgreSQL" as db
+participant "Pasarela de pago" as pasarela <<Externo>>
+participant "Servicio de mensajería" as mensajeria <<Externo>>
+
+note over organizador, mensajeria
+  **Contexto arquitectónico ESC-06 (CU-10):**
+  • Insumos: docs/drivers.md (CU-10, ESC-06, EAC-02, EAC-04), ADR-004 (proveedores intercambiables vía .env),
+    ADR-005 (aprobado -> reembolsado y compensación sin revertir cancelación) y migraciones 001–003.
+  • Orquestación multi-puerto: cambia Evento a 'cancelado', anula reservas 'vigente'/'confirmada', reembolsa pagos 'aprobado'
+    por la misma PasarelaPago (proveedor_pasarela + referencia_externa) y notifica a compradores vía ServicioMensajeria.
+  • Desacople (EAC-02 / RT-02): PasarelaPago y ServicioMensajeria inyectados en bootstrap.py por .env con 0 cambios en core/.
+end note
+
+' ============================================================================
+' 1. SOLICITUD DE CANCELACIÓN Y GUARDAS INICIALES (BREAK)
+' ============================================================================
+== 1. Solicitud de cancelación y guardas iniciales (AdaptadorWebOrganizador / ADR-002) ==
+
+organizador -> web : Solicita cancelar evento cultural\n(Módulo Organizador)
+activate web
+web -> api : POST /api/organizador/eventos/{id}/cancelar\n[HTTPS / JSON · Cabecera X-Organizador-Id]
+activate api
+
+api -> api : ahora = reloj.ahora() [UTC — puerto Reloj, ADR-003]
+
+api -> db : BEGIN (ISOLATION LEVEL READ COMMITTED)\n+ SELECT ... FROM eventos WHERE id = :id FOR UPDATE
+activate db
+note right of db
+  **Bloqueo pesimista sobre el evento (ADR-002):**
+  Serializa la cancelación frente a reservas o pagos en vuelo.
+end note
+db --> api : Registro de Evento o vacío
+
+break Evento inexistente
+  api -> db : ROLLBACK (libera transacción)
+  db --> api : OK
+  api --> web : 404 Not Found (recurso_no_encontrado)
+  web --> organizador : Informa que el evento solicitado no existe
+end
+
+break Evento no pertenece al organizador (evento.organizador_id != X-Organizador-Id)
+  api -> db : ROLLBACK (libera bloqueo FOR UPDATE)
+  db --> api : OK
+  api --> web : 403 Forbidden (evento_no_pertenece_a_organizador)
+  web --> organizador : Rechaza cancelación por falta de titularidad
+end
+
+break Evento ya se encuentra en estado 'cancelado' (estado terminal)
+  api -> db : ROLLBACK (libera bloqueo FOR UPDATE)
+  db --> api : OK
+  api --> web : 409 Conflict (evento_ya_cancelado)
+  web --> organizador : Informa que el evento ya fue cancelado previamente
+end
+
+' ============================================================================
+' 2. TRANSACCIÓN ACID DE CANCELACIÓN Y ANULACIÓN DE RESERVAS
+' ============================================================================
+== 2. Transacción de cancelación y anulación de reservas (PostgreSQL / ADR-002 / ADR-005) ==
+
+api -> db : UPDATE eventos SET estado = 'cancelado' WHERE id = :id\n(retira el evento de la cartelera pública y bloquea ventas/pagos)
+
+api -> db : SELECT ... FROM reservas\nWHERE evento_id = :id AND estado IN ('vigente', 'confirmada') FOR UPDATE\n+ UPDATE reservas SET estado = 'anulada'\nWHERE evento_id = :id AND estado IN ('vigente', 'confirmada')
+note right of db
+  Anula todas las reservas 'vigente' y 'confirmada',
+  liberando cupos y beneficio SIA asociado (ADR-005).
+end note
+
+api -> db : Consulta Pagos en estado 'aprobado' (proveedor_pasarela,\nreferencia_externa, monto_cop > 0) y Compradores afectados\n(incluyendo reservas gratuitas 0 COP con boletas.pago_id = NULL)
+db --> api : Lista de Pagos 'aprobado' a reembolsar +\nlista de Compradores afectados (documento, correo, celular)
+
+api -> db : COMMIT (consolida cancelación y anulación ANTES de\ninvocar proveedores externos — ADR-005 / DT-03)
+db --> api : COMMIT OK
+deactivate db
+
+' ============================================================================
+' 3. BUCLE DE REEMBOLSOS AUTOMÁTICOS POR LA MISMA PASARELA (LOOP + ALT)
+' ============================================================================
+== 3. Reembolsos automáticos por la misma Pasarela de pago (EAC-02 / EAC-04 / ADR-004 / ADR-005) ==
+
+loop [Por cada Pago en estado 'aprobado' de reservas anuladas del evento]
+  api -> api : Selecciona del registro de adaptadores (bootstrap.py)\nla misma pasarela registrada en pago.proveedor_pasarela (ADR-004)
+
+  api -> pasarela : solicitar_reembolso(pago.referencia_externa, pago.monto_cop)\n[HTTPS / REST — misma PasarelaPago que originó el cobro]
+  activate pasarela
+
+  alt Reembolso aprobado por Pasarela de pago
+    pasarela --> api : Confirmación de reembolso
+    api -> api : pago.reembolsar(ahora)\n[aprobado -> reembolsado, estado terminal — ADR-005]
+    api -> db : UPDATE pagos SET estado = 'reembolsado',\nactualizado_en = :ahora WHERE id = :pago_id + COMMIT
+    activate db
+    db --> api : Pago actualizado a 'reembolsado'
+    deactivate db
+
+  else Falla técnica / timeout en Pasarela de pago (PasarelaPagoError)
+    pasarela --x api : Error de comunicación / fallo de reembolso
+    api -> db : Registra intento fallido en bitácora de compensación\n(**SIN revertir** evento 'cancelado' ni reservas 'anulada' — ADR-005 / DT-03)
+    activate db
+    db --> api : Error de compensación registrado para reintento controlado
+    deactivate db
+  end
+  deactivate pasarela
+end
+
+note over api
+  Las reservas confirmadas en localidades gratuitas (0 COP, boletas.pago_id = NULL)
+  no requieren reembolso en Pasarela de pago, pero sus compradores sí son notificados.
+end note
+
+' ============================================================================
+' 4. BUCLE DE NOTIFICACIONES A COMPRADORES AFECTADOS (LOOP)
+' ============================================================================
+== 4. Notificaciones a compradores afectados vía Servicio de mensajería (EAC-02 / EAC-04 / ADR-004) ==
+
+loop [Por cada Comprador afectado (reservas anuladas / pagos reembolsados)]
+  api -> mensajeria : notificar_cancelacion_evento(comprador.correo,\ncomprador.celular, evento, detalle_reembolso)\n[SMTP / API HTTPS — consola o archivo en MVP vía MENSAJERIA_PROVEEDOR]
+  activate mensajeria
+
+  alt Envío de notificación exitoso
+    mensajeria --> api : Notificación confirmada / registrada
+  else Falla externa del Servicio de mensajería
+    mensajeria --x api : Error de envío (sin revertir cancelación ni reembolsos)
+    api -> api : Registra advertencia de notificación en bitácora\npara reintento controlado (DT-03)
+  end
+  deactivate mensajeria
+end
+
+' ============================================================================
+' 5. RESPUESTA AL ORGANIZADOR
+' ============================================================================
+== 5. Confirmación de cancelación y resumen de compensación ==
+
+api --> web : 200 OK [HTTPS / JSON]\n(evento.estado='cancelado', resumen de reservas anuladas,\nreembolsos ejecutados/pendientes y notificaciones)
+deactivate api
+web --> organizador : Confirma cancelación del evento y presenta\nresumen de anulaciones, reembolsos y avisos
+deactivate web
+
+@enduml
