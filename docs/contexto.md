@@ -51,14 +51,14 @@
   * **`ESC-05` (`CU-09` Liberar reservas vencidas y cerrar ventas):** Cuando `RELOJ_MODO=controlable`, `Evaluador (Modo Demo)` adelanta el tiempo por `HTTPS` (en operación normal actúa el reloj del sistema), haciendo que el sistema expire reservas de 10 minutos y cierre ventas al llegar la hora de inicio.
   * **`ESC-06` (`CU-10` Cancelar evento cultural):** `Organizador` ordena cancelar el evento por `HTTPS` → el sistema anula reservas vigentes, solicita reembolsos a `Pasarela de pago` por las boletas pagadas y notifica a cada `Comprador` afectado mediante `Servicio de mensajería`.
 
-*(Nota: Los diagramas de secuencia arquitectónicos individuales de `ESC-01` a `ESC-06` en `vistas/secuencias/` cuentan con su propio seguimiento dentro de la planeación del proyecto.)*
+*(Nota: Los diagramas de secuencia arquitectónicos individuales de `ESC-01` a `ESC-06` en `diagramas/secuencias/` cuentan con su propio seguimiento dentro de la planeación del proyecto.)*
 
 ---
 
 ## 5. Vistas relacionadas
 
-* **Vista Lógica ([`vistas/01-logica.puml`](vistas/01-logica.puml)):** Detalla las entidades de dominio (`Organizador`, `Evento`, `Localidad`, `Comprador`, `Reserva`, `Pago`, `Boleta`, `CodigoQR`) y las invariantes que respaldan cada interacción representada en la frontera del contexto.
-* **Vista de Procesos / Contenedores (`vistas/02-procesos`, planificada):** Abrirá la caja negra `Taquilla Eventos UCaldas` para mostrar los contenedores en ejecución y almacenes internos que atienden las flechas entrantes y salientes de este diagrama.
-* **Vista de Desarrollo ([`vistas/03-desarrollo.puml`](vistas/03-desarrollo.puml)):** Muestra la organización en Arquitectura Hexagonal (`ADR-001`), detallando los puertos y adaptadores de entrada y salida que materializan la comunicación desacoplada con los actores y sistemas externos de este contexto.
-* **Vista Física / Despliegue (`vistas/04-fisica`, planificada):** Especificará los nodos de despliegue, la configuración por variables de entorno (`RELOJ_MODO`, `PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`) y la ubicación de los conectores hacia los sistemas externos o sus simuladores.
-* **Escenarios (+1) ([`drivers.md#6-escenarios-1`](drivers.md#6-escenarios-1) y `vistas/secuencias/`, planificados):** Despliegan paso a paso el comportamiento temporal de `ESC-01` a `ESC-06` conectando los participantes de esta vista de contexto con las piezas internas del sistema.
+* **Vista Lógica ([`vistas/01-logica.md`](vistas/01-logica.md) y [`diagramas/01-logica.puml`](diagramas/01-logica.puml)):** Detalla las entidades de dominio (`Organizador`, `Evento`, `Localidad`, `Comprador`, `Reserva`, `Pago`, `Boleta`, `CodigoQR`) y las invariantes que respaldan cada interacción representada en la frontera del contexto.
+* **Vista de Procesos / Contenedores ([`vistas/02-procesos.md`](vistas/02-procesos.md) y [`diagramas/02-procesos.puml`](diagramas/02-procesos.puml)):** Abre la caja negra `Taquilla Eventos UCaldas` para mostrar los contenedores en ejecución y almacenes internos que atienden las flechas entrantes y salientes de este diagrama.
+* **Vista de Desarrollo ([`vistas/03-desarrollo.md`](vistas/03-desarrollo.md) y [`diagramas/03-desarrollo.puml`](diagramas/03-desarrollo.puml)):** Muestra la organización en Arquitectura Hexagonal (`ADR-001`), detallando los puertos y adaptadores de entrada y salida que materializan la comunicación desacoplada con los actores y sistemas externos de este contexto.
+* **Vista Física / Despliegue ([`vistas/04-fisica.md`](vistas/04-fisica.md) y [`diagramas/04-fisica.puml`](diagramas/04-fisica.puml)):** Especifica los nodos de despliegue, la configuración por variables de entorno (`RELOJ_MODO`, `PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`) y la ubicación de los conectores hacia los sistemas externos o sus simuladores.
+* **Escenarios (+1) ([`drivers.md#6-escenarios-1`](drivers.md#6-escenarios-1) y `diagramas/secuencias/`, *planificados*):** Despliegan paso a paso el comportamiento temporal de `ESC-01` a `ESC-06` conectando los participantes de esta vista de contexto con las piezas internas del sistema.
