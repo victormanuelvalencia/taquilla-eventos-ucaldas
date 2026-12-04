@@ -1,0 +1,279 @@
+@startuml cu06-procesar-pago
+title Escenario ESC-02 (+1) — CU-06: Procesar y reintentar pago de reserva\nTaquilla Eventos UCaldas (EAC-02, EAC-04, EAC-06 · ADR-004, ADR-005)
+
+autonumber
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontSize 11
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+
+skinparam sequence {
+  ArrowColor #334155
+  LifeLineBorderColor #64748B
+  LifeLineBackgroundColor #F8FAFC
+  DividerBackgroundColor #EFF6FF
+  DividerBorderColor #1D4ED8
+  DividerFontColor #1E3A8A
+  GroupBackgroundColor #F8FAFC
+  GroupBorderColor #475569
+  GroupHeaderFontColor #0F172A
+  BoxPadding 10
+}
+
+skinparam actor {
+  BackgroundColor #08427b
+  BorderColor #0b4884
+  FontColor #08427b
+}
+
+skinparam participant {
+  BackgroundColor #1168bd
+  BorderColor #0b4884
+  FontColor #FFFFFF
+  BackgroundColor<<Externo>> #6b7280
+  BorderColor<<Externo>> #4b5563
+  FontColor<<Externo>> #FFFFFF
+}
+
+skinparam database {
+  BackgroundColor #0f766e
+  BorderColor #115e59
+  FontColor #FFFFFF
+}
+
+skinparam note {
+  BackgroundColor #FEF9C3
+  BorderColor #CA8A04
+  FontSize 10
+}
+
+' ============================================================================
+' PARTICIPANTES CANÓNICOS (exactos de docs/diagramas/02-procesos.puml)
+' ============================================================================
+actor "Comprador" as comprador
+participant "Aplicación web" as web
+participant "API de taquilla" as api
+database "PostgreSQL" as db
+participant "Pasarela de pago" as pasarela <<Externo>>
+participant "Servicio de mensajería" as mensajeria <<Externo>>
+
+note over comprador, mensajeria
+  **Contexto arquitectónico ESC-02 (CU-06):**
+  • Flujo sin cuentas ni contraseñas (EAC-06, ADR-006); meta local < 2 s por operación.
+  • Pasarela de pago inyectada por configuración en bootstrap.py vía .env (PASARELA_PAGO=simulada_a|simulada_b) con 0 cambios en backend/src/core/ (EAC-02, RT-02, ADR-004).
+  • Toda evaluación temporal usa Reloj.ahora() en UTC (ADR-003), nunca NOW() de PostgreSQL.
+  • Se cobra el monto_total_cop fijado en Reserva (con descuento SIA aplicado en CU-04/CU-05) sin reconsultar SIA (ADR-005).
+end note
+
+' ============================================================================
+' 1. SOLICITUD DE PAGO Y BLOQUEO PESIMISTA EN POSTGRESQL
+' ============================================================================
+== 1. Solicitud de pago / reintento y bloqueo pesimista (EAC-04 / ADR-002 / ADR-005) ==
+
+comprador -> web : Solicita pagar, reintentar pago o\nconfirmar reserva gratuita (sin contraseña)
+activate web
+web -> api : POST /api/comprador/reservas/{reserva_id}/pagos\n[HTTPS / JSON — ProcesarPagoComando(reserva_id)]
+activate api
+
+api -> api : ahora = reloj.ahora() [UTC — puerto Reloj]
+
+api -> db : BEGIN (ISOLATION LEVEL READ COMMITTED)
+activate db
+api -> db : SELECT r.*, c.* FROM reservas r\nJOIN compradores c ON c.documento = r.comprador_documento\nWHERE r.id = :reserva_id FOR UPDATE
+note right of db
+  **Bloqueo pesimista (ADR-002 / EAC-04):**
+  Serializa solicitudes concurrentes de pago sobre la misma
+  Reserva (0% cobros duplicados) sin bloquear localidades.
+end note
+db --> api : Fila bloqueada (Reserva, Comprador) o vacío
+
+api -> db : Consultar Evento (RepositorioEventos) e historial de\nPagos de la reserva (RepositorioPagos)
+db --> api : Evento + lista de Pago previos
+
+' ============================================================================
+' 2. GUARDAS DE ESTADO Y VIGENCIA TEMPORAL (BREAK)
+' ============================================================================
+== 2. Guardas de estado y vigencia temporal (ADR-003 / ADR-005 / EAC-04) ==
+
+break Reserva inexistente
+  api -> db : ROLLBACK (libera transacción)
+  db --> api : OK
+  api --> web : 404 Not Found (reserva_no_encontrada)
+  web --> comprador : Informa que la reserva no existe\n(sin invocar Pasarela de pago)
+end
+
+break Pago previo en estado pendiente o aprobado, o Reserva ya confirmada [EAC-04: 0% doble cobro]
+  api -> db : ROLLBACK (libera bloqueo FOR UPDATE)
+  db --> api : OK
+  api --> web : 409 Conflict (pago_pendiente_en_curso /\nreserva_ya_confirmada)
+  web --> comprador : Bloquea reintento sin invocar Pasarela de pago\n(respaldado en BD por uq_pago_pendiente_reserva\ny uq_pago_aprobado_reserva)
+end
+
+break Reserva vencida (ahora >= expira_en), anulada, pago reembolsado o Evento cerrado/cancelado (ahora >= fecha_hora_inicio)
+  api -> db : ROLLBACK (libera bloqueo FOR UPDATE)
+  db --> api : OK
+  api --> web : 409 Conflict (reserva_vencida / reserva_anulada /\nevento_cerrado_o_cancelado)
+  web --> comprador : Rechaza pago sin invocar Pasarela de pago\n(cierre automático al inicio del evento y\nvigencia estricta de 10 min — ADR-003)
+end
+
+note over api
+  Si los intentos previos están únicamente en estado terminal **rechazado**,
+  se permite un nuevo reintento conservando intacta la **expira_en** original (ADR-005).
+end note
+
+' ============================================================================
+' 3. BIFURCACIÓN POR MONTO: 0 COP vs > 0 COP
+' ============================================================================
+== 3. Resolución por monto: 0 COP vs. cobro en Pasarela de pago (EAC-02 / ADR-004 / ADR-005) ==
+
+alt monto_total_cop == 0 COP (localidad gratuita — sin invocar Pasarela de pago)
+  api -> api : reserva.confirmar()\n(vigente -> confirmada; pago = None)
+  api -> db : UPDATE reservas SET estado = 'confirmada'\nWHERE id = :reserva_id
+  api -> db : COMMIT (cierra transacción antes de emitir boletas)
+  db --> api : COMMIT OK [confirmada = true, pago = None]
+
+else monto_total_cop > 0 COP (cobro mediante puerto PasarelaPago configurado vía .env)
+  api -> pasarela : iniciar_pago(SolicitudCobro(reserva_id,\nmonto_total_cop, comprador))\n[HTTPS / REST — simulada en MVP]
+  activate pasarela
+
+  alt Respuesta: aprobado
+    pasarela --> api : ResultadoPago(estado='aprobado',\nproveedor_pasarela, referencia_externa)
+    api -> api : Crea Pago(estado='aprobado') y\nejecuta reserva.confirmar()
+    api -> db : INSERT INTO pagos (..., estado='aprobado')\n[uq_pago_aprobado_reserva, uq_pagos_proveedor_referencia]\n+ UPDATE reservas SET estado = 'confirmada'
+    api -> db : COMMIT (cierre financiero ANTES de emisión CU-08)
+    db --> api : COMMIT OK [confirmada = true]
+
+  else Respuesta: rechazado (estado terminal; habilita reintento)
+    pasarela --> api : ResultadoPago(estado='rechazado',\nproveedor_pasarela, referencia_externa)
+    api -> db : INSERT INTO pagos (..., estado='rechazado')\n(Reserva sigue 'vigente' con expira_en original intacta)
+    api -> db : COMMIT
+    db --> api : COMMIT OK [confirmada = false]
+    api --> web : 200 OK (pago_estado='rechazado',\nreserva_estado='vigente', expira_en)
+    web --> comprador : Informa pago rechazado y habilita reintento\ndentro del plazo restante (sin emitir boletas)
+
+  else Respuesta: pendiente (bloquea nuevos reintentos; plazo de 10 min sigue corriendo)
+    pasarela --> api : ResultadoPago(estado='pendiente',\nproveedor_pasarela, referencia_externa)
+    api -> db : INSERT INTO pagos (..., estado='pendiente')\n[uq_pago_pendiente_reserva bloquea doble cobro;\nReserva sigue 'vigente' con expira_en original]
+    api -> db : COMMIT
+    db --> api : COMMIT OK [confirmada = false]
+    api --> web : 200 OK (pago_estado='pendiente',\nreserva_estado='vigente', expira_en)
+    web --> comprador : Bloquea botón de nuevo cobro (EAC-04)\ny habilita "Consultar estado del pago"
+
+  else Falla técnica o timeout (PasarelaPagoError, sin referencia externa válida)
+    pasarela --x api : PasarelaPagoError (timeout / error de comunicación)
+    api -> db : ROLLBACK (no registra Pago 'pendiente';\nReserva permanece 'vigente' con expira_en original)
+    db --> api : Transacción y bloqueo FOR UPDATE liberados
+    api --> web : 502 / 503 (error_pasarela_pago)
+    web --> comprador : Muestra error controlado y permite reintentar\nde inmediato dentro del plazo vigente (ADR-005)
+  end
+  deactivate pasarela
+end
+deactivate db
+
+' ============================================================================
+' 4. EMISIÓN Y ENTREGA POST-COMMIT DE BOLETAS QR (CU-08)
+' ============================================================================
+== 4. Emisión y entrega post-commit de boletas QR — CU-08 (ADR-005 / ADR-006 / DT-03) ==
+
+opt Reserva confirmada tras COMMIT exitoso (pago aprobado o reserva gratuita 0 COP)
+  note over api, mensajeria
+    **Frontera post-commit (fuera de GestorTransacciones de CU-06):**
+    API de taquilla invoca EmitirYEntregarBoletasPort (CU-08) tras confirmar el COMMIT.
+    Ante fallo de emisión o mensajería, el cobro aprobado y la reserva confirmada **NO sufren rollback** (ADR-005, DT-03).
+  end note
+
+  api -> api : Genera 1..4 Boletas con código único CSPRNG (>=128 bits)\ne imagen CodigoQR individual (ADR-006)
+  api -> db : INSERT INTO boletas (..., pago_id = :pago_id o NULL)
+  activate db
+  db --> api : Boletas persistidas
+  deactivate db
+
+  api -> mensajeria : enviar_boletas(comprador, boletas_qr)\n[SMTP / API HTTPS — consola o archivo en MVP]
+  activate mensajeria
+
+  alt Entrega de boletas exitosa
+    mensajeria --> api : Envío confirmado / registrado
+    api --> web : 200 OK (reserva_estado='confirmada',\npago_estado='aprobado' | null, boletas con CodigoQR)
+    web --> comprador : Muestra confirmación inmediata y boletas con CodigoQR\nlistas para descargar (< 2 s local — EAC-06)
+
+  else Falla externa en emisión QR o Servicio de mensajería
+    mensajeria --x api : Error de entrega (sin revertir cobro aprobado)
+    api --> web : 200 OK (reserva_estado='confirmada',\npago_estado='aprobado' | null, advertencia_emision)
+    web --> comprador : Confirma compra aprobada mostrando\nadvertencia controlada de entrega (ADR-005 / DT-03)
+  end
+  deactivate mensajeria
+end
+
+deactivate api
+deactivate web
+
+' ============================================================================
+' 5. CONSULTA DE SEGUIMIENTO DE PAGO PENDIENTE (OPT)
+' ============================================================================
+== 5. Consulta de seguimiento de pago en estado pendiente (CU-06 -> delegación tardía a CU-07) ==
+
+opt Comprador consulta / refresca estado de un Pago pendiente
+  comprador -> web : Pulsa "Consultar estado del pago"
+  activate web
+  web -> api : POST /api/comprador/reservas/{reserva_id}/pagos/consultar\n[HTTPS / JSON]
+  activate api
+
+  api -> api : ahora = reloj.ahora() [UTC]
+  api -> db : BEGIN (READ COMMITTED) +\nSELECT ... FROM reservas WHERE id = :reserva_id FOR UPDATE\n+ consulta Evento y Pago pendiente
+  activate db
+  db --> api : Reserva + Evento + Pago(pendiente, referencia_externa)
+
+  alt Reserva vencida (ahora >= expira_en) o Evento iniciado/cancelado (ahora >= fecha_hora_inicio)
+    api -> db : ROLLBACK (no confirma compra ni habilita reintentos)
+    db --> api : OK
+    api --> web : 200 OK / 409 (pendiente fuera de vigencia;\ndelega aprobación tardía a CU-07 / ESC-03)
+    web --> comprador : Informa cierre/vencimiento y delegación\nal flujo de confirmación tardía (CU-07)
+
+  else Reserva vigente y Evento abierto para ventas
+    api -> pasarela : consultar_estado(referencia_externa)\n[HTTPS / REST — sin generar nuevo cobro]
+    activate pasarela
+
+    alt Sigue pendiente (o falla técnica de consulta)
+      pasarela --> api : ResultadoPago(estado='pendiente') [o error técnico]
+      api -> db : ROLLBACK (mantiene Pago 'pendiente' y expira_en)
+      db --> api : OK
+      api --> web : 200 OK (pago_estado='pendiente', bloqueo activo)
+      web --> comprador : Mantiene estado pendiente y botón de consulta
+
+    else Pasó a rechazado
+      pasarela --> api : ResultadoPago(estado='rechazado')
+      api -> db : UPDATE pagos SET estado = 'rechazado',\nactualizado_en = :ahora + COMMIT
+      db --> api : COMMIT OK
+      api --> web : 200 OK (pago_estado='rechazado',\nreserva_estado='vigente', expira_en)
+      web --> comprador : Habilita nuevo reintento dentro del plazo restante
+
+    else Pasó a aprobado dentro de la vigencia
+      pasarela --> api : ResultadoPago(estado='aprobado')
+      api -> db : UPDATE pagos SET estado = 'aprobado' +\nUPDATE reservas SET estado = 'confirmada' + COMMIT
+      db --> api : COMMIT OK (sin cobro adicional)
+
+      note right of api
+        Tras COMMIT exitoso, dispara emisión y entrega
+        post-commit vía CU-08 (EmitirYEntregarBoletasPort).
+      end note
+      api -> db : INSERT INTO boletas (CSPRNG + CodigoQR)
+      db --> api : Boletas persistidas
+      api -> mensajeria : enviar_boletas(comprador, boletas_qr)
+      activate mensajeria
+      mensajeria --> api : Entrega registrada (o advertencia sin rollback)
+      deactivate mensajeria
+      api --> web : 200 OK (reserva_estado='confirmada',\npago_estado='aprobado', boletas QR)
+      web --> comprador : Muestra confirmación y boletas con CodigoQR
+    end
+    deactivate pasarela
+  end
+  deactivate db
+
+  deactivate api
+  deactivate web
+end
+
+@enduml
