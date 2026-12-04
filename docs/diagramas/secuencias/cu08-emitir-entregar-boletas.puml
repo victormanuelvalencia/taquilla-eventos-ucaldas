@@ -61,11 +61,11 @@ participant "Servicio de mensajería" as mensajeria <<Externo>>
 
 note over comprador, mensajeria
   **Contexto arquitectónico ESC-04 (CU-08):**
-  • Insumos: ADR-006 (boletas QR seguras sin cuentas), specs/006-procesar-pago/plan.md (fase post-commit),
+- Insumos: ADR-006 (boletas QR seguras sin cuentas), specs/006-procesar-pago/plan.md (fase post-commit),
     002_reservas_pagos_boletas.sql (UNIQUE(codigo) y pago_id anulable para 0 COP) y drivers.md (EAC-02, EAC-05, EAC-06).
-  • Seguridad (EAC-05): códigos únicos criptográficamente aleatorios (CSPRNG >= 128 bits, no consecutivos) e imagen CodigoQR individual.
-  • Modificabilidad (EAC-02 / ADR-004): ServicioMensajeria inyectado vía .env (MENSAJERIA_PROVEEDOR=consola|archivo) con 0 cambios en core/.
-  • Usabilidad y desempeño (EAC-06): entrega directa sin cuentas ni contraseñas en < 2 s local.
+- Seguridad (EAC-05): códigos únicos criptográficamente aleatorios (CSPRNG >= 128 bits, no consecutivos) e imagen CodigoQR individual.
+- Modificabilidad (EAC-02 / ADR-004): ServicioMensajeria inyectado vía .env (MENSAJERIA_PROVEEDOR=consola|archivo) con 0 cambios en core/.
+- Usabilidad y desempeño (EAC-06): entrega directa sin cuentas ni contraseñas en < 2 s local.
 end note
 
 ' ============================================================================
@@ -77,11 +77,11 @@ activate api
 api -> api : Recibe EmitirYEntregarBoletasPort.emitir_y_entregar(\nreserva [estado='confirmada', cantidad 1..4],\npago [aprobado] | None [si 0 COP], comprador)
 note right of api
   **Condición previa post-commit (specs/006/plan.md, ADR-005):**
-  • La transacción de pago aprobado (CU-06 / CU-07) o de confirmación
+- La transacción de pago aprobado (CU-06 / CU-07) o de confirmación
     gratuita (0 COP, pago = None) ya ejecutó **COMMIT** en PostgreSQL.
-  • CU-08 corre **fuera de GestorTransacciones** del pago para evitar
+- CU-08 corre **fuera de GestorTransacciones** del pago para evitar
     rollbacks sobre cobros ya aprobados (DT-03).
-  • Obtiene emitida_en = reloj.ahora() [UTC — ADR-003] y asigna el
+- Obtiene emitida_en = reloj.ahora() [UTC — ADR-003] y asigna el
     descuento SIA en máximo 1 boleta si reserva.aplico_descuento_sia = true.
 end note
 
@@ -99,10 +99,10 @@ loop [1..reserva.cantidad, máx. 4]
   activate db
   note right of db
     **Invariantes de esquema (002_reservas_pagos_boletas.sql):**
-    • Restricción **UNIQUE (codigo)** garantiza 0% colisiones (EAC-05).
-    • **pago_id** es anulable (**NULL**) para localidades gratuitas de 0 COP
+- Restricción **UNIQUE (codigo)** garantiza 0% colisiones (EAC-05).
+- **pago_id** es anulable (**NULL**) para localidades gratuitas de 0 COP
       confirmadas sin invocar Pasarela de pago (ADR-002 / ADR-006).
-    • CHECK de campos no vacíos y precio_pagado_cop entero >= 0 COP.
+- CHECK de campos no vacíos y precio_pagado_cop entero >= 0 COP.
   end note
   db --> api : Boleta individual persistida (COMMIT)
   deactivate db
@@ -116,13 +116,13 @@ end
 api -> mensajeria : enviar_boletas(comprador.documento, comprador.correo,\ncomprador.celular, boletas_qr [1..4])\n[SMTP / API HTTPS — consola o archivo en MVP según MENSAJERIA_PROVEEDOR]
 activate mensajeria
 
-opt Falla externa de Servicio de mensajería post-commit (DT-03 / ADR-005)
+alt Envío de boletas exitoso
+  mensajeria --> api : Confirmación / registro de envío
+  mensajeria --> comprador : Entrega digital de las 1..4 boletas con CodigoQR\nal correo / celular registrado (sin cuentas — ADR-006)
+else Falla externa de Servicio de mensajería post-commit (DT-03 / ADR-005)
   mensajeria --x api : Error de envío / canal de mensajería no disponible
   api -> api : **NO revierte el pago aprobado, la reserva confirmada\nni las boletas persistidas**; registra bitácora y\ngenera advertencia_emision controlada (DT-03)
 end
-
-mensajeria --> api : Confirmación / registro de envío (cuando la entrega es exitosa)
-mensajeria --> comprador : Entrega digital de las 1..4 boletas con CodigoQR\nal correo / celular registrado (sin cuentas — ADR-006)
 deactivate mensajeria
 
 ' ============================================================================
