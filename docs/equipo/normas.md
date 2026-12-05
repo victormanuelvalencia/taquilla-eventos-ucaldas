@@ -1,54 +1,66 @@
 # Normas del equipo
-Acordadas el 27/11/2026  
-Proyecto: Sistema de boletería para los eventos culturales de la universidad
+Acordadas el 27/11/2026 · Última revisión aprobada en retrospectiva: 05/12/2026  
+Proyecto: Sistema de boletería para los eventos culturales de la universidad (`taquilla-eventos-ucaldas`)
 
-## 1. Comunicación
-* **Canal oficial:** Grupo de WhatsApp del equipo.
-* **Uso del canal:** Coordinación diaria, avisos de imprevistos, resolución rápida de dudas y notificaciones de Pull Requests listos para revisión.
-* **Tiempo máximo de respuesta:** Máximo 4 horas dentro del horario habitual de trabajo (8:00 a. m. a 8:00 p. m.).
+## 1. Comunicación y trazabilidad
+* **Canal oficial de coordinación rápida:** Grupo de WhatsApp del equipo (avisos de disponibilidad, bloqueos inmediatos y notificación de Pull Requests listos para revisión).
+* **Canal técnico oficial:** Comentarios directamente en el *issue* o **Pull Request** correspondiente en GitHub.
+* **Regla de registro obligatorio:** Toda decisión técnica, de alcance o de proceso conversada por WhatsApp o videollamada que afecte el proyecto **se registra obligatoriamente en un *issue*, ADR o acta en `docs/`**; ninguna decisión del proyecto queda únicamente en mensajes de chat.
+* **Tiempo máximo de respuesta:** Máximo **4 horas** dentro de la jornada habitual de trabajo (8:00 a. m. a 8:00 p. m.).
 
-## 2. Reuniones
-Todas las reuniones se realizan de forma virtual mediante **Google Meet**, garantizando un espacio equitativo de participación para cada integrante:
+## 2. Ceremonias y reuniones
+Las reuniones sincrónicas se realizan mediante **Google Meet**, garantizando asistencia y tiempo equitativo de intervención por integrante (aprox. 5 a 7 minutos por persona en seguimiento), combinadas con evidencia escrita verificable en el repositorio:
 
-| Tipo de reunión | Frecuencia | Duración | Propósito |
-| :--- | :--- | :--- | :--- |
-| **Seguimiento diario (*Daily*)** | Diaria (lunes a sábado) a las 8 pm - 9 pm | 15 a 20 minutos | Revisar avances, verificar el cumplimiento de los *issues* activos y detectar bloqueos en ambas iteraciones. |
-| **Ceremonias de iteración** | Semanal (planeación, revisión y retrospectiva) | 45 a 60 minutos | Planificar ítems, validar entregables, evaluar métricas y definir mejoras de proceso. |
+| Ceremonia | Frecuencia y horario | Duración (*timebox*) | Quién lidera (TSPi) | Registro verificable |
+| :--- | :--- | :--- | :--- | :--- |
+| **Planeación de iteración** | Inicio de iteración (sábado, p. ej. 7:30 p. m.) | **60 a 90 minutos** | **Gerente de planeación** | Milestone abierto, tablero GitHub Projects `#4` y acta `docs/ceremonias/iteracion-0X/planeacion.md` |
+| **Seguimiento diario (*Daily*)** | Lunes a sábado (franja 7:30 p. m. – 9:00 p. m.) | **Máx. 15 minutos** | **Líder de equipo** | **Escrito en GitHub Discussions (categoría `Daily`)** respondiendo las 3 preguntas (*¿Qué se hizo? ¿Qué se hará? ¿Qué impide avanzar?*) + tablero actualizado antes de iniciar |
+| **Refinamiento (*Grooming*)** | Durante la iteración según necesidad | **30 a 45 minutos** | **Gerente de desarrollo** | Artefactos `spec.md`, `plan.md`, `tasks.md` e *issues*/*sub-issues* estimados (`<= 4.00 h`) |
+| **Revisión (*Demo*)** | Cierre de iteración (viernes) | **45 minutos** *(bloque de 90 min con Retrospectiva)* | **Líder de equipo** | Demostración funcional, Milestone cerrado, Release (`v0.1`, `v1.0`) y acta `docs/ceremonias/iteracion-0X/revision.md` |
+| **Retrospectiva** | Inmediatamente después de la Revisión | **45 minutos** *(bloque de 90 min con Revisión)* | **Gerente de calidad y proceso** | Acta `docs/ceremonias/iteracion-0X/retrospectiva.md` e issues con etiqueta `mejora` |
 
-## 3. Dedicación y gestión del tiempo
-* **Capacidad estimada:** Se proyectan **36 horas por iteración** para el desarrollo del equipo, distribuidas en **30 horas de trabajo efectivo** (comprometibles en *sub-issues*) y **6 horas de reserva** destinadas exclusivamente a atender imprevistos.
-* **Ritmo diario:** Se espera una dedicación aproximada de **2 horas diarias** por integrante.
-* **Días de descanso:** Los domingos no se trabaja en el proyecto, salvo que sea estrictamente necesario para cumplir con una entrega crítica.
-* **Flexibilidad y reposición:** Si un integrante no puede trabajar un día debido a un imprevisto, podrá reponer esas horas en otro día que le resulte cómodo, siempre que no afecte los compromisos de la iteración.
+* **Claridad documental:** En `docs/ceremonias/iteracion-0X/` se registran exclusivamente las **3 actas formales de la iteración** (`planeacion.md`, `revision.md` y `retrospectiva.md`); los seguimientos diarios viven en **GitHub Discussions (`Daily`)**.
+* Todo impedimento detectado en el *Daily* se convierte de inmediato en una acción concreta, reasignación de apoyo o escalamiento.
+
+## 3. Dedicación, paralelismo y gestión del tiempo
+* **Capacidad estimada:** Se proyectan **36.00 horas por iteración** para el equipo, distribuidas en **30.00 horas efectivas** (comprometibles en *sub-issues* de máximo `4.00 h`) y **6.00 horas de reserva** destinadas exclusivamente a imprevistos.
+* **Ejecución en paralelo por *sub-issues*:** Los casos de uso no se asignan como bloques monolíticos a una sola persona; sus *sub-issues* se reparten entre varios integrantes respetando el orden de dependencias para avanzar en paralelo.
+* **Ritmo diario y flexibilidad:** Se estima una dedicación promedio de **2 horas diarias** por integrante. Cuando un integrante informe con antelación una restricción puntual de horario en un día específico (p. ej. compromisos académicos o laborales), adelantará o repondrá su bloque de horas en el fin de semana o en los días contiguos acordados en la planeación sin afectar la ruta crítica del equipo.
 
 ## 4. Toma de decisiones
-* Las decisiones técnicas y de proceso se buscan inicialmente por **consenso** entre los cuatro integrantes.
-* **Mecanismo de desempate:** Cuando no exista consenso, la decisión se resuelve evaluando la **prioridad** del objetivo frente a los **recursos disponibles**, tomando el **tiempo** como criterio determinante.
+1. Las decisiones técnicas y de proceso se buscan inicialmente por **consenso** (límite de deliberación: **10 minutos**).
+2. Si no hay consenso en 10 minutos, se somete a votación por mayoría.
+3. **Mecanismo de desempate (equipo de 4 integrantes):** En caso de empate (2 a 2), decide el integrante cuyo **rol TSPi es responsable directo del tema**, priorizando el objetivo de la iteración frente al tiempo y recursos disponibles:
+   * Arquitectura, diseño o especificaciones SDD: **Gerente de desarrollo** (registrado en ADR o `spec.md`).
+   * Alcance, prioridades o balanceo del backlog: **Gerente de planeación**.
+   * Estándares, pruebas/validaciones o proceso: **Gerente de calidad y proceso**.
+   * Repositorio, entorno, configuración o despliegue: **Gerente de soporte**.
+4. Toda decisión relevante queda documentada en el acta correspondiente, *issue* o ADR.
 
 ## 5. Cumplimiento y manejo de imprevistos
-* **Aviso de ausencia o cambio de jornada:** Si un integrante no puede asistir a la reunión diaria o trabajar ese día, debe avisar en el grupo de WhatsApp con al menos **2 horas de anticipación** e indicar cuándo repondrá el tiempo.
-* **Aviso de retraso en *issues* o bloqueos:** Si una tarea corre riesgo de no completarse a tiempo, debe comunicarse con al menos **24 horas de anticipación** para activar el apoyo del equipo o hacer uso de las horas de reserva.
-* **Manejo de incumplimientos:** Ante el incumplimiento reiterado de acuerdos o plazos sin previo aviso, el Líder de equipo conversará directamente con el integrante para identificar causas, acordar un plan de recuperación inmediato y evitar impactos en la entrega.
+* **Aviso de ausencia o cambio de jornada:** Avisar en el grupo oficial con al menos **2 horas de anticipación** para el *Daily* e indicar cuándo se repondrá el avance.
+* **Aviso de riesgo en *sub-issues* o bloqueos:** Comunicar cualquier riesgo de retraso con al menos **24 horas de anticipación** para redistribuir subtareas con la Gerente de planeación o activar las `6.00 h` de reserva.
+* **Manejo de incumplimientos:** Dos incumplimientos sin aviso dentro de la misma iteración se abordan con el Líder de equipo y se tratan formalmente como causa de proceso en la retrospectiva; si persiste, se informa al docente.
 
 ## 6. Respeto, retroalimentación y desacuerdos
-* **Retroalimentación:** Se realiza de forma constructiva y enfocada en el trabajo (nunca en las personas) a través de comentarios en **Pull Requests**, mensajes en el grupo de WhatsApp o llamadas cuando se requiera mayor claridad.
-* **Manejo de conflictos:** Cualquier desacuerdo se aborda con respeto y diálogo abierto, priorizando siempre el bienestar de todos los integrantes y la continuidad del trabajo en equipo sobre el proyecto.
+* **Retroalimentación objetiva:** Las revisiones de código y comentarios se enfocan siempre en el producto y la arquitectura (nunca en las personas), señalando propuestas concretas de mejora.
+* **Cultura sin culpables:** En las retrospectivas se analizan causas del proceso y acciones verificables, no culpables individuales.
 
-## 7. Entregas internas
-* **Seguimiento:** Los avances se gestionan de forma diaria, manteniendo flexibilidad durante los primeros días de cada semana para adaptarse a los horarios individuales.
-* **Cierre interno:** Todos los *issues* y Pull Requests de la iteración deben quedar listos e integrados con al menos **1 o 2 días de anticipación** respecto a la entrega oficial, dejando margen suficiente para revisión por pares, correcciones y ejecución de pruebas y validaciones.
-* **Compromiso de cierre:** En los días previos a una entrega formal, el equipo concentra esfuerzos para asegurar la culminación completa y funcional de los entregables acordados.
+## 7. Entregas internas y flujo de Pull Requests
+* **Ramas y commits atómicos:** Nunca se hacen commits directos sobre `main`. Cada *sub-issue* (`<= 4.00 h`) o entregable documental se trabaja en una rama corta desde `main` con commits atómicos en formato *Conventional Commits* y Pull Request que incluya `Closes #<id>` y la lista de verificación de `.github/pull_request_template.md`.
+* **Plazo máximo de revisión de Pull Requests:** Todo Pull Request abierto debe ser revisado por otro integrante en un plazo **máximo de 1 día hábil (24 horas)**. Ningún PR se fusiona sin revisión por pares.
+* **Cierre interno de iteración:** Los *sub-issues* y Pull Requests funcionales deben quedar integrados con **1 a 2 días de margen** antes del cierre oficial para ejecutar `validacion.md` de extremo a extremo y preparar el Release.
 
 ## 8. Compromisos mínimos del equipo
-* **Profesionalismo:** Cada integrante asume sus funciones y su rol TSPi con autonomía, responsabilidad, puntualidad y cuidado por la calidad técnica del código y la documentación.
-* **Soporte y colaboración:** Todos los integrantes se comprometen a respaldar a sus compañeros ante bloqueos técnicos o de tiempo, priorizando el logro del objetivo común por encima del trabajo aislado.
+* **Profesionalismo y rol activo:** Cada integrante ejerce con autonomía tanto sus tareas de desarrollo como las responsabilidades propias de su rol TSPi vigente en la iteración.
+* **Soporte mutuo:** Todo el equipo respalda el cierre de los casos de uso comprometidos en la iteración por encima del trabajo individual aislado.
 
 ## Firmas de acuerdo
-Al firmar este documento, todos los integrantes declaran conocer y aceptar las normas establecidas para el desarrollo del proyecto:
+Todos los integrantes declaran conocer y aceptar las normas vigentes del proyecto:
 
-| Integrante | Firma / Aceptación | Fecha |
-| :--- | :--- | :--- |
-| **Andrei Carro Flores** | _Aceptado_ | 27/11/2026 |
-| **Juan José Hernández Velásquez** | _Aceptado_ | 27/11/2026 |
-| **Marita Costilla** | _Aceptado_ | 27/11/2026 |
-| **Víctor Manuel Valencia Álvarez** | _Aceptado_ | 27/11/2026 |
+| Integrante | Rol TSPi (Iteración 2) | Firma / Aceptación | Fecha actualización |
+| :--- | :--- | :--- | :--- |
+| **Andrei Carro Flores (`@Kippie01PW`)** | Líder de equipo | _Aceptado_ | 05/12/2026 |
+| **Juan José Hernández Velásquez (`@JuaanJoH`)** | Gerente de desarrollo | _Aceptado_ | 05/12/2026 |
+| **Marita Costilla (`@MaritaCostilla`)** | Gerente de planeación y Gerente de soporte | _Aceptado_ | 05/12/2026 |
+| **Víctor Manuel Valencia Álvarez (`@victormanuelvalencia`)** | Gerente de calidad y proceso | _Aceptado_ | 05/12/2026 |
