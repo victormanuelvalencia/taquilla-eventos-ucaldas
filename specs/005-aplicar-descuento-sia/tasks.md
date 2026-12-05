@@ -20,7 +20,7 @@
       Depende de: CU-05-T02 *(requiere repositorios base de `CU-04-T03` y composición base de `CU-04-T04`)*
       Alcance y calidad: Implementa `SIASimulado` (`ServicioSIA`, `SIA_PROVEEDOR=simulado`) con soporte configurable de estudiantes, egresados, doble condición, no vinculados y simulación de falla/recuperación técnica (`SIA_SIMULAR_FALLA`, lanzando `ServicioSIAError`) sin modificar el núcleo (`ADR-004`). Implementa en `RepositorioReservasPostgres` y `RepositorioBoletasPostgres` las consultas SQL parametrizadas de ocupación SIA usando `ahora` del puerto `Reloj` (`expira_en > %s`). Ensambla `SIASimulado` y `ConsultarDescuentoSIA` en `bootstrap.py`, documenta las variables SIA en `.env.example`, carga en `src/scripts/datos_demo.py` los perfiles SIA (`1053800101`, `1053800102`, `1053800103`) y localidades con precios `10001`, `10002`, `10003` COP, y añade la verificación concurrente de unicidad SIA en `src/scripts/validar_concurrencia_reservas.py` (`EAC-01`).
 
-- [ ] CU-05-T04 Exponer detalle de descuento y advertencia SIA en `AdaptadorWebComprador` y `Módulo Web Comprador`
+- [X] CU-05-T04 Exponer detalle de descuento y advertencia SIA en `AdaptadorWebComprador` y `Módulo Web Comprador`
       Archivos: `src/backend/src/adapters/in_/http/esquemas_comprador.py`, `src/backend/src/adapters/in_/http/adaptador_web_comprador.py`, `src/frontend/src/api/comprador.ts`, `src/frontend/src/modules/comprador/store.ts`, `src/frontend/src/modules/comprador/components/ReservaConfirmadaPanel.vue`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21
       Depende de: CU-05-T03 *(requiere flujo web de reserva de `CU-04-T04` y `CU-04-T05`)*

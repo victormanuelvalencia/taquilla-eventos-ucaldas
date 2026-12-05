@@ -42,6 +42,7 @@ export interface ReservaCreadaDto {
   monto_total_cop: number;
   aplico_descuento_sia: boolean;
   porcentaje_descuento_sia: number;
+  advertencia_sia?: string | null;
   estado: EstadoReserva;
   creada_en: string;
   expira_en: string;

@@ -1,4 +1,4 @@
-"""Adaptador de entrada HTTP (FastAPI) para el módulo Comprador (CU-03, CU-04)."""
+"""Adaptador de entrada HTTP (FastAPI) para el módulo Comprador (CU-03, CU-04, CU-05)."""
 
 from datetime import date, datetime
 from typing import Annotated
@@ -85,6 +85,12 @@ class AdaptadorWebComprador:
             response_model=ReservaCreadaRespuesta,
             status_code=status.HTTP_201_CREATED,
             summary="Crear reserva temporal de boletas sin contraseña",
+            description=(
+                "Crea una reserva temporal vigente por 10 minutos sin requerir cuenta ni contraseña. "
+                "Consulta automáticamente el SIA para aplicar el descuento institucional en 1 boleta "
+                "cuando corresponda y expone `aplico_descuento_sia`, `porcentaje_descuento_sia`, "
+                "`monto_total_cop` y `advertencia_sia` en caso de indisponibilidad del SIA."
+            ),
             responses={
                 status.HTTP_400_BAD_REQUEST: RESPUESTAS_ERROR_HTTP[status.HTTP_400_BAD_REQUEST],
                 status.HTTP_404_NOT_FOUND: RESPUESTAS_ERROR_HTTP[status.HTTP_404_NOT_FOUND],
@@ -120,7 +126,7 @@ class AdaptadorWebComprador:
         return EventoCarteleraRespuesta.desde_proyeccion(evento)
 
     def crear_reserva(self, peticion: CrearReservaPeticion) -> ReservaCreadaRespuesta:
-        """Crea una reserva temporal vigente por 10 minutos sin cuenta ni contraseña."""
+        """Crea una reserva temporal vigente por 10 minutos exponiendo el detalle y advertencia SIA."""
         reserva = self._crear_reserva.crear_reserva(peticion.a_comando())
         return ReservaCreadaRespuesta.desde_proyeccion(reserva)
 

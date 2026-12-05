@@ -1,4 +1,4 @@
-"""Esquemas Pydantic (DTOs) y conversiones de zona horaria para el módulo Comprador (CU-03, CU-04)."""
+"""Esquemas Pydantic (DTOs) y conversiones de zona horaria para el módulo Comprador (CU-03, CU-04, CU-05)."""
 
 import math
 from datetime import date, datetime, time, timedelta, timezone
@@ -91,10 +91,26 @@ class ReservaCreadaRespuesta(BaseModel):
     cantidad: int
     monto_total_cop: int = Field(
         ...,
-        description="Monto total en pesos colombianos (COP).",
+        description=(
+            "Monto total entero en pesos colombianos (COP), "
+            "con descuento SIA aplicado si corresponde."
+        ),
     )
-    aplico_descuento_sia: bool
-    porcentaje_descuento_sia: float
+    aplico_descuento_sia: bool = Field(
+        ...,
+        description="Indica si se aplicó descuento institucional del SIA sobre 1 boleta de la reserva.",
+    )
+    porcentaje_descuento_sia: float = Field(
+        ...,
+        description="Porcentaje de descuento institucional del SIA aplicado a 1 boleta (0, 30 o 50).",
+    )
+    advertencia_sia: str | None = Field(
+        default=None,
+        description=(
+            "Advertencia explícita informando que no fue posible validar la vinculación en el SIA "
+            "y que se aplicó tarifa completa de público general."
+        ),
+    )
     estado: EstadoReserva
     creada_en: datetime = Field(
         ...,
@@ -119,6 +135,7 @@ class ReservaCreadaRespuesta(BaseModel):
             monto_total_cop=int(reserva.monto_total_cop),
             aplico_descuento_sia=reserva.aplico_descuento_sia,
             porcentaje_descuento_sia=float(reserva.porcentaje_descuento_sia),
+            advertencia_sia=reserva.advertencia_sia,
             estado=reserva.estado,
             creada_en=_convertir_utc_a_bogota(reserva.creada_en),
             expira_en=_convertir_utc_a_bogota(reserva.expira_en),
