@@ -38,6 +38,46 @@ export function formatearPrecioCop(precioCop: number): string {
   return precioCop === 0 ? `${formato} COP (Entrada libre)` : `${formato} COP`;
 }
 
+export function normalizarAdvertenciaSia(advertencia?: string | null): string | null {
+  const texto = advertencia?.trim();
+  return texto ? texto : null;
+}
+
+export function tieneDescuentoSiaAplicado(
+  reserva: Pick<ReservaCreadaDto, "aplico_descuento_sia" | "porcentaje_descuento_sia">,
+): boolean {
+  return reserva.aplico_descuento_sia && reserva.porcentaje_descuento_sia > 0;
+}
+
+export function formatearPorcentajeDescuentoSia(porcentaje: number): string {
+  if (!Number.isFinite(porcentaje) || porcentaje <= 0) {
+    return "0%";
+  }
+  const texto = Number.isInteger(porcentaje)
+    ? porcentaje.toString()
+    : Number(porcentaje.toFixed(2)).toString();
+  return `${texto}%`;
+}
+
+export function formatearDetalleDescuentoSia(
+  reserva: Pick<
+    ReservaCreadaDto,
+    "aplico_descuento_sia" | "porcentaje_descuento_sia" | "cantidad" | "advertencia_sia"
+  >,
+): string {
+  if (tieneDescuentoSiaAplicado(reserva)) {
+    const porcentaje = formatearPorcentajeDescuentoSia(reserva.porcentaje_descuento_sia);
+    if (reserva.cantidad > 1) {
+      return `Descuento institucional SIA del ${porcentaje} aplicado a 1 boleta (tarifa completa en las demás)`;
+    }
+    return `Descuento institucional SIA del ${porcentaje} aplicado a 1 boleta`;
+  }
+  if (normalizarAdvertenciaSia(reserva.advertencia_sia)) {
+    return "Tarifa completa (0% — no fue posible validar el SIA)";
+  }
+  return "Sin descuento SIA (0% — tarifa de público general)";
+}
+
 export function formatearCupoDisponible(cupoDisponible: number): string {
   if (cupoDisponible <= 0) {
     return "Agotado (0 disponibles)";
@@ -143,6 +183,12 @@ export const useCompradorStore = defineStore("comprador", () => {
   const errorReloj = ref<string | null>(null);
 
   const relojDemoDisponible = computed<boolean>(() => relojDemo.value !== null);
+  const advertenciaSiaReservaActual = computed<string | null>(() =>
+    normalizarAdvertenciaSia(reservaActual.value?.advertencia_sia),
+  );
+  const tieneDescuentoSiaReservaActual = computed<boolean>(() =>
+    reservaActual.value ? tieneDescuentoSiaAplicado(reservaActual.value) : false,
+  );
 
   function limpiarMensajesReserva(): void {
     errorReserva.value = null;
@@ -325,6 +371,8 @@ export const useCompradorStore = defineStore("comprador", () => {
     errorCartelera,
     errorDetalle,
     reservaActual,
+    advertenciaSiaReservaActual,
+    tieneDescuentoSiaReservaActual,
     creandoReserva,
     errorReserva,
     erroresCamposReserva,

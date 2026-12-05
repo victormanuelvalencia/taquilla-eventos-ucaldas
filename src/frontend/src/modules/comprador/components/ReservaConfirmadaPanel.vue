@@ -4,9 +4,13 @@ import { computed } from "vue";
 import type { ReservaCreadaDto } from "../../../api/comprador";
 import {
   etiquetaEstadoReserva,
+  formatearDetalleDescuentoSia,
   formatearFechaHoraBogota,
+  formatearPorcentajeDescuentoSia,
   formatearPrecioCop,
+  normalizarAdvertenciaSia,
   reservaSigueVigenteEnInstante,
+  tieneDescuentoSiaAplicado,
 } from "../store";
 
 const props = withDefaults(
@@ -45,6 +49,14 @@ const etiquetaEstadoVisual = computed<string>(() => {
 const descripcionCantidad = computed<string>(() =>
   props.reserva.cantidad === 1 ? "1 boleta" : `${props.reserva.cantidad} boletas`,
 );
+
+const advertenciaSia = computed<string | null>(() =>
+  normalizarAdvertenciaSia(props.reserva.advertencia_sia),
+);
+
+const tieneDescuentoSia = computed<boolean>(() => tieneDescuentoSiaAplicado(props.reserva));
+
+const detalleDescuentoSia = computed<string>(() => formatearDetalleDescuentoSia(props.reserva));
 </script>
 
 <template>
@@ -81,6 +93,18 @@ const descripcionCantidad = computed<string>(() =>
       </button>
     </div>
 
+    <div
+      v-if="advertenciaSia"
+      class="panel-reserva__advertencia-sia"
+      role="alert"
+      aria-live="assertive"
+    >
+      <strong class="panel-reserva__advertencia-titulo">
+        Aviso sobre la validación del descuento SIA
+      </strong>
+      <p class="panel-reserva__advertencia-texto">{{ advertenciaSia }}</p>
+    </div>
+
     <dl class="panel-reserva__detalle">
       <div class="detalle-item detalle-item--ancho">
         <dt>Identificador de la reserva</dt>
@@ -107,6 +131,18 @@ const descripcionCantidad = computed<string>(() =>
       <div class="detalle-item">
         <dt>Monto total en COP</dt>
         <dd class="detalle-item__destacado">{{ formatearPrecioCop(reserva.monto_total_cop) }}</dd>
+      </div>
+
+      <div class="detalle-item">
+        <dt>Descuento institucional SIA</dt>
+        <dd class="detalle-item__sia">
+          <span v-if="tieneDescuentoSia" class="insignia-descuento-sia">
+            {{ formatearPorcentajeDescuentoSia(reserva.porcentaje_descuento_sia) }} en 1 boleta
+          </span>
+          <span :class="{ 'detalle-item__destacado': tieneDescuentoSia }">
+            {{ detalleDescuentoSia }}
+          </span>
+        </dd>
       </div>
 
       <div class="detalle-item">
@@ -268,5 +304,45 @@ const descripcionCantidad = computed<string>(() =>
   margin: 0;
   font-size: 0.9rem;
   color: var(--color-texto);
+}
+
+.panel-reserva__advertencia-sia {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 6px;
+  background-color: #fffbeb;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+}
+
+.panel-reserva__advertencia-titulo {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.panel-reserva__advertencia-texto {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.detalle-item__sia {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.insignia-descuento-sia {
+  display: inline-block;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background-color: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #93c5fd;
 }
 </style>
