@@ -63,6 +63,20 @@ _SQL_CONTAR_CUPOS_VIGENTES_COMPRADOR_EVENTO: Final[LiteralString] = """
       AND expira_en > %s
 """
 
+_SQL_EXISTE_RESERVA_CON_DESCUENTO_SIA_ACTIVA_O_CONFIRMADA: Final[LiteralString] = """
+    SELECT EXISTS (
+        SELECT 1
+        FROM reservas
+        WHERE evento_id = %s
+          AND comprador_documento = %s
+          AND aplico_descuento_sia = TRUE
+          AND (
+              (estado = 'vigente' AND expira_en > %s)
+              OR estado = 'confirmada'
+          )
+    ) AS existe
+"""
+
 _SQL_INSERTAR_RESERVA: Final[LiteralString] = """
     INSERT INTO reservas (
         id,
@@ -236,6 +250,25 @@ class RepositorioReservasPostgres:
         if fila is None:
             return 0
         return int(fila["total_reservados"])
+
+    def existe_reserva_con_descuento_sia_activa_o_confirmada(
+        self,
+        evento_id: UUID,
+        documento: str,
+        ahora: datetime,
+    ) -> bool:
+        """Indica si existe una reserva vigente (expira_en > ahora) o confirmada con descuento SIA."""
+        _validar_uuid(evento_id, "el evento")
+        documento_limpio = Comprador.validar_documento(documento)
+        ahora_utc = _asegurar_utc_estricto(ahora)
+        with self._conexion.sesion_lectura() as conn:
+            fila = conn.execute(
+                _SQL_EXISTE_RESERVA_CON_DESCUENTO_SIA_ACTIVA_O_CONFIRMADA,
+                (evento_id, documento_limpio, ahora_utc),
+            ).fetchone()
+        if fila is None:
+            return False
+        return bool(fila["existe"])
 
     def guardar_reserva(self, reserva: Reserva) -> None:
         """Persiste una nueva reserva dentro de la transacción activa."""

@@ -31,6 +31,16 @@ _SQL_CONTAR_BOLETAS_COMPRADOR_EVENTO: Final[LiteralString] = """
       AND comprador_documento = %s
 """
 
+_SQL_EXISTE_BOLETA_CON_DESCUENTO_SIA: Final[LiteralString] = """
+    SELECT EXISTS (
+        SELECT 1
+        FROM boletas
+        WHERE evento_id = %s
+          AND comprador_documento = %s
+          AND tiene_descuento_sia = TRUE
+    ) AS existe
+"""
+
 
 class RepositorioBoletasPostgres:
     """Implementación en PostgreSQL del puerto RepositorioBoletas con SQL parametrizado."""
@@ -83,6 +93,19 @@ class RepositorioBoletasPostgres:
         if fila is None:
             return 0
         return int(fila["total_boletas"])
+
+    def existe_boleta_con_descuento_sia(self, evento_id: UUID, documento: str) -> bool:
+        """Indica si el comprador ya posee una boleta pagada con descuento SIA en el evento."""
+        _validar_uuid(evento_id, "el evento")
+        documento_limpio = Comprador.validar_documento(documento)
+        with self._conexion.sesion_lectura() as conn:
+            fila = conn.execute(
+                _SQL_EXISTE_BOLETA_CON_DESCUENTO_SIA,
+                (evento_id, documento_limpio),
+            ).fetchone()
+        if fila is None:
+            return False
+        return bool(fila["existe"])
 
 
 def _validar_uuid(valor: UUID, nombre_campo: str) -> None:
