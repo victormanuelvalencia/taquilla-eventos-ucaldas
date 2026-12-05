@@ -26,13 +26,13 @@
       Depende de: CU-04-T03 *(requiere `AdaptadorWebComprador` y `RelojControlable` de `CU-03-T05`)*
       Alcance y calidad: Añade `POST /api/comprador/reservas` (público sin contraseña) en `AdaptadorWebComprador` con DTOs Pydantic, formateo temporal `America/Bogota`, omisión de `aforo` total y mapeo de excepciones de dominio a códigos HTTP (`400`/`422`, `404`, `409`). Conecta `GestorTransaccionesPostgres` y `CrearReserva` en `bootstrap.py`, amplía `scripts/datos_demo.py` (localidades de pago y `0 COP`, compradores con reservas/boletas previas, reservas vencidas y anuladas) y crea `scripts/validar_concurrencia_reservas.py` (`ADR-002` línea 34) junto con instrucciones en `README.md`.
 
-- [ ] CU-04-T05 Implementar flujo de reserva sin contraseña en el `Módulo Web Comprador`
+- [X] CU-04-T05 Implementar flujo de reserva sin contraseña en el `Módulo Web Comprador`
       Archivos: `frontend/src/api/comprador.ts`, `frontend/src/modules/comprador/store.ts`, `frontend/src/modules/comprador/components/ReservaForm.vue`, `frontend/src/modules/comprador/components/ReservaConfirmadaPanel.vue`, `frontend/src/modules/comprador/views/EventoPublicoDetalleView.vue`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 20, 21, 24, 25
       Depende de: CU-04-T04 *(requiere vistas de cartelera de `CU-03-T06`)*
       Alcance y calidad: Añade el cliente OpenAPI tipado `crearReserva` y extiende el store `Pinia` y `EventoPublicoDetalleView.vue` con `ReservaForm.vue` (localidad única, cantidad `1..4`, campos `documento`, `correo` y `celular` sin contraseña, validación básica en cliente sin duplicar reglas autoritativas y visualización clara de errores HTTP) y `ReservaConfirmadaPanel.vue` (identificador de reserva, monto total en COP y vigencia de 10 minutos, refrescando cupos tras reservar o al avanzar el tiempo en `DemoRelojBar.vue`).
 
-- [ ] CU-04-T06 Ejecutar validación funcional, de concurrencia (`EAC-01`) y temporal (`EAC-03`) de `CU-04`
+- [X] CU-04-T06 Ejecutar validación funcional, de concurrencia (`EAC-01`) y temporal (`EAC-03`) de `CU-04`
       Archivos: `specs/004-crear-reserva/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
       Depende de: CU-04-T05
