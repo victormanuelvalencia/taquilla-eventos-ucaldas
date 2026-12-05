@@ -8,7 +8,7 @@
       Depende de: ninguna *(reutiliza `Comprador.validar_documento()` y excepciones base de `CU-04-T01`)*
       Alcance y calidad: Implementa en Python 3.12+ stdlib pura (0 dependencias externas) el objeto de valor `EstadoVinculacionSIA` (`es_estudiante`, `es_egresado`, `porcentaje_descuento()` con `50%` estudiante o ambos sin acumular, `30%` egresado y `0%` público general) y `calcular_descuento_una_boleta(precio_cop)` aplicando descuento sobre `1` boleta únicamente cuando `precio_cop > 0` con `Decimal` y redondeo bancario al entero par más cercano (`ROUND_HALF_EVEN`), apoyándose en la validación de documento obligatorio de `Comprador` sin duplicar reglas.
 
-- [ ] CU-05-T02 Definir `ServicioSIA` y `ConsultarDescuentoSIAPort`, implementar `ConsultarDescuentoSIA` e integrarlo en `CrearReserva`
+- [x] CU-05-T02 Definir `ServicioSIA` y `ConsultarDescuentoSIAPort`, implementar `ConsultarDescuentoSIA` e integrarlo en `CrearReserva`
       Archivos: `src/backend/src/core/ports/in_/__init__.py`, `src/backend/src/core/ports/in_/consultar_descuento_sia_port.py`, `src/backend/src/core/ports/in_/crear_reserva_port.py`, `src/backend/src/core/ports/out/__init__.py`, `src/backend/src/core/ports/out/servicio_sia.py`, `src/backend/src/core/ports/out/repositorio_reservas.py`, `src/backend/src/core/ports/out/repositorio_boletas.py`, `src/backend/src/core/application/__init__.py`, `src/backend/src/core/application/consultar_descuento_sia.py`, `src/backend/src/core/application/crear_reserva.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
       Depende de: CU-05-T01 *(requiere `CrearReserva` y repositorios de `CU-04-T02`)*

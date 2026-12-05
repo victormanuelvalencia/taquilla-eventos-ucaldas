@@ -5,6 +5,7 @@ from .reloj import Reloj
 from .repositorio_boletas import RepositorioBoletas
 from .repositorio_eventos import RepositorioEventos
 from .repositorio_reservas import RepositorioReservas
+from .servicio_sia import ServicioSIA, ServicioSIAError
 
 __all__ = [
     "GestorTransacciones",
@@ -12,4 +13,6 @@ __all__ = [
     "RepositorioBoletas",
     "RepositorioEventos",
     "RepositorioReservas",
+    "ServicioSIA",
+    "ServicioSIAError",
 ]
