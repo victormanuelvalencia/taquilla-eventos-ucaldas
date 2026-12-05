@@ -47,9 +47,9 @@ skinparam note {
 }
 
 ' ============================================================================
-' CONTENEDOR ÚNICO C4 NIVEL 3: API DE TAQUILLA (backend/src/)
+' CONTENEDOR ÚNICO C4 NIVEL 3: API DE TAQUILLA (src/backend/src/)
 ' ============================================================================
-package "API de taquilla [Contenedor: backend/src/ — Python 3.12+ / FastAPI + Uvicorn]" as api_taquilla #F8FAFC {
+package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAPI + Uvicorn]" as api_taquilla #F8FAFC {
 
   ' --------------------------------------------------------------------------
   ' 1. COMPOSITION ROOT (config/)
@@ -250,7 +250,7 @@ out_messaging ..> dom_proy : formatea datos de Boleta
 ' NOTAS DE VERIFICACIÓN ESTÁTICA Y DAG ACÍCLICO
 ' ============================================================================
 note bottom of core
-  **Contratos estáticos (backend/pyproject.toml — ADR-001, ADR-003, ADR-007):**
+  **Contratos estáticos (src/backend/pyproject.toml — ADR-001, ADR-003, ADR-007):**
   1. import-linter: src.core NO importa adapters, config, fastapi, uvicorn,
      pydantic, starlette, psycopg, qrcode, dotenv ni anyio.
   2. import-linter: src.core.domain NO importa src.core.ports ni src.core.application.

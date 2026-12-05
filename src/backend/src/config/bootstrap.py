@@ -28,7 +28,7 @@ from ..core.application import (
 )
 from ..core.ports.out import Reloj
 
-_RAIZ_REPOSITORIO = Path(__file__).resolve().parents[3]
+_RAIZ_REPOSITORIO = Path(__file__).resolve().parents[4]
 _HOST_DEFECTO = "0.0.0.0"
 _PUERTO_DEFECTO = 8000
 _RELOJ_MODO_DEFECTO = "sistema"

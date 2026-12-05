@@ -16,8 +16,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import UUID, uuid5
 
-_RAIZ_REPOSITORIO: Final[Path] = Path(__file__).resolve().parents[1]
-_DIRECTORIO_BACKEND: Final[Path] = _RAIZ_REPOSITORIO / "backend"
+_RAIZ_REPOSITORIO: Final[Path] = Path(__file__).resolve().parents[2]
+_DIRECTORIO_BACKEND: Final[Path] = _RAIZ_REPOSITORIO / "src" / "backend"
 if str(_DIRECTORIO_BACKEND) not in sys.path:
     sys.path.insert(0, str(_DIRECTORIO_BACKEND))
 

@@ -5,21 +5,21 @@
 ## Decisiones que aplican
 
 - **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
-  Implica aislar completamente las entidades de dominio (`Organizador`, `Evento`, `Localidad`, `EstadoEvento`), los puertos (`RegistrarEventoPort`, `RepositorioEventos`) y el caso de uso (`RegistrarEvento`) dentro de `backend/src/core/`, sin importaciones hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. El adaptador HTTP del organizador y el adaptador de persistencia PostgreSQL se conectan exclusivamente mediante dichos puertos desde `backend/src/config/bootstrap.py`, garantizando la regla de dependencia verificada por `import-linter`.
+  Implica aislar completamente las entidades de dominio (`Organizador`, `Evento`, `Localidad`, `EstadoEvento`), los puertos (`RegistrarEventoPort`, `RepositorioEventos`) y el caso de uso (`RegistrarEvento`) dentro de `src/backend/src/core/`, sin importaciones hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. El adaptador HTTP del organizador y el adaptador de persistencia PostgreSQL se conectan exclusivamente mediante dichos puertos desde `src/backend/src/config/bootstrap.py`, garantizando la regla de dependencia verificada por `import-linter`.
 
 - **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
-  Implica persistir los organizadores, eventos y localidades en **PostgreSQL** mediante el adaptador de persistencia relacional y migraciones en `backend/db/migrations/`, aplicando restricciones defensivas directamente en el esquema (`CHECK (aforo > 0)`, `CHECK (precio_cop >= 0)`, validación de estado válido e índice único sin distinción de mayúsculas/minúsculas para nombres de localidad por evento). Los bloqueos de concurrencia de cupos (`pg_advisory_xact_lock`, `SELECT ... FOR UPDATE`) y el índice de pagos no intervienen en `CU-01`.
+  Implica persistir los organizadores, eventos y localidades en **PostgreSQL** mediante el adaptador de persistencia relacional y migraciones en `src/backend/db/migrations/`, aplicando restricciones defensivas directamente en el esquema (`CHECK (aforo > 0)`, `CHECK (precio_cop >= 0)`, validación de estado válido e índice único sin distinción de mayúsculas/minúsculas para nombres de localidad por evento). Los bloqueos de concurrencia de cupos (`pg_advisory_xact_lock`, `SELECT ... FOR UPDATE`) y el índice de pagos no intervienen en `CU-01`.
 
 - **ADR-003 (`Aceptado`) — Modelado del tiempo mediante el puerto `Reloj`:**
   `CU-01` **no consume el puerto `Reloj`** (en concordancia con `docs/vistas/03-desarrollo.puml` y el escenario de `spec.md` que permite registrar borradores sin validar fecha futura). No obstante, aplica la convención de almacenamiento temporal definida en `ADR-003` y `01-logica.puml`: `Evento.fecha_hora_inicio` se modela en UTC (`datetime` consciente de zona horaria / `TIMESTAMPTZ` en PostgreSQL) y se convierte o formatea en `America/Bogota` únicamente en la capa de presentación/adaptadores.
 
 - **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica construir:
-  - El núcleo (`backend/src/core/`) en **Python 3.12+** usando únicamente librería estándar (`@dataclass`, `typing.Protocol`, `decimal.Decimal`, `datetime`, `uuid`, `enum.Enum`).
-  - El adaptador de entrada web en **FastAPI + Uvicorn** con DTOs **Pydantic** (`backend/src/adapters/in_/http/`), sin lógica de negocio en controladores ni esquemas HTTP.
-  - El adaptador de persistencia con **`psycopg` (v3)** y SQL explícito parametrizado (`backend/src/adapters/out/persistence/`), sin ORM.
-  - La interfaz de administración en **Vue 3 (Composition API) + TypeScript + Vite**, con `vue-router` y `Pinia`, consumiendo el contrato OpenAPI de FastAPI (`frontend/src/api/` y `frontend/src/modules/organizador/`).
-  - La verificación estática (`import-linter`, `ruff`, `mypy`, `vue-tsc`, `npm run build`), entorno reproducible (`docker-compose.yml`), datos de demostración (`scripts/datos_demo.py`) y el objetivo heredado de respuesta local `< 2 s` por operación (`RT-06`, `RT-07`).
+  - El núcleo (`src/backend/src/core/`) en **Python 3.12+** usando únicamente librería estándar (`@dataclass`, `typing.Protocol`, `decimal.Decimal`, `datetime`, `uuid`, `enum.Enum`).
+  - El adaptador de entrada web en **FastAPI + Uvicorn** con DTOs **Pydantic** (`src/backend/src/adapters/in_/http/`), sin lógica de negocio en controladores ni esquemas HTTP.
+  - El adaptador de persistencia con **`psycopg` (v3)** y SQL explícito parametrizado (`src/backend/src/adapters/out/persistence/`), sin ORM.
+  - La interfaz de administración en **Vue 3 (Composition API) + TypeScript + Vite**, con `vue-router` y `Pinia`, consumiendo el contrato OpenAPI de FastAPI (`src/frontend/src/api/` y `src/frontend/src/modules/organizador/`).
+  - La verificación estática (`import-linter`, `ruff`, `mypy`, `vue-tsc`, `npm run build`), entorno reproducible (`docker-compose.yml`), datos de demostración (`src/scripts/datos_demo.py`) y el objetivo heredado de respuesta local `< 2 s` por operación (`RT-06`, `RT-07`).
 
 - **ADRs que no aplican a `CU-01`:** `ADR-004` (pasarelas, mensajería y SIA no intervienen), `ADR-005` (no hay pagos ni compensaciones) y `ADR-006` (no se emiten boletas ni códigos QR).
 
@@ -29,16 +29,16 @@
 
 Todos los componentes corresponden estrictamente a los definidos en `docs/vistas/03-desarrollo.puml` y `docs/vistas/01-logica.puml`:
 
-### 1. Núcleo (`backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
+### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
 
-- **Dominio (`backend/src/core/domain/`):**
+- **Dominio (`src/backend/src/core/domain/`):**
   - `EstadoEvento` (`enum`): valores `borrador`, `publicado`, `cancelado`.
   - `Organizador` (`@dataclass`): `id: UUID`, `nombre: str`, `correo: str`.
   - `Localidad` (`@dataclass`): `id: UUID`, `evento_id: UUID`, `nombre: str`, `aforo: int`, `precio_cop: Decimal`, con `validar_invariantes()` (nombre obligatorio no vacío tras recorte de espacios, `aforo > 0`, `precio_cop >= 0` y sin parte decimal fraccionaria en COP).
   - `Evento` (`@dataclass`): `id: UUID`, `organizador_id: UUID`, `nombre: str`, `fecha_hora_inicio: datetime`, `lugar: str`, `estado: EstadoEvento`, `localidades: list[Localidad]`, con validaciones de campos obligatorios no vacíos (`nombre`, `lugar`, `fecha_hora_inicio`), validación de unicidad de nombres de localidad en el evento (sin distinguir mayúsculas/minúsculas ni espacios extremos) y métodos `editar_borrador(nombre, fecha_hora_inicio, lugar)`, `agregar_localidad(localidad)`, `actualizar_localidad(localidad)` y `eliminar_localidad(localidad_id)` en estado `borrador` (alineado con `01-logica.puml` y los escenarios 8, 20, 23 y 25 de `spec.md`). Rechaza cualquier modificación cuando `estado != EstadoEvento.borrador` (`publicado` o `cancelado`).
   - Excepciones de dominio puras (p. ej., errores de validación de invariantes, estado no editable, pertenencia inválida o recurso no encontrado) definidas dentro de `core/domain/`.
 
-- **Puertos de entrada (`backend/src/core/ports/in_/`):**
+- **Puertos de entrada (`src/backend/src/core/ports/in_/`):**
   - `RegistrarEventoPort` (`typing.Protocol`, `CU-01: crear, editar y consultar`): expone las operaciones de caso de uso para:
     - Listar organizadores registrados (para selección de perfil en el módulo organizador).
     - Crear evento en estado `borrador` (con 0, 1 o varias localidades iniciales, sin validar fecha futura).
@@ -47,20 +47,20 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
     - Agregar, actualizar y eliminar una localidad de un evento propio en estado `borrador`.
     - Tipos de entrada/salida en Python estándar (comandos/datos del núcleo, sin DTOs Pydantic).
 
-- **Puertos de salida (`backend/src/core/ports/out/`):**
+- **Puertos de salida (`src/backend/src/core/ports/out/`):**
   - `RepositorioEventos` (`typing.Protocol`): único puerto de salida usado por `CU-01` según `docs/vistas/03-desarrollo.puml`, con operaciones para consultar organizadores registrados (`listar_organizadores`, `obtener_organizador`), guardar un evento nuevo con sus localidades, listar eventos por `organizador_id`, obtener un evento con sus localidades por `evento_id` y persistir actualizaciones del borrador y sus localidades.
 
-- **Casos de uso (`backend/src/core/application/`):**
+- **Casos de uso (`src/backend/src/core/application/`):**
   - `RegistrarEvento`: implementa `RegistrarEventoPort`; orquesta `Organizador`, `Evento`, `Localidad` y `RepositorioEventos` para validar existencia del organizador seleccionado, verificar existencia del evento/localidad, garantizar propiedad (`evento.organizador_id == organizador_id`) en consulta de detalle y ediciones, delegar transiciones e invariantes a `Evento` y `Localidad`, y persistir mediante `RepositorioEventos`.
 
-### 2. Adaptadores (`backend/src/adapters/` y `frontend/`)
+### 2. Adaptadores (`src/backend/src/adapters/` y `src/frontend/`)
 
-- **Web (`backend/src/adapters/in_/http/` y `frontend/`):**
-  - **Backend HTTP (`backend/src/adapters/in_/http/`):** `AdaptadorWebOrganizador` (router FastAPI + DTOs Pydantic de petición/respuesta). Expone endpoints REST/OpenAPI para listar organizadores registrados, registrar evento en borrador, listar eventos propios del organizador seleccionado, consultar detalle de un evento propio, actualizar datos generales del borrador y agregar/actualizar/eliminar localidades. Valida formato básico de entrada en Pydantic (incluyendo conversión de fecha/hora `America/Bogota` a UTC y rechazo de decimales en `precio_cop`), invoca exclusivamente `RegistrarEventoPort` y traduce las excepciones de dominio a respuestas HTTP con mensajes claros (`400`/`422`, `403`, `404`).
-  - **Frontend Web (`frontend/`):**
-    - `Cliente OpenAPI` (`frontend/src/api/`): cliente HTTP TypeScript tipado contra el esquema OpenAPI de FastAPI.
-    - `Módulo Web Organizador` (`frontend/src/modules/organizador/`, con rutas en `vue-router` y estado en `Pinia`): pantalla de selección del perfil de organizador registrado, listado de eventos propios del organizador, vista de detalle con localidades y formularios para crear/editar eventos en borrador y agregar/editar/eliminar localidades mostrando los mensajes de error devueltos por el backend.
-- **Persistencia relacional (`backend/src/adapters/out/persistence/`):**
+- **Web (`src/backend/src/adapters/in_/http/` y `src/frontend/`):**
+  - **Backend HTTP (`src/backend/src/adapters/in_/http/`):** `AdaptadorWebOrganizador` (router FastAPI + DTOs Pydantic de petición/respuesta). Expone endpoints REST/OpenAPI para listar organizadores registrados, registrar evento en borrador, listar eventos propios del organizador seleccionado, consultar detalle de un evento propio, actualizar datos generales del borrador y agregar/actualizar/eliminar localidades. Valida formato básico de entrada en Pydantic (incluyendo conversión de fecha/hora `America/Bogota` a UTC y rechazo de decimales en `precio_cop`), invoca exclusivamente `RegistrarEventoPort` y traduce las excepciones de dominio a respuestas HTTP con mensajes claros (`400`/`422`, `403`, `404`).
+  - **Frontend Web (`src/frontend/`):**
+    - `Cliente OpenAPI` (`src/frontend/src/api/`): cliente HTTP TypeScript tipado contra el esquema OpenAPI de FastAPI.
+    - `Módulo Web Organizador` (`src/frontend/src/modules/organizador/`, con rutas en `vue-router` y estado en `Pinia`): pantalla de selección del perfil de organizador registrado, listado de eventos propios del organizador, vista de detalle con localidades y formularios para crear/editar eventos en borrador y agregar/editar/eliminar localidades mostrando los mensajes de error devueltos por el backend.
+- **Persistencia relacional (`src/backend/src/adapters/out/persistence/`):**
   - `RepositorioEventosPostgres`: implementa `RepositorioEventos` con `psycopg` v3 y SQL explícito parametrizado sobre PostgreSQL. Mapea filas SQL hacia `Organizador`, `Evento` y `Localidad`, y ejecuta en transacción local la creación y actualización de un evento junto con sus localidades (`eventos` + `localidades`) traduciendo violaciones de unicidad/restricciones a errores controlados.
 - **Pasarela de pago:** No aplica en `CU-01`.
 - **Mensajería:** No aplica en `CU-01`.
@@ -69,10 +69,10 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ### 3. Composición / Configuración e Infraestructura de Soporte
 
-- **`backend/src/config/bootstrap.py` (*Composition Root*):** lee variables de entorno (`.env`), configura el acceso a PostgreSQL, instancia `RepositorioEventosPostgres`, lo inyecta en `RegistrarEvento`, crea la aplicación FastAPI y monta `AdaptadorWebOrganizador`.
-- **`backend/db/migrations/`:** migración inicial SQL para PostgreSQL con tablas `organizadores`, `eventos` y `localidades`, llaves primarias/foráneas, restricciones `CHECK` e índice único case-insensitive.
-- **`scripts/datos_demo.py`:** script ejecutable de datos de demostración (`RT-07`) que carga organizadores registrados (p. ej., `"Oficina de Cultura UCaldas"` con correo `"cultura@ucaldas.edu.co"` y `"Bienestar Universitario"` para verificar aislamiento) y eventos iniciales con localidades.
-- **Configuración base del proyecto (`ADR-007`):** archivos iniciales requeridos al ser el primer caso de uso (`docker-compose.yml` con PostgreSQL, `.env.example`, `backend/pyproject.toml` con dependencias aprobadas y configuración de `import-linter`/`ruff`/`mypy`, `frontend/package.json` con dependencias aprobadas y configuración de `vue-tsc`/`vite`, y actualización de `README.md` si aplica para arranque desde cero).
+- **`src/backend/src/config/bootstrap.py` (*Composition Root*):** lee variables de entorno (`.env`), configura el acceso a PostgreSQL, instancia `RepositorioEventosPostgres`, lo inyecta en `RegistrarEvento`, crea la aplicación FastAPI y monta `AdaptadorWebOrganizador`.
+- **`src/backend/db/migrations/`:** migración inicial SQL para PostgreSQL con tablas `organizadores`, `eventos` y `localidades`, llaves primarias/foráneas, restricciones `CHECK` e índice único case-insensitive.
+- **`src/scripts/datos_demo.py`:** script ejecutable de datos de demostración (`RT-07`) que carga organizadores registrados (p. ej., `"Oficina de Cultura UCaldas"` con correo `"cultura@ucaldas.edu.co"` y `"Bienestar Universitario"` para verificar aislamiento) y eventos iniciales con localidades.
+- **Configuración base del proyecto (`ADR-007`):** archivos iniciales requeridos al ser el primer caso de uso (`docker-compose.yml` con PostgreSQL, `.env.example`, `src/backend/pyproject.toml` con dependencias aprobadas y configuración de `import-linter`/`ruff`/`mypy`, `src/frontend/package.json` con dependencias aprobadas y configuración de `vue-tsc`/`vite`, y actualización de `README.md` si aplica para arranque desde cero).
 
 ### Cobertura de escenarios de `spec.md`
 
@@ -112,11 +112,11 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo de ejecución atraviesa las capas de afuera hacia adentro y retorna por puertos:
 
-1. El **Organizador** interactúa con `Módulo Web Organizador` (`frontend/src/modules/organizador/`), selecciona su perfil de organizador registrado (obtenido vía `Cliente OpenAPI` → `AdaptadorWebOrganizador`) y envía una operación de registro, consulta o edición de evento/localidad.
-2. `AdaptadorWebOrganizador` (`backend/src/adapters/in_/http/`) valida la forma del DTO Pydantic (convirtiendo fecha y hora desde `America/Bogota` a `datetime` UTC cuando aplica) e invoca `RegistrarEventoPort`.
-3. `RegistrarEvento` (`backend/src/core/application/`) consulta el `Organizador` y, según la operación, consulta o persiste el `Evento` y sus `Localidad` a través de `RepositorioEventos` (`backend/src/core/ports/out/`).
-4. El caso de uso valida existencia y propiedad (`evento.organizador_id == organizador_id`), ejecuta las reglas e invariantes sobre `Evento` y `Localidad` (`backend/src/core/domain/`, verificando estado `borrador`, campos obligatorios, `aforo > 0`, `precio_cop` entero `>= 0` y unicidad case-insensitive de nombres de localidad) y guarda el estado resultante vía `RepositorioEventos`.
-5. `RepositorioEventosPostgres` (`backend/src/adapters/out/persistence/`) ejecuta las sentencias SQL parametrizadas con `psycopg` v3 sobre PostgreSQL.
+1. El **Organizador** interactúa con `Módulo Web Organizador` (`src/frontend/src/modules/organizador/`), selecciona su perfil de organizador registrado (obtenido vía `Cliente OpenAPI` → `AdaptadorWebOrganizador`) y envía una operación de registro, consulta o edición de evento/localidad.
+2. `AdaptadorWebOrganizador` (`src/backend/src/adapters/in_/http/`) valida la forma del DTO Pydantic (convirtiendo fecha y hora desde `America/Bogota` a `datetime` UTC cuando aplica) e invoca `RegistrarEventoPort`.
+3. `RegistrarEvento` (`src/backend/src/core/application/`) consulta el `Organizador` y, según la operación, consulta o persiste el `Evento` y sus `Localidad` a través de `RepositorioEventos` (`src/backend/src/core/ports/out/`).
+4. El caso de uso valida existencia y propiedad (`evento.organizador_id == organizador_id`), ejecuta las reglas e invariantes sobre `Evento` y `Localidad` (`src/backend/src/core/domain/`, verificando estado `borrador`, campos obligatorios, `aforo > 0`, `precio_cop` entero `>= 0` y unicidad case-insensitive de nombres de localidad) y guarda el estado resultante vía `RepositorioEventos`.
+5. `RepositorioEventosPostgres` (`src/backend/src/adapters/out/persistence/`) ejecuta las sentencias SQL parametrizadas con `psycopg` v3 sobre PostgreSQL.
 6. `AdaptadorWebOrganizador` mapea el resultado (o cualquier excepción de dominio) a respuesta HTTP JSON y el `Módulo Web Organizador` actualiza la vista.
 
 ---
@@ -130,7 +130,7 @@ Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo de
 - `Evento`: `id: UUID`, `organizador_id: UUID`, `nombre: str`, `fecha_hora_inicio: datetime` (UTC), `lugar: str`, `estado: EstadoEvento`, `localidades: list[Localidad]`.
 - `Localidad`: `id: UUID`, `evento_id: UUID`, `nombre: str`, `aforo: int`, `precio_cop: Decimal` (valor entero en COP `>= 0`).
 
-### Tablas del modelo relacional (`PostgreSQL`, `backend/db/migrations/`)
+### Tablas del modelo relacional (`PostgreSQL`, `src/backend/db/migrations/`)
 
 - **`organizadores`**:
   - `id UUID PRIMARY KEY`

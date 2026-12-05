@@ -65,7 +65,7 @@ package "Taquilla Eventos UCaldas [Sistema de software]" as limite_sistema {
 
   database "PostgreSQL\n[Contenedor: PostgreSQL 16 (Docker)]\nEsquema relacional (migraciones 001–003),\ntransacciones ACID, pg_advisory_xact_lock,\nSELECT ... FOR UPDATE e índices parciales" as db <<BaseDatos>>
 
-  rectangle "Script de datos demo\n[Contenedor: Python CLI — scripts/datos_demo.py]\nCarga idempotente de organizadores, eventos,\ncompradores, reservas, pagos, boletas y SIA demo" as demo <<Contenedor>>
+  rectangle "Script de datos demo\n[Contenedor: Python CLI — src/scripts/datos_demo.py]\nCarga idempotente de organizadores, eventos,\ncompradores, reservas, pagos, boletas y SIA demo" as demo <<Contenedor>>
 }
 
 ' ============================================================================

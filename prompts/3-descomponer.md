@@ -24,7 +24,7 @@
 
 - **Granularidad por capa:** Genera entre **4 y 8 tareas** por caso de uso (hasta 9 solo si es el primer caso de uso que crea el andamiaje base). Cada tarea debe estimarse entre **2 y 4 horas** (nunca superar 4 h) y corresponder a una unidad funcional cohesiva y revisable en una sola sesión.
 - **Agrupar archivos pequeños:** No crees tareas separadas de 1 hora para archivos individuales pequeños (enums, excepciones, DTOs simples, `package.json`, `tsconfig.json`, `index.html`, `.env.example`, etc.); agrúpalos dentro de la tarea de su misma capa.
-- **Orden arquitectónico:** Ordenar de adentro hacia afuera según las capas: dominio, puertos y aplicación, adaptadores/infraestructura, frontend/composición y validación.
+- **Orden arquitectónico:** Ordenar de adentro hacia afuera según las capas: dominio, puertos y aplicación, adaptadores/infraestructura, src/frontend/composición y validación.
 - **Cobertura completa:** Todo escenario de `spec.md` debe aparecer en al menos una tarea.
 - **Calidad:** Incluir consideraciones de seguridad, concurrencia y manejo de errores dentro de las tareas de la capa donde apliquen.
 - **Validación final:** La última tarea siempre es la validación funcional y arquitectónica, que produce `validacion.md`.
