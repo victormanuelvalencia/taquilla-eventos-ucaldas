@@ -5,7 +5,7 @@
 ## Decisiones que aplican
 
 - **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
-  Encapsula las transiciones de cancelación (`Evento.cancelar()`, `Reserva.anular()`), el puerto `CancelarEventoPort` y el caso de uso `CancelarEvento` dentro de `backend/src/core/`, manteniendo la orquestación multi-puerto libre de FastAPI, Pydantic, `psycopg` y SDKs externos. `AdaptadorWebOrganizador` (entrada HTTP) consume exclusivamente `CancelarEventoPort`.
+  Encapsula las transiciones de cancelación (`Evento.cancelar()`, `Reserva.anular()`), el puerto `CancelarEventoPort` y el caso de uso `CancelarEvento` dentro de `src/backend/src/core/`, manteniendo la orquestación multi-puerto libre de FastAPI, Pydantic, `psycopg` y SDKs externos. `AdaptadorWebOrganizador` (entrada HTTP) consume exclusivamente `CancelarEventoPort`.
 
 - **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
   Ejecuta la cancelación y anulación masiva dentro de una transacción ACID (`READ COMMITTED`) en `GestorTransaccionesPostgres` bloqueando primero la fila del evento (`SELECT ... FROM eventos WHERE id = %s FOR UPDATE`) y luego sus reservas activas (`SELECT ... FROM reservas WHERE evento_id = %s AND estado IN ('vigente', 'confirmada') FOR UPDATE`), consolidando `eventos.estado = 'cancelado'` y `reservas.estado = 'anulada'` con `COMMIT` **antes** de invocar los bucles externos de reembolso y notificación. Reutiliza la tabla `bitacora_compensaciones` (`005_cu07_bitacora_compensaciones.sql`, sin requerir nueva migración) para registrar fallos de reembolso o notificación.
@@ -26,37 +26,37 @@
 
 ## Componentes
 
-### 1. Núcleo (`backend/src/core/` — Python 3.12+ stdlib pura)
+### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura)
 
-- **Dominio (`backend/src/core/domain/`):**
-  - `Evento` (`evento.py`): agrega `cancelar() -> None` (`borrador | publicado -> cancelado`, lanzando excepción de dominio si ya está `cancelado`).
-  - `Reserva` (`reserva.py`): agrega `anular() -> None` (`vigente | confirmada -> anulada`).
+- **Dominio (`src/backend/src/core/domain/`):**
+  - `Evento` (`src/backend/src/core/domain/evento.py`): en `Evento` solo falta `Evento.cancelar() -> None`; se implementa la transición `borrador | publicado -> cancelado`, lanzando `EventoYaCanceladoError` si ya está `cancelado`.
+  - `Reserva` (`src/backend/src/core/domain/reserva.py`): reutiliza el método ya existente `anular() -> None` (`vigente | confirmada -> anulada`; `reserva.py` ya incluye igualmente `reactivar_y_confirmar()` y `marcar_vencida()` sin parámetro `ahora`).
   - `Excepciones` (`excepciones.py`): agrega `EventoYaCanceladoError` mapeable a `409 Conflict`.
-- **Puertos de entrada (`backend/src/core/ports/in_/`):**
+- **Puertos de entrada (`src/backend/src/core/ports/in_/`):**
   - `CancelarEventoPort` (`cancelar_evento_port.py`): define `CancelarEventoComando(organizador_id: UUID, evento_id: UUID)`, `ResultadoCancelacionEvento(evento: Evento, reservas_anuladas: int, reembolsos_exitosos: int, reembolsos_fallidos: int, notificaciones_enviadas: int, notificaciones_fallidas: int, advertencias: tuple[str, ...])` y `cancelar_evento(comando) -> ResultadoCancelacionEvento`.
-- **Puertos de salida (`backend/src/core/ports/out/`):**
+- **Puertos de salida (`src/backend/src/core/ports/out/`):**
   - `RepositorioReservas` (`repositorio_reservas.py`): extiende con `anular_reservas_activas_evento(evento_id: UUID)` retornando las reservas anuladas y sus compradores afectados.
   - `RepositorioPagos` (`repositorio_pagos.py`): extiende con `listar_pagos_aprobados_evento(evento_id: UUID) -> list[Pago]` y reutiliza `actualizar_pago(...)` y `registrar_falla_compensacion(...)` (`CU-07`).
   - Reutiliza `GestorTransacciones`, `RepositorioEventos`, `Reloj`, registro multi-pasarela de `PasarelaPago` y `ServicioMensajeria.notificar_cancelacion_evento(...)`.
-- **Casos de uso (`backend/src/core/application/`):**
+- **Casos de uso (`src/backend/src/core/application/`):**
   - `CancelarEvento` (`cancelar_evento.py`): ejecuta la transacción ACID (bloqueo de `Evento`, validación de existencia `404`, titularidad `403` y estado no `cancelado` `409`, actualización a `cancelado`, anulación de reservas `vigente`/`confirmada`, consulta de pagos `aprobado` y compradores afectados, y `COMMIT`), seguida de:
     1. Bucle de reembolsos automáticos por cada `Pago` `aprobado` invocando su pasarela original (`proveedor_pasarela`), actualizando a `reembolsado` o registrando fallo en bitácora sin revertir cancelación.
     2. Bucle de notificaciones a cada `Comprador` afectado (deduplicado por documento con el detalle de sus reservas/reembolsos, incluyendo gratuitos `0 COP`) vía `ServicioMensajeria`, registrando advertencia ante fallo sin revertir compensaciones.
 
-### 2. Adaptadores (`backend/src/adapters/` y `frontend/`)
+### 2. Adaptadores (`src/backend/src/adapters/` y `src/frontend/`)
 
-- **Entrada HTTP (`backend/src/adapters/in_/http/`):**
+- **Entrada HTTP (`src/backend/src/adapters/in_/http/`):**
   - `AdaptadorWebOrganizador` (`adaptador_web_organizador.py`, `esquemas_organizador.py`, `errores_http.py`): añade `POST /api/organizador/eventos/{evento_id}/cancelar` con cabecera `X-Organizador-Id`, respuestas `200 OK` (`EventoCanceladoRespuesta` con resumen de compensaciones), `404`, `403` y `409`.
-- **Persistencia (`backend/src/adapters/out/persistence/`):**
+- **Persistencia (`src/backend/src/adapters/out/persistence/`):**
   - `RepositorioEventosPostgres`, `RepositorioReservasPostgres` y `RepositorioPagosPostgres`: implementan bloqueo `FOR UPDATE` sobre `eventos` y reservas activas, anulación masiva atómica, lectura de pagos `aprobado` y compradores afectados, actualización `aprobado -> reembolsado` y registro en `bitacora_compensaciones` (`005_cu07_bitacora_compensaciones.sql`).
-- **Frontend (`frontend/src/`):**
-  - `frontend/src/api/organizador.ts`: agrega `cancelarEvento(organizadorId, eventoId)` y `EventoCanceladoDto`.
-  - `frontend/src/modules/organizador/` (`store.ts`, `EventoDetalleView.vue`, `OrganizadorEventosView.vue`): incorpora botón "Cancelar evento" (disponible en `borrador` y `publicado`, oculto/deshabilitado en `cancelado`), diálogo de confirmación explícita y panel de resumen de reservas anuladas, reembolsos y notificaciones.
+- **Frontend (`src/frontend/src/`):**
+  - `src/frontend/src/api/organizador.ts`: agrega `cancelarEvento(organizadorId, eventoId)` y `EventoCanceladoDto`.
+  - `src/frontend/src/modules/organizador/` (`store.ts`, `EventoDetalleView.vue`, `OrganizadorEventosView.vue`): incorpora botón "Cancelar evento" (disponible en `borrador` y `publicado`, oculto/deshabilitado en `cancelado`), diálogo de confirmación explícita y panel de resumen de reservas anuladas, reembolsos y notificaciones.
 
 ### 3. Composición y datos demo
 
-- **`backend/src/config/bootstrap.py`:** ensambla `CancelarEvento` inyectando el registro de pasarelas (`simulada_a`, `simulada_b`), `ServicioMensajeria` configurado y repositorios PostgreSQL, y lo inyecta en `crear_router_organizador(...)`.
-- **`scripts/datos_demo.py`:** asegura eventos semilla `publicado` con mezcla de reservas `vigente`, `confirmada` pagada en `simulada_a`/`simulada_b`, `confirmada` gratuita (`0 COP`) y `vigente` con pago `pendiente` listos para validar `CU-10`.
+- **`src/backend/src/config/bootstrap.py`:** ensambla `CancelarEvento` inyectando el registro de pasarelas (`simulada_a`, `simulada_b`), `ServicioMensajeria` configurado y repositorios PostgreSQL, y lo inyecta en `crear_router_organizador(...)`.
+- **`src/scripts/datos_demo.py`:** asegura eventos semilla `publicado` con mezcla de reservas `vigente`, `confirmada` pagada en `simulada_a`/`simulada_b`, `confirmada` gratuita (`0 COP`) y `vigente` con pago `pendiente` listos para validar `CU-10`.
 
 ---
 

@@ -5,7 +5,7 @@
 ## Decisiones que aplican
 
 - **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
-  Define `LiberarReservasYCerrarVentasPort` y `LiberarReservasYCerrarVentas` dentro de `backend/src/core/`, invocados desde dos adaptadores de entrada simétricos según `RELOJ_MODO`: `PlanificadorExpiracion` (`backend/src/adapters/in_/scheduler/`) en modo `sistema`, y el callback `al_cambiar_tiempo` de `AdaptadorDemoReloj` (`backend/src/adapters/in_/http/`) en modo `controlable`, sin que `core/` conozca FastAPI, hilos ni tareas periódicas.
+  Define `LiberarReservasYCerrarVentasPort` y `LiberarReservasYCerrarVentas` dentro de `src/backend/src/core/`, invocados desde dos adaptadores de entrada simétricos según `RELOJ_MODO`: `PlanificadorExpiracion` (`src/backend/src/adapters/in_/scheduler/`) en modo `sistema`, y el callback `al_cambiar_tiempo` de `AdaptadorDemoReloj` (`src/backend/src/adapters/in_/http/`) en modo `controlable`, sin que `core/` conozca FastAPI, hilos ni tareas periódicas.
 
 - **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y concurrencia:**
   Ejecuta la transición masiva de reservas vencidas dentro de `GestorTransaccionesPostgres` (`READ COMMITTED`, `psycopg` v3) usando `SELECT id FROM reservas WHERE estado = 'vigente' AND expira_en <= %s FOR UPDATE SKIP LOCKED` seguido de `UPDATE reservas SET estado = 'vencida' WHERE id = ANY(%s) AND estado = 'vigente'`. El uso de `SKIP LOCKED` evita bloquear reservas que estén en medio de un pago concurrente (`CU-06`) y mantiene los registros de `pagos` en estado `pendiente` intactos para `CU-07`. No requiere nuevas migraciones SQL (aprovecha `idx_reservas_vigentes_evento_loc` de `002_reservas_pagos_boletas.sql`).
@@ -23,34 +23,34 @@
 
 ## Componentes
 
-### 1. Núcleo (`backend/src/core/` — Python 3.12+ stdlib pura)
+### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura)
 
-- **Dominio (`backend/src/core/domain/`):**
-  - `Reserva` (`reserva.py`): agrega `marcar_vencida(ahora: datetime) -> None` (valida `estado == EstadoReserva.vigente` y `expira_en <= ahora`, transicionando a `EstadoReserva.vencida`).
-  - `Evento` (`evento.py`): verifica y consolida `esta_abierto_para_ventas(ahora: datetime) -> bool` (`estado == publicado and ahora < fecha_hora_inicio`).
-- **Puertos de entrada (`backend/src/core/ports/in_/`):**
+- **Dominio (`src/backend/src/core/domain/`):**
+  - `Reserva` (`src/backend/src/core/domain/reserva.py`): `marcar_vencida()` ya existe actualmente sin parámetro `ahora` (validando solo `estado == EstadoReserva.vigente`); se actualiza su firma a `marcar_vencida(ahora: datetime) -> None` si se va a validar `expira_en <= ahora` (en UTC) al transicionar a `EstadoReserva.vencida`.
+  - `Evento` (`src/backend/src/core/domain/evento.py`): verifica y consolida el método ya existente `esta_abierto_para_ventas(ahora: datetime) -> bool` (`estado == publicado and ahora < fecha_hora_inicio`).
+- **Puertos de entrada (`src/backend/src/core/ports/in_/`):**
   - `LiberarReservasYCerrarVentasPort` (`liberar_reservas_cerrar_ventas_port.py`): define `ResultadoExpiracionReservas(reservas_vencidas: int, ejecutado_en: datetime)` y `ejecutar() -> ResultadoExpiracionReservas`.
-- **Puertos de salida (`backend/src/core/ports/out/`):**
+- **Puertos de salida (`src/backend/src/core/ports/out/`):**
   - `RepositorioReservas` (`repositorio_reservas.py`): extiende con `expirar_reservas_vencidas(ahora: datetime) -> int`.
   - Reutiliza `GestorTransacciones` y `Reloj`.
-- **Casos de uso (`backend/src/core/application/`):**
+- **Casos de uso (`src/backend/src/core/application/`):**
   - `LiberarReservasYCerrarVentas` (`liberar_reservas_cerrar_ventas.py`): consulta `ahora = reloj.ahora()` (UTC) y, dentro de `GestorTransacciones.ejecutar_en_transaccion(...)`, invoca `repositorio_reservas.expirar_reservas_vencidas(ahora)` retornando el conteo de reservas vencidas y el instante evaluado.
 
-### 2. Adaptadores (`backend/src/adapters/` y `frontend/`)
+### 2. Adaptadores (`src/backend/src/adapters/` y `src/frontend/`)
 
-- **Persistencia (`backend/src/adapters/out/persistence/`):**
+- **Persistencia (`src/backend/src/adapters/out/persistence/`):**
   - `RepositorioReservasPostgres`: implementa `expirar_reservas_vencidas(ahora: datetime) -> int` con `SELECT id FROM reservas WHERE estado = 'vigente' AND expira_en <= %s FOR UPDATE SKIP LOCKED` y `UPDATE reservas SET estado = 'vencida' WHERE id = ANY(%s) AND estado = 'vigente'` sin tocar `pagos` (`ADR-002`, `ADR-005`).
-- **Planificador periódico (`backend/src/adapters/in_/scheduler/`):**
+- **Planificador periódico (`src/backend/src/adapters/in_/scheduler/`):**
   - `PlanificadorExpiracion` (`planificador_expiracion.py`): ejecuta periódicamente en segundo plano (hilo daemon o tarea `asyncio` en el `lifespan` de FastAPI, sin librerías externas adicionales) `LiberarReservasYCerrarVentasPort.ejecutar()` únicamente cuando `RELOJ_MODO=sistema`, manejando apagado limpio (`detener()`) y registrando excepciones sin derribar el servidor.
-- **Entrada HTTP Demo (`backend/src/adapters/in_/http/`):**
-  - Reutiliza `AdaptadorDemoReloj` (`/api/demo/reloj`), inyectando `al_cambiar_tiempo = lambda _ahora: liberar_reservas.ejecutar()` desde `bootstrap.py` cuando `RELOJ_MODO=controlable`.
-- **Frontend (`frontend/src/`):**
+- **Entrada HTTP Demo (`src/backend/src/adapters/in_/http/`):**
+  - Reutiliza `AdaptadorDemoReloj` (`/api/demo/reloj`, en `src/backend/src/adapters/in_/http/adaptador_demo_reloj.py`), cuyo callback `al_cambiar_tiempo` tiene firma `Callable[[], object] | None` sin parámetros, inyectando directamente `al_cambiar_tiempo=liberar_reservas.ejecutar` desde `src/backend/src/config/bootstrap.py` cuando `RELOJ_MODO=controlable`.
+- **Frontend (`src/frontend/src/`):**
   - Verifica y completa el refresco coordinado desde `DemoRelojBar.vue` sobre `useCompradorStore` para actualizar de inmediato cartelera, detalle de evento (cupos liberados o cierre por `fecha_hora_inicio`) y estado de reserva/pago al avanzar o fijar la hora simulada (`EAC-03`).
 
 ### 3. Composición, configuración y datos demo
 
-- **`backend/src/config/bootstrap.py` y `.env.example`:** añade `EXPIRACION_INTERVALO_SEGUNDOS` (defecto `30` s en modo `sistema`), ensambla `LiberarReservasYCerrarVentas`, conecta `PlanificadorExpiracion` al `lifespan` de FastAPI si `RELOJ_MODO=sistema` y conecta `al_cambiar_tiempo` en `crear_router_demo_reloj(...)` si `RELOJ_MODO=controlable`.
-- **`scripts/datos_demo.py`:** asegura datos semilla explícitos para `EAC-03` (reserva vigente próxima a vencer sin pago, reserva vigente próxima a vencer con pago `pendiente` y evento próximo a iniciar en `Gala Folclórica UCaldas`).
+- **`src/backend/src/config/bootstrap.py` y `.env.example`:** añade `EXPIRACION_INTERVALO_SEGUNDOS` (defecto `30` s en modo `sistema`), ensambla `LiberarReservasYCerrarVentas`, conecta `PlanificadorExpiracion` al `lifespan` de FastAPI si `RELOJ_MODO=sistema` y conecta `al_cambiar_tiempo=liberar_reservas.ejecutar` en `crear_router_demo_reloj(...)` si `RELOJ_MODO=controlable`.
+- **`src/scripts/datos_demo.py`:** asegura datos semilla explícitos para `EAC-03` (reserva vigente próxima a vencer sin pago, reserva vigente próxima a vencer con pago `pendiente` y evento próximo a iniciar en `Gala Folclórica UCaldas`).
 
 ---
 
