@@ -6,7 +6,7 @@ Sistema de boletería en línea para los eventos culturales de la Universidad de
 - **Curso:** Arquitectura de Soluciones de Software
 - **Docente:** Johnny Alexander Salazar Cardona
 - **Repositorio:** [victormanuelvalencia/taquilla-eventos-ucaldas](https://github.com/victormanuelvalencia/taquilla-eventos-ucaldas)
-- **Estado del proyecto:** Iteración 1 en curso — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`), vistas lógica (`01-logica.puml`) y de desarrollo (`03-desarrollo.puml`), `docs/arquitectura.md` y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentran implementados y validados de principio a fin `CU-01`, `CU-02` y `CU-03` (núcleo hexagonal, adaptadores HTTP/PostgreSQL/Reloj, módulos web de Organizador y Comprador en `frontend/`, migraciones `001`–`003`, `docker-compose.yml` y `scripts/datos_demo.py`), y `CU-04` está en curso (dominio, puertos, caso de uso `CrearReserva` y persistencia transaccional); `CU-05` a `CU-10`, `docs/USO_IA.md` y las vistas restantes (`contexto`, `procesos`, `física` y `secuencias/`) están en desarrollo o pendientes conforme al plan de iteraciones.
+- **Estado del proyecto:** Iteración 1 en curso — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`, con trazabilidad a vistas), contexto C4-1 (`docs/contexto.md`), vistas 4+1 completas (`docs/vistas/01-logica.md` a `04-fisica.md`), diagramas PlantUML y los 6 escenarios `+1` (`docs/diagramas/` y `docs/diagramas/secuencias/`), `docs/arquitectura.md`, `docs/USO_IA.md` y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentran implementados y validados de principio a fin `CU-01`, `CU-02` y `CU-03` (núcleo hexagonal, adaptadores HTTP/PostgreSQL/Reloj, módulos web de Organizador y Comprador en `frontend/`, migraciones `001`–`003`, `docker-compose.yml` y `scripts/datos_demo.py`), y `CU-04` está en curso (dominio, puertos, caso de uso `CrearReserva` y persistencia transaccional); el cierre de `CU-04` y la implementación/especificación de `CU-05` a `CU-10` avanzan conforme al plan de iteraciones.
 
 ## Propósito
 
@@ -24,11 +24,14 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 ├── docker-compose.yml          Servicio PostgreSQL 16 en UTC con montaje de migraciones
 ├── docs/
 │   ├── vision.md               Documento de visión
-│   ├── drivers.md              Drivers: catálogo de casos de uso (CU-01 a CU-10), EAC y matriz
+│   ├── drivers.md              Drivers: catálogo de casos de uso (CU-01 a CU-10), EAC, escenarios +1 y matriz
 │   ├── arquitectura.md         Documento de arquitectura (arc42 adaptado)
-│   ├── USO_IA.md               Declaración de uso de IA (por diligenciar)
+│   ├── contexto.md             Contexto del sistema (C4 Nivel 1)
+│   ├── USO_IA.md               Declaración de uso de IA, flujo SDD y verificación humana
 │   ├── adr/                    Registros de decisión arquitectónica (ADR-001 a ADR-007, Aceptado)
-│   ├── vistas/                 Vistas arquitectónicas 4+1 (01-logica.puml y 03-desarrollo.puml; restantes pendientes)
+│   ├── vistas/                 Vistas arquitectónicas 4+1 (01-logica.md a 04-fisica.md)
+│   ├── diagramas/              Diagramas PlantUML C4/4+1 (contexto.puml, 01-logica.puml a 04-fisica.puml)
+│   │   └── secuencias/         Diagramas de secuencia +1 (ESC-01 a ESC-06: cu04, cu06–cu10)
 │   ├── equipo/
 │   │   ├── normas.md           Normas de comportamiento, capacidad y comunicación
 │   │   └── roles.md            Roles TSPi, doble asignación y rotación por iteración
@@ -151,4 +154,4 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
 - Ningún pull request se integra sin la revisión de otro integrante verificando la regla de dependencia del núcleo (`lint-imports`, `ruff`, `mypy`), Clean Code y SOLID.
 - Las normas del equipo (36 horas por iteración: 30 h efectivas + 6 h de reserva) están en [docs/equipo/normas.md](docs/equipo/normas.md).
 - Los roles TSPi y responsables están en [docs/equipo/roles.md](docs/equipo/roles.md).
-- La documentación arquitectónica completa está en [docs/arquitectura.md](docs/arquitectura.md), [docs/drivers.md](docs/drivers.md) y [docs/adr/](docs/adr/).
+- La documentación arquitectónica completa está en [docs/arquitectura.md](docs/arquitectura.md), [docs/drivers.md](docs/drivers.md), [docs/contexto.md](docs/contexto.md), [docs/vistas/](docs/vistas/), [docs/diagramas/](docs/diagramas/), [docs/adr/](docs/adr/) y [docs/USO_IA.md](docs/USO_IA.md).
