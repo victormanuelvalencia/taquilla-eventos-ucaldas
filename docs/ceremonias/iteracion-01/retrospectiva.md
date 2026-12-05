@@ -12,17 +12,17 @@ Formato: Bien, mejorar, acciones
 
 | Dato | Valor |
 |---|---|
-| Horas planeadas | 30 |
-| Horas reales | 23 |
-| Ítems terminados | 4 de 5 |
+| Horas planeadas | 30 h |
+| Horas reales | 23 h |
+| Ítems terminados | 5 de 6 |
 
 ## Qué salió bien
 
 - El tablero se mantuvo actualizado conforme en lo que se iba trabajando
-- Se resptó la arquitectura hexagonal 
-- Todos cumplieron con su rol en específico
+- Se respetó la arquitectura hexagonal 
+- Todos respondieron por su rol
 - Si se rechazaba un Pull Request por conflicto en los archivos este se resolvía en menos de 4 horas
-- Si habían preguntas o se tenían que hacer aclaraciones todo el equipo participaba 
+- Si había preguntas o se tenían que hacer aclaraciones todo el equipo participaba 
 
 ## Qué se puede mejorar
 
@@ -35,8 +35,9 @@ Formato: Bien, mejorar, acciones
 
 | Acción | Responsable | Verificación | Issue |
 |---|---|---|---|
-| Mejorar el como se van a repartir las tareas para los casos de uso de la iteración 2 | Marita Costilla | Ningún caso de uso es asignado completamente a un integrante del equipo | todos los de la segunda iteración |
-| Realizar solo un Pull Request por solo una tarea | todos los miembros del equipo | En los detalles y modificaciones de un Pull Request solo deben de corresponder a una sola tarea | todos los de la segunda iteración |
+| Mejorar la distribución de tareas en los casos de uso de la iteración 2 y gestionar el backlog en paralelo | @MaritaCostilla | Ningún caso de uso es asignado completamente a un solo integrante y ningún sub-issue supera 4 h | #155 |
+| Realizar un Pull Request por cada tarea aplicando la plantilla de PR y auditoría de calidad/dependencias | @victormanuelvalencia (auditoría) y todo el equipo | Cada PR corresponde a una sola tarea (`Closes #id`), aplica `.github/pull_request_template.md` y pasa las verificaciones de calidad y arquitectura | #156 |
+| Habilitar GitHub Discussions (Daily) y registrar seguimiento diario escrito | @Kippie01PW | Categoría Daily activa, tablero actualizado antes de cada reunión y resumen diario escrito de lunes a sábado en Iteración 2 | #157 |
+| Verificar alineación de specs CU-07 a CU-10 con vistas 4+1 y cierre conjunto de CU-06 y CU-08 | @JuaanJoH | Todos los `spec.md` y `plan.md` de Iteración 2 validados frente a ADR y vistas 4+1 antes de implementar, eliminando el puente temporal DT-03 | #158 |
 
-
-Cada acción entrará en vigor en la siguiente iteración (iteración 2)
+Cada acción entrará en vigor en la siguiente iteración (iteración 2).
