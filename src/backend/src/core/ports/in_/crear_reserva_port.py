@@ -38,6 +38,7 @@ class ReservaCreada:
     estado: EstadoReserva
     creada_en: datetime
     expira_en: datetime
+    advertencia_sia: str | None = None
 
 
 class CrearReservaPort(Protocol):

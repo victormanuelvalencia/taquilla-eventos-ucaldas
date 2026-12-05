@@ -1,7 +1,6 @@
 """Implementación del caso de uso CU-04: Crear reserva temporal de boletas."""
 
 from datetime import datetime, timezone
-from decimal import Decimal
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -22,7 +21,13 @@ from ..domain import (
     ValidacionDominioError,
     VentasCerradasEventoError,
 )
-from ..ports.in_ import CrearReservaComando, ReservaCreada
+from ..ports.in_ import (
+    ConsultarDescuentoSIAComando,
+    ConsultarDescuentoSIAPort,
+    CrearReservaComando,
+    ReservaCreada,
+    ResultadoDescuentoSIA,
+)
 from ..ports.out import (
     GestorTransacciones,
     Reloj,
@@ -73,12 +78,14 @@ class CrearReserva:
         repositorio_reservas: RepositorioReservas,
         repositorio_boletas: RepositorioBoletas,
         reloj: Reloj,
+        consultar_descuento_sia: ConsultarDescuentoSIAPort,
     ) -> None:
         self._gestor_transacciones = gestor_transacciones
         self._repositorio_eventos = repositorio_eventos
         self._repositorio_reservas = repositorio_reservas
         self._repositorio_boletas = repositorio_boletas
         self._reloj = reloj
+        self._consultar_descuento_sia = consultar_descuento_sia
 
     def crear_reserva(self, comando: CrearReservaComando) -> ReservaCreada:
         """Valida comprador y cantidad y crea atómicamente la reserva dentro de una transacción ACID."""
@@ -100,9 +107,12 @@ class CrearReserva:
             self._verificar_cupo_localidad(localidad, cantidad, ahora_utc)
             self._verificar_tope_comprador_evento(evento.id, comprador.documento, cantidad, ahora_utc)
 
-            monto_total_cop, aplico_descuento_sia, porcentaje_descuento_sia = self._calcular_tarifa_base(
+            resultado_descuento = self._calcular_tarifa_con_descuento_sia(
+                evento_id=evento.id,
+                documento=comprador.documento,
                 localidad=localidad,
                 cantidad=cantidad,
+                ahora_utc=ahora_utc,
             )
             reserva = Reserva.crear_nueva(
                 id=uuid4(),
@@ -110,13 +120,18 @@ class CrearReserva:
                 localidad_id=localidad.id,
                 comprador_documento=comprador.documento,
                 cantidad=cantidad,
-                monto_total_cop=monto_total_cop,
+                monto_total_cop=resultado_descuento.monto_total_cop,
                 creada_en=ahora_utc,
-                aplico_descuento_sia=aplico_descuento_sia,
-                porcentaje_descuento_sia=porcentaje_descuento_sia,
+                aplico_descuento_sia=resultado_descuento.aplico_descuento_sia,
+                porcentaje_descuento_sia=resultado_descuento.porcentaje_descuento_sia,
             )
             self._repositorio_reservas.guardar_reserva(reserva)
-            return self._construir_respuesta(reserva=reserva, evento=evento, localidad=localidad)
+            return self._construir_respuesta(
+                reserva=reserva,
+                evento=evento,
+                localidad=localidad,
+                advertencia_sia=resultado_descuento.advertencia_sia,
+            )
 
         return self._gestor_transacciones.ejecutar_en_transaccion(_ejecutar_en_transaccion)
 
@@ -224,14 +239,43 @@ class CrearReserva:
         if boletas_pagadas + reservas_vigentes + cantidad > MAX_BOLETAS_COMPRADOR_EVENTO:
             raise LimiteBoletasCompradorError()
 
-    def _calcular_tarifa_base(
+    def _beneficio_sia_esta_ocupado(
         self,
         *,
+        evento_id: UUID,
+        documento: str,
+        ahora_utc: datetime,
+    ) -> bool:
+        if self._repositorio_reservas.existe_reserva_con_descuento_sia_activa_o_confirmada(
+            evento_id,
+            documento,
+            ahora_utc,
+        ):
+            return True
+        return self._repositorio_boletas.existe_boleta_con_descuento_sia(evento_id, documento)
+
+    def _calcular_tarifa_con_descuento_sia(
+        self,
+        *,
+        evento_id: UUID,
+        documento: str,
         localidad: Localidad,
         cantidad: int,
-    ) -> tuple[Decimal, bool, Decimal]:
-        """Calcula la tarifa base sin descuento institucional (punto de acople para CU-05)."""
-        return localidad.precio_cop * cantidad, False, Decimal("0")
+        ahora_utc: datetime,
+    ) -> ResultadoDescuentoSIA:
+        beneficio_ya_ocupado = self._beneficio_sia_esta_ocupado(
+            evento_id=evento_id,
+            documento=documento,
+            ahora_utc=ahora_utc,
+        )
+        return self._consultar_descuento_sia.consultar_descuento(
+            ConsultarDescuentoSIAComando(
+                documento=documento,
+                precio_cop=localidad.precio_cop,
+                cantidad=cantidad,
+                beneficio_ya_ocupado_en_evento=beneficio_ya_ocupado,
+            )
+        )
 
     def _construir_respuesta(
         self,
@@ -239,6 +283,7 @@ class CrearReserva:
         reserva: Reserva,
         evento: Evento,
         localidad: Localidad,
+        advertencia_sia: str | None = None,
     ) -> ReservaCreada:
         return ReservaCreada(
             id=reserva.id,
@@ -254,6 +299,7 @@ class CrearReserva:
             estado=reserva.estado,
             creada_en=reserva.creada_en,
             expira_en=reserva.expira_en,
+            advertencia_sia=advertencia_sia,
         )
 
 

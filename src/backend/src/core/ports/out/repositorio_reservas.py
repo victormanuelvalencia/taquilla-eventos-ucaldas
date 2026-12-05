@@ -39,6 +39,15 @@ class RepositorioReservas(Protocol):
         """Retorna la suma de boletas en reservas vigentes del comprador para un evento."""
         ...
 
+    def existe_reserva_con_descuento_sia_activa_o_confirmada(
+        self,
+        evento_id: UUID,
+        documento: str,
+        ahora: datetime,
+    ) -> bool:
+        """Indica si existe una reserva vigente (expira_en > ahora) o confirmada con descuento SIA."""
+        ...
+
     def guardar_reserva(self, reserva: Reserva) -> None:
         """Persiste una nueva reserva dentro de la transacción activa."""
         ...

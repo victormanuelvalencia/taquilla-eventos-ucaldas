@@ -21,3 +21,7 @@ class RepositorioBoletas(Protocol):
     def contar_boletas_comprador_evento(self, evento_id: UUID, documento: str) -> int:
         """Retorna la cantidad de boletas pagadas o emitidas del comprador para un evento."""
         ...
+
+    def existe_boleta_con_descuento_sia(self, evento_id: UUID, documento: str) -> bool:
+        """Indica si el comprador ya posee una boleta pagada con descuento SIA en el evento."""
+        ...
