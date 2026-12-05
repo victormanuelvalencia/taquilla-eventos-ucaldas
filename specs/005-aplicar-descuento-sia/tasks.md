@@ -2,7 +2,7 @@
 
 > **Referencia:** Descomposición de [`specs/005-aplicar-descuento-sia/spec.md`](spec.md) y [`specs/005-aplicar-descuento-sia/plan.md`](plan.md), organizada en 5 tareas ordenadas de adentro hacia afuera sobre la arquitectura hexagonal de `docs/vistas/03-desarrollo.puml` *(integra el dominio, puertos, caso de uso y adaptador SIA sobre la base de reserva temporal creada en `CU-04`, sin duplicar tareas)*.
 
-- [ ] CU-05-T01 Implementar objeto de valor `EstadoVinculacionSIA` y redondeo bancario del descuento en el dominio
+- [X] CU-05-T01 Implementar objeto de valor `EstadoVinculacionSIA` y redondeo bancario del descuento en el dominio
       Archivos: `src/backend/src/core/domain/__init__.py`, `src/backend/src/core/domain/estado_vinculacion_sia.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 19
       Depende de: ninguna *(reutiliza `Comprador.validar_documento()` y excepciones base de `CU-04-T01`)*

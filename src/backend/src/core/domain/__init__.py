@@ -1,6 +1,12 @@
 """Entidades, enumeraciones y excepciones del dominio de Taquilla Eventos UCaldas."""
 
 from .comprador import Comprador
+from .estado_vinculacion_sia import (
+    PORCENTAJE_DESCUENTO_EGRESADO,
+    PORCENTAJE_DESCUENTO_ESTUDIANTE,
+    PORCENTAJE_DESCUENTO_PUBLICO_GENERAL,
+    EstadoVinculacionSIA,
+)
 from .evento import EstadoEvento, Evento
 from .excepciones import (
     CantidadReservaInvalidaError,
@@ -44,6 +50,9 @@ __all__ = [
     "MIN_BOLETAS_POR_RESERVA",
     "MINUTOS_VIGENCIA_RESERVA",
     "PLAZO_VIGENCIA_RESERVA",
+    "PORCENTAJE_DESCUENTO_EGRESADO",
+    "PORCENTAJE_DESCUENTO_ESTUDIANTE",
+    "PORCENTAJE_DESCUENTO_PUBLICO_GENERAL",
     "CantidadReservaInvalidaError",
     "Comprador",
     "ConflictoDominioError",
@@ -52,6 +61,7 @@ __all__ = [
     "ErrorDominio",
     "EstadoEvento",
     "EstadoReserva",
+    "EstadoVinculacionSIA",
     "Evento",
     "EventoNoDisponibleEnCarteleraError",
     "EventoNoDisponibleParaReservaError",
