@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { onMounted, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
+import type { CrearReservaPeticion, ReservaCreadaDto } from "../../../api/comprador";
+import ReservaConfirmadaPanel from "../components/ReservaConfirmadaPanel.vue";
+import ReservaForm from "../components/ReservaForm.vue";
 import {
   formatearCupoDisponible,
   formatearPrecioCop,
@@ -14,17 +17,55 @@ const props = defineProps<{
 
 const store = useCompradorStore();
 
+const localidadPreseleccionadaId = ref("");
+const claveExitoReserva = ref(0);
+const contenedorFormularioRef = ref<HTMLElement | null>(null);
+
+const reservaDelEvento = computed<ReservaCreadaDto | null>(() => {
+  if (store.reservaActual && store.reservaActual.evento_id === props.eventoId) {
+    return store.reservaActual;
+  }
+  return null;
+});
+
+function sincronizarLocalidadPreseleccionada(): void {
+  const lista = store.eventoActual?.localidades ?? [];
+  if (lista.some((loc) => loc.id === localidadPreseleccionadaId.value)) {
+    return;
+  }
+  const primeraDisponible = lista.find((loc) => loc.cupo_disponible > 0);
+  localidadPreseleccionadaId.value = primeraDisponible?.id ?? lista[0]?.id ?? "";
+}
+
 async function cargarDetalle(): Promise<void> {
   await store.consultarEventoDetalle(props.eventoId);
+  sincronizarLocalidadPreseleccionada();
+}
+
+function elegirLocalidadParaReserva(localidadId: string): void {
+  localidadPreseleccionadaId.value = localidadId;
+  store.limpiarMensajesReserva();
+  contenedorFormularioRef.value?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function manejarCrearReserva(peticion: CrearReservaPeticion): Promise<void> {
+  const creada = await store.crearReserva(peticion);
+  if (creada !== null) {
+    claveExitoReserva.value += 1;
+    sincronizarLocalidadPreseleccionada();
+  }
 }
 
 onMounted(async () => {
+  store.prepararContextoEvento(props.eventoId);
   await cargarDetalle();
 });
 
 watch(
   () => props.eventoId,
-  async () => {
+  async (nuevoEventoId) => {
+    localidadPreseleccionadaId.value = "";
+    store.prepararContextoEvento(nuevoEventoId);
     await cargarDetalle();
   },
 );
@@ -40,12 +81,19 @@ watch(
       <button
         type="button"
         class="boton boton--secundario"
-        :disabled="store.cargandoDetalle"
+        :disabled="store.cargandoDetalle || store.creandoReserva"
         @click="cargarDetalle"
       >
         {{ store.cargandoDetalle ? "Actualizando..." : "Actualizar disponibilidad" }}
       </button>
     </div>
+
+    <ReservaConfirmadaPanel
+      v-if="reservaDelEvento"
+      :reserva="reservaDelEvento"
+      :instante-reloj-iso="store.relojDemo?.fecha_hora_utc ?? null"
+      @cerrar="store.limpiarReservaActual()"
+    />
 
     <section v-if="store.cargandoDetalle" class="tarjeta estado-mensaje">
       Consultando disponibilidad actualizada del evento...
@@ -79,6 +127,7 @@ watch(
                 <th>Localidad</th>
                 <th>Precio (COP)</th>
                 <th>Disponibilidad</th>
+                <th>Acción</th>
               </tr>
             </thead>
             <tbody>
@@ -97,11 +146,46 @@ watch(
                     {{ formatearCupoDisponible(loc.cupo_disponible) }}
                   </span>
                 </td>
+                <td>
+                  <button
+                    type="button"
+                    class="boton boton--compacto"
+                    :class="
+                      localidadPreseleccionadaId === loc.id && loc.cupo_disponible > 0
+                        ? 'boton--primario'
+                        : 'boton--secundario'
+                    "
+                    :disabled="loc.cupo_disponible === 0 || store.creandoReserva"
+                    @click="elegirLocalidadParaReserva(loc.id)"
+                  >
+                    {{
+                      loc.cupo_disponible === 0
+                        ? "Agotada"
+                        : localidadPreseleccionadaId === loc.id
+                          ? "Seleccionada"
+                          : "Elegir localidad"
+                    }}
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
+
+      <div ref="contenedorFormularioRef">
+        <ReservaForm
+          :evento-id="store.eventoActual.id"
+          :localidades="store.eventoActual.localidades"
+          :localidad-preseleccionada-id="localidadPreseleccionadaId"
+          :procesando="store.creandoReserva"
+          :error-servidor="store.errorReserva"
+          :errores-campos="store.erroresCamposReserva"
+          :clave-exito="claveExitoReserva"
+          @reservar="manejarCrearReserva"
+          @limpiar-error="store.limpiarMensajesReserva()"
+        />
+      </div>
     </template>
   </section>
 </template>
@@ -237,6 +321,11 @@ watch(
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.boton--compacto {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.84rem;
 }
 
 .boton:disabled {

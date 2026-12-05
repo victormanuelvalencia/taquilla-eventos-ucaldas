@@ -20,9 +20,43 @@ export interface FiltrosCartelera {
   fecha?: string;
 }
 
+export type EstadoReserva = "vigente" | "confirmada" | "vencida" | "anulada";
+
+export interface CrearReservaPeticion {
+  evento_id: string;
+  localidad_id: string;
+  cantidad: number;
+  documento: string;
+  correo: string;
+  celular: string;
+}
+
+export interface ReservaCreadaDto {
+  id: string;
+  evento_id: string;
+  evento_nombre: string;
+  localidad_id: string;
+  localidad_nombre: string;
+  comprador_documento: string;
+  cantidad: number;
+  monto_total_cop: number;
+  aplico_descuento_sia: boolean;
+  porcentaje_descuento_sia: number;
+  estado: EstadoReserva;
+  creada_en: string;
+  expira_en: string;
+}
+
 export interface DetalleCampoErrorComprador {
   campo: string;
   mensaje: string;
+}
+
+interface OpcionesPeticionComprador {
+  metodo: "GET" | "POST";
+  ruta: string;
+  cuerpo?: unknown;
+  forzarMensajeCarteleraEn404?: boolean;
 }
 
 const URL_API_DEFECTO = "http://localhost:8000";
@@ -63,52 +97,90 @@ function esRegistro(valor: unknown): valor is Record<string, unknown> {
 }
 
 function extraerDetallesCampo(cuerpo: Record<string, unknown>): DetalleCampoErrorComprador[] {
-  if (!Array.isArray(cuerpo.errores)) {
-    return [];
+  if (Array.isArray(cuerpo.errores)) {
+    return cuerpo.errores
+      .filter((item): item is Record<string, unknown> => esRegistro(item))
+      .map((item) => ({
+        campo: typeof item.campo === "string" && item.campo.trim() ? item.campo : "solicitud",
+        mensaje:
+          typeof item.mensaje === "string" && item.mensaje.trim() ? item.mensaje : "Valor inválido.",
+      }));
   }
-  return cuerpo.errores
-    .filter((item): item is Record<string, unknown> => esRegistro(item))
-    .map((item) => ({
-      campo: typeof item.campo === "string" && item.campo.trim() ? item.campo : "solicitud",
-      mensaje:
-        typeof item.mensaje === "string" && item.mensaje.trim() ? item.mensaje : "Valor inválido.",
-    }));
+
+  if (Array.isArray(cuerpo.detail)) {
+    return cuerpo.detail
+      .filter((item): item is Record<string, unknown> => esRegistro(item))
+      .map((item) => {
+        const ruta = Array.isArray(item.loc)
+          ? item.loc
+              .filter((segmento) => segmento !== "body")
+              .map((segmento) => String(segmento))
+              .join(".")
+          : "";
+        return {
+          campo: ruta || "solicitud",
+          mensaje: typeof item.msg === "string" && item.msg.trim() ? item.msg : "Valor inválido.",
+        };
+      });
+  }
+
+  return [];
 }
 
-function respaldoPorEstado(status: number): { codigo: string; mensaje: string } {
+function respaldoPorEstado(
+  status: number,
+  forzarMensajeCarteleraEn404: boolean,
+): { codigo: string; mensaje: string } {
   if (status === 404) {
+    if (forzarMensajeCarteleraEn404) {
+      return {
+        codigo: "evento_no_disponible_en_cartelera",
+        mensaje: MENSAJE_EVENTO_NO_DISPONIBLE,
+      };
+    }
     return {
-      codigo: "evento_no_disponible_en_cartelera",
-      mensaje: MENSAJE_EVENTO_NO_DISPONIBLE,
+      codigo: "recurso_no_encontrado",
+      mensaje: "El evento o la localidad seleccionada no está disponible para reservar.",
     };
   }
   if (status === 400) {
     return {
       codigo: "validacion_dominio",
-      mensaje: "Los parámetros de búsqueda no son válidos.",
+      mensaje: "Los datos enviados incumplen una regla de negocio.",
+    };
+  }
+  if (status === 409) {
+    return {
+      codigo: "conflicto_dominio",
+      mensaje:
+        "No fue posible completar la reserva por un conflicto con la disponibilidad o el estado del evento.",
     };
   }
   if (status === 422) {
     return {
       codigo: "validacion_entrada",
-      mensaje: "El formato de los parámetros de consulta no es válido.",
+      mensaje: "El formato o la estructura de los datos enviados no es válido.",
     };
   }
   if (status >= 500) {
     return {
       codigo: "error_servidor",
-      mensaje: "Ocurrió un error interno en el servidor al consultar la cartelera.",
+      mensaje: "Ocurrió un error interno en el servidor al procesar la solicitud.",
     };
   }
   return {
     codigo: "error_http",
-    mensaje: `No fue posible completar la consulta (código HTTP ${status}).`,
+    mensaje: `No fue posible completar la solicitud (código HTTP ${status}).`,
   };
 }
 
-function normalizarErrorHttp(status: number, cuerpo: unknown): ErrorApiComprador {
-  const respaldo = respaldoPorEstado(status);
-  if (status === 404) {
+function normalizarErrorHttp(
+  status: number,
+  cuerpo: unknown,
+  forzarMensajeCarteleraEn404 = false,
+): ErrorApiComprador {
+  const respaldo = respaldoPorEstado(status, forzarMensajeCarteleraEn404);
+  if (status === 404 && forzarMensajeCarteleraEn404) {
     return new ErrorApiComprador(404, respaldo.codigo, MENSAJE_EVENTO_NO_DISPONIBLE);
   }
   if (!esRegistro(cuerpo)) {
@@ -123,7 +195,9 @@ function normalizarErrorHttp(status: number, cuerpo: unknown): ErrorApiComprador
       ? cuerpo.detail.trim()
       : errores.length > 0
         ? errores.map((item) => item.mensaje).join("; ")
-        : respaldo.mensaje;
+        : typeof cuerpo.message === "string" && cuerpo.message.trim()
+          ? cuerpo.message.trim()
+          : respaldo.mensaje;
 
   return new ErrorApiComprador(status, codigo, mensaje, errores);
 }
@@ -143,14 +217,20 @@ async function leerCuerpoSeguro(respuesta: Response): Promise<unknown> {
 export function crearClienteComprador(baseUrl: string = obtenerUrlBaseApi()) {
   const raiz = baseUrl.trim().replace(/\/+$/, "");
 
-  async function solicitarGetJson<T>(ruta: string): Promise<T> {
+  async function solicitarJson<T>(opciones: OpcionesPeticionComprador): Promise<T> {
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+    };
+    if (opciones.cuerpo !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
+
     let respuesta: Response;
     try {
-      respuesta = await fetch(`${raiz}${PREFIJO_COMPRADOR}${ruta}`, {
-        method: "GET",
-        headers: {
-          Accept: "application/json",
-        },
+      respuesta = await fetch(`${raiz}${PREFIJO_COMPRADOR}${opciones.ruta}`, {
+        method: opciones.metodo,
+        headers,
+        body: opciones.cuerpo !== undefined ? JSON.stringify(opciones.cuerpo) : undefined,
       });
     } catch {
       throw new ErrorApiComprador(
@@ -162,7 +242,11 @@ export function crearClienteComprador(baseUrl: string = obtenerUrlBaseApi()) {
 
     const datos = await leerCuerpoSeguro(respuesta);
     if (!respuesta.ok) {
-      throw normalizarErrorHttp(respuesta.status, datos);
+      throw normalizarErrorHttp(
+        respuesta.status,
+        datos,
+        opciones.forzarMensajeCarteleraEn404 ?? false,
+      );
     }
     if (datos === null) {
       throw new ErrorApiComprador(
@@ -187,15 +271,30 @@ export function crearClienteComprador(baseUrl: string = obtenerUrlBaseApi()) {
       }
       const query = parametros.toString();
       const ruta = query ? `/cartelera?${query}` : "/cartelera";
-      return solicitarGetJson<EventoCarteleraDto[]>(ruta);
+      return solicitarJson<EventoCarteleraDto[]>({
+        metodo: "GET",
+        ruta,
+      });
     },
 
     consultarEventoCartelera(eventoId: string): Promise<EventoCarteleraDto> {
-      return solicitarGetJson<EventoCarteleraDto>(`/cartelera/${encodeURIComponent(eventoId)}`);
+      return solicitarJson<EventoCarteleraDto>({
+        metodo: "GET",
+        ruta: `/cartelera/${encodeURIComponent(eventoId)}`,
+        forzarMensajeCarteleraEn404: true,
+      });
+    },
+
+    crearReserva(peticion: CrearReservaPeticion): Promise<ReservaCreadaDto> {
+      return solicitarJson<ReservaCreadaDto>({
+        metodo: "POST",
+        ruta: "/reservas",
+        cuerpo: peticion,
+      });
     },
   };
 }
 
 export const clienteComprador = crearClienteComprador();
 
-export const { listarCartelera, consultarEventoCartelera } = clienteComprador;
+export const { listarCartelera, consultarEventoCartelera, crearReserva } = clienteComprador;

@@ -4,7 +4,11 @@ import { computed, ref } from "vue";
 import {
   clienteComprador,
   esErrorApiComprador,
+  type CrearReservaPeticion,
+  type DetalleCampoErrorComprador,
+  type EstadoReserva,
   type EventoCarteleraDto,
+  type ReservaCreadaDto,
 } from "../../api/comprador";
 import {
   clienteDemoReloj,
@@ -13,6 +17,17 @@ import {
 } from "../../api/demoReloj";
 
 const ZONA_HORARIA_BOGOTA = "America/Bogota";
+
+const ETIQUETAS_ESTADO_RESERVA: Readonly<Record<EstadoReserva, string>> = {
+  vigente: "Vigente",
+  confirmada: "Confirmada",
+  vencida: "Vencida",
+  anulada: "Anulada",
+};
+
+export function etiquetaEstadoReserva(estado: EstadoReserva): string {
+  return ETIQUETAS_ESTADO_RESERVA[estado];
+}
 
 export function formatearPrecioCop(precioCop: number): string {
   const formato = new Intl.NumberFormat("es-CO", {
@@ -80,6 +95,23 @@ export function extraerFechaYHoraBogota(fechaHoraIso: string): { fecha: string; 
   };
 }
 
+export function reservaSigueVigenteEnInstante(
+  expiraEnIso: string,
+  instanteReferenciaIso?: string | null,
+): boolean {
+  const limiteMs = new Date(expiraEnIso).getTime();
+  if (Number.isNaN(limiteMs)) {
+    return true;
+  }
+  if (instanteReferenciaIso) {
+    const referenciaMs = new Date(instanteReferenciaIso).getTime();
+    if (!Number.isNaN(referenciaMs)) {
+      return limiteMs > referenciaMs;
+    }
+  }
+  return limiteMs > Date.now();
+}
+
 function extraerMensajeError(causa: unknown, respaldo: string): string {
   if (esErrorApiComprador(causa) || esErrorApiDemoReloj(causa)) {
     return causa.message;
@@ -101,11 +133,52 @@ export const useCompradorStore = defineStore("comprador", () => {
   const errorCartelera = ref<string | null>(null);
   const errorDetalle = ref<string | null>(null);
 
+  const reservaActual = ref<ReservaCreadaDto | null>(null);
+  const creandoReserva = ref(false);
+  const errorReserva = ref<string | null>(null);
+  const erroresCamposReserva = ref<DetalleCampoErrorComprador[]>([]);
+
   const relojDemo = ref<EstadoRelojDemoDto | null>(null);
   const procesandoReloj = ref(false);
   const errorReloj = ref<string | null>(null);
 
   const relojDemoDisponible = computed<boolean>(() => relojDemo.value !== null);
+
+  function limpiarMensajesReserva(): void {
+    errorReserva.value = null;
+    erroresCamposReserva.value = [];
+  }
+
+  function limpiarReservaActual(): void {
+    reservaActual.value = null;
+    limpiarMensajesReserva();
+  }
+
+  function prepararContextoEvento(eventoId: string): void {
+    limpiarMensajesReserva();
+    if (reservaActual.value && reservaActual.value.evento_id !== eventoId) {
+      reservaActual.value = null;
+    }
+  }
+
+  function sincronizarEventoEnCartelera(actualizado: EventoCarteleraDto): void {
+    const indice = eventos.value.findIndex((item) => item.id === actualizado.id);
+    if (indice >= 0) {
+      eventos.value.splice(indice, 1, actualizado);
+    }
+  }
+
+  async function sincronizarDisponibilidadEventoSilenciosa(eventoId: string): Promise<void> {
+    try {
+      const detalle = await clienteComprador.consultarEventoCartelera(eventoId);
+      if (!eventoActual.value || eventoActual.value.id === eventoId) {
+        eventoActual.value = detalle;
+      }
+      sincronizarEventoEnCartelera(detalle);
+    } catch {
+      // Conservar el estado visible de la vista si la recarga silenciosa falla.
+    }
+  }
 
   async function cargarCartelera(): Promise<void> {
     cargandoCartelera.value = true;
@@ -141,6 +214,7 @@ export const useCompradorStore = defineStore("comprador", () => {
     try {
       const detalle = await clienteComprador.consultarEventoCartelera(eventoId);
       eventoActual.value = detalle;
+      sincronizarEventoEnCartelera(detalle);
       return detalle;
     } catch (causa) {
       eventoActual.value = null;
@@ -151,6 +225,30 @@ export const useCompradorStore = defineStore("comprador", () => {
       return null;
     } finally {
       cargandoDetalle.value = false;
+    }
+  }
+
+  async function crearReserva(peticion: CrearReservaPeticion): Promise<ReservaCreadaDto | null> {
+    creandoReserva.value = true;
+    limpiarMensajesReserva();
+
+    try {
+      const creada = await clienteComprador.crearReserva(peticion);
+      reservaActual.value = creada;
+      await sincronizarDisponibilidadEventoSilenciosa(creada.evento_id);
+      return creada;
+    } catch (causa) {
+      errorReserva.value = extraerMensajeError(
+        causa,
+        "No fue posible registrar la reserva temporal en este momento.",
+      );
+      erroresCamposReserva.value = esErrorApiComprador(causa) ? [...causa.errores] : [];
+      if (esErrorApiComprador(causa) && causa.codigo === "cupo_insuficiente") {
+        await sincronizarDisponibilidadEventoSilenciosa(peticion.evento_id);
+      }
+      return null;
+    } finally {
+      creandoReserva.value = false;
     }
   }
 
@@ -226,13 +324,21 @@ export const useCompradorStore = defineStore("comprador", () => {
     cargandoDetalle,
     errorCartelera,
     errorDetalle,
+    reservaActual,
+    creandoReserva,
+    errorReserva,
+    erroresCamposReserva,
     relojDemo,
     relojDemoDisponible,
     procesandoReloj,
     errorReloj,
+    limpiarMensajesReserva,
+    limpiarReservaActual,
+    prepararContextoEvento,
     cargarCartelera,
     limpiarFiltrosYRecargar,
     consultarEventoDetalle,
+    crearReserva,
     verificarRelojDemo,
     fijarRelojDemo,
     avanzarRelojDemo,
