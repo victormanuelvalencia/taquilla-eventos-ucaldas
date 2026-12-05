@@ -63,7 +63,7 @@ participant "Servicio de mensajería" as mensajeria <<Externo>>
 note over comprador, mensajeria
   **Contexto arquitectónico ESC-02 (CU-06):**
   • Flujo sin cuentas ni contraseñas (EAC-06, ADR-006); meta local < 2 s por operación.
-  • Pasarela de pago inyectada por configuración en bootstrap.py vía .env (PASARELA_PAGO=simulada_a|simulada_b) con 0 cambios en backend/src/core/ (EAC-02, RT-02, ADR-004).
+  • Pasarela de pago inyectada por configuración en bootstrap.py vía .env (PASARELA_PAGO=simulada_a|simulada_b) con 0 cambios en src/backend/src/core/ (EAC-02, RT-02, ADR-004).
   • Toda evaluación temporal usa Reloj.ahora() en UTC (ADR-003), nunca NOW() de PostgreSQL.
   • Se cobra el monto_total_cop fijado en Reserva (con descuento SIA aplicado en CU-04/CU-05) sin reconsultar SIA (ADR-005).
 end note

@@ -8,7 +8,7 @@ Modera: Juan José Hernández Velásquez (`@JuaanJoH`, líder de equipo) · Reda
 
 ## Objetivo de la iteración
 
-Construir el andamiaje de Arquitectura Hexagonal (`backend/src/core/`, PostgreSQL + `psycopg` v3, FastAPI y Vue 3 + TypeScript) y entregar el flujo funcional completo de `CU-01` a `CU-06`: que el organizador registre y publique eventos en cartelera (con localidades inmutables tras publicar) y que el comprador sin contraseña consulte la cartelera, cree una reserva temporal de 10 minutos con 0% de sobreventa y descuento institucional SIA, y procese o reintente su pago sobre dos pasarelas intercambiables por configuración. Al cierre (04/12/2026), cada caso de uso contará con su `validacion.md`, verificación estática limpia (`lint-imports`, `ruff`, `mypy`, `vue-tsc`, `npm run build`), consolidación de ADRs/vistas pendientes y etiqueta `v0.1` en Git.
+Construir el andamiaje de Arquitectura Hexagonal (`src/backend/src/core/`, PostgreSQL + `psycopg` v3, FastAPI y Vue 3 + TypeScript) y entregar el flujo funcional completo de `CU-01` a `CU-06`: que el organizador registre y publique eventos en cartelera (con localidades inmutables tras publicar) y que el comprador sin contraseña consulte la cartelera, cree una reserva temporal de 10 minutos con 0% de sobreventa y descuento institucional SIA, y procese o reintente su pago sobre dos pasarelas intercambiables por configuración. Al cierre (04/12/2026), cada caso de uso contará con su `validacion.md`, verificación estática limpia (`lint-imports`, `ruff`, `mypy`, `vue-tsc`, `npm run build`), consolidación de ADRs/vistas pendientes y etiqueta `v0.1` en Git.
 
 ## Capacidad del equipo
 

@@ -65,7 +65,7 @@ database "PostgreSQL" as db
 note over evaluador, db
   **Contexto arquitectónico ESC-05 (CU-09):**
   • Puerto Reloj en UTC (ADR-003 / RT-05): toda evaluación temporal usa Reloj.ahora() en UTC;
-    se prohíbe datetime.now()/time.time() en backend/src/core/ (ruff TID251) y NOW() en SQL.
+    se prohíbe datetime.now()/time.time() en src/backend/src/core/ (ruff TID251) y NOW() en SQL.
   • Testabilidad determinista (EAC-03): 100% de los escenarios temporales (vencimiento a los 10 min
     aun con pago pendiente y cierre a fecha_hora_inicio) se demuestran en < 2 min con 0 esperas
     reales y 0 modificaciones en el núcleo.

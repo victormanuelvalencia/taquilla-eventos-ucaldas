@@ -5,11 +5,11 @@
 ## Decisiones que aplican
 
 - **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores) e Inversión de Dependencias (DIP):**
-  Implica aislar completamente las entidades e invariantes de pago y confirmación de reserva (`Pago`, `EstadoPago`, `Reserva`, `EstadoReserva`, `Evento`, `Excepciones`), los puertos (`ProcesarPagoPort`, `EmitirYEntregarBoletasPort`, `PasarelaPago`, `RepositorioPagos`, `RepositorioReservas`, `RepositorioEventos`, `GestorTransacciones`, `Reloj`) y el caso de uso (`ProcesarPago`) dentro de `backend/src/core/`, sin importaciones hacia FastAPI, Pydantic, `psycopg` ni proveedores de pago.
+  Implica aislar completamente las entidades e invariantes de pago y confirmación de reserva (`Pago`, `EstadoPago`, `Reserva`, `EstadoReserva`, `Evento`, `Excepciones`), los puertos (`ProcesarPagoPort`, `EmitirYEntregarBoletasPort`, `PasarelaPago`, `RepositorioPagos`, `RepositorioReservas`, `RepositorioEventos`, `GestorTransacciones`, `Reloj`) y el caso de uso (`ProcesarPago`) dentro de `src/backend/src/core/`, sin importaciones hacia FastAPI, Pydantic, `psycopg` ni proveedores de pago.
   Para respetar estrictamente el **Principio de Inversión de Dependencias (DIP)** y `RT-02`:
   - `ProcesarPagoComando` y `SolicitudCobro` contienen exclusivamente datos puros del negocio (`reserva_id`, `monto_cop`, datos del comprador), **sin parámetros de simulación ni detalles de adaptadores** (como `medio_pago_simulado`). Todo el comportamiento simulado queda encapsulado en los adaptadores `PasarelaSimuladaA`/`PasarelaSimuladaB` mediante configuración externa (`.env`).
   - `ProcesarPago` depende únicamente del puerto abstracto `EmitirYEntregarBoletasPort` (`CU-08`), cuya ejecución ocurre **fuera** de la transacción de `ProcesarPago` (post-*commit*), evitando acoplar el cierre financiero de `CU-06` con efectos secundarios de mensajería o generación de QR.
-  `AdaptadorWebComprador`, `RepositorioPagosPostgres`, `PasarelaSimuladaA`/`PasarelaSimuladaB` y `RelojSistema`/`RelojControlable` se conectan exclusivamente a través de puertos en `backend/src/config/bootstrap.py`, bajo verificación de `import-linter`.
+  `AdaptadorWebComprador`, `RepositorioPagosPostgres`, `PasarelaSimuladaA`/`PasarelaSimuladaB` y `RelojSistema`/`RelojControlable` se conectan exclusivamente a través de puertos en `src/backend/src/config/bootstrap.py`, bajo verificación de `import-linter`.
 
 - **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
   Implica ejecutar la validación, el registro del intento de pago y la confirmación de la reserva (tanto en pagos electrónicos como en confirmaciones gratuitas de `0 COP` y consultas de actualización de pagos `pendiente`) dentro de una transacción ACID (`READ COMMITTED`) acotada en PostgreSQL mediante `GestorTransaccionesPostgres` (`psycopg` v3 y SQL parametrizado):
@@ -26,7 +26,7 @@
   Permite demostrar determinísticamente vencimientos y cierres en `< 2 min` con `RELOJ_MODO=controlable` y `AdaptadorDemoReloj` (`EAC-03`).
 
 - **ADR-004 (`Aceptado`) — Inyección por configuración de proveedores externos (`PasarelaPago`):**
-  Define el puerto agnóstico `PasarelaPago` en `backend/src/core/ports/out/pasarela_pago.py` (`iniciar_pago(...)`, `consultar_estado(...)`, `solicitar_reembolso(...)`, `nombre_proveedor()` y excepción técnica `PasarelaPagoError`, usando tipos propios del dominio `SolicitudCobro` y `ResultadoPago`). Implementa al menos dos adaptadores intercambiables en `backend/src/adapters/out/payments/`: `PasarelaSimuladaA` (`simulada_a`) y `PasarelaSimuladaB` (`simulada_b`), seleccionados y configurados exclusivamente desde `bootstrap.py` y `.env` (`PASARELA_PAGO`, `PASARELA_ESTADO_DEFECTO`, `PASARELA_SIMULAR_FALLA` y reglas configurables en el adaptador para simular transiciones por documento/referencia) con **0 archivos modificados en el núcleo** (`RT-02`, `EAC-02`, `SUP-02`).
+  Define el puerto agnóstico `PasarelaPago` en `src/backend/src/core/ports/out/pasarela_pago.py` (`iniciar_pago(...)`, `consultar_estado(...)`, `solicitar_reembolso(...)`, `nombre_proveedor()` y excepción técnica `PasarelaPagoError`, usando tipos propios del dominio `SolicitudCobro` y `ResultadoPago`). Implementa al menos dos adaptadores intercambiables en `src/backend/src/adapters/out/payments/`: `PasarelaSimuladaA` (`simulada_a`) y `PasarelaSimuladaB` (`simulada_b`), seleccionados y configurados exclusivamente desde `bootstrap.py` y `.env` (`PASARELA_PAGO`, `PASARELA_ESTADO_DEFECTO`, `PASARELA_SIMULAR_FALLA` y reglas configurables en el adaptador para simular transiciones por documento/referencia) con **0 archivos modificados en el núcleo** (`RT-02`, `EAC-02`, `SUP-02`).
 
 - **ADR-005 (`Aceptado`) — Máquina de estados de `Pago`, prevención de doble cobro y manejo de fallas:**
   Implementa la máquina de estados en `Pago`: `pendiente -> aprobado | rechazado | reembolsado`, `aprobado -> reembolsado` (solo en `CU-10`), con `rechazado` y `reembolsado` como estados terminales. Aplica las reglas acordadas en `specs/006-procesar-pago/spec.md`:
@@ -41,11 +41,11 @@
 
 - **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica implementar:
-  - El núcleo (`backend/src/core/`) en **Python 3.12+** stdlib pura (`@dataclass`, `typing.Protocol`, `enum.Enum`, `decimal.Decimal`, `datetime`, `uuid`).
+  - El núcleo (`src/backend/src/core/`) en **Python 3.12+** stdlib pura (`@dataclass`, `typing.Protocol`, `enum.Enum`, `decimal.Decimal`, `datetime`, `uuid`).
   - Los endpoints HTTP en **FastAPI + Uvicorn** con DTOs **Pydantic** en `AdaptadorWebComprador`, manteniendo respuestas locales `< 2 s` (`EAC-06`).
   - La persistencia transaccional y bloqueos con **`psycopg` (v3)** y SQL explícito parametrizado.
-  - La interfaz de pago, confirmación gratuita de `0 COP`, reintento y consulta de estado `pendiente` en **Vue 3 (Composition API) + TypeScript + Vite** (`vue-router` + `Pinia`) dentro del **Módulo Web Comprador** (`frontend/src/modules/comprador/`).
-  - Verificación estática (`import-linter`, `ruff`, `mypy`, `vue-tsc`, `npm run build`), ampliación de `scripts/datos_demo.py` más utilidad de concurrencia de pagos y validación escenario por escenario en `validacion.md` (`RT-07`, `SUP-05`).
+  - La interfaz de pago, confirmación gratuita de `0 COP`, reintento y consulta de estado `pendiente` en **Vue 3 (Composition API) + TypeScript + Vite** (`vue-router` + `Pinia`) dentro del **Módulo Web Comprador** (`src/frontend/src/modules/comprador/`).
+  - Verificación estática (`import-linter`, `ruff`, `mypy`, `vue-tsc`, `npm run build`), ampliación de `src/scripts/datos_demo.py` más utilidad de concurrencia de pagos y validación escenario por escenario en `validacion.md` (`RT-07`, `SUP-05`).
 
 ---
 
@@ -53,28 +53,28 @@
 
 Todos los componentes corresponden estrictamente a los definidos en `docs/vistas/03-desarrollo.puml` y `docs/vistas/01-logica.puml` (construyendo sobre la base de `CU-01` a `CU-05`):
 
-### 1. Núcleo (`backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
+### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
 
-- **Dominio (`backend/src/core/domain/`):**
-  - `EstadoPago` (`enum`: `pendiente`, `rechazado`, `aprobado`, `reembolsado`) y `Pago` (`backend/src/core/domain/pago.py`): `@dataclass` con atributos de `01-logica.puml` (`id`, `reserva_id`, `proveedor_pasarela`, `referencia_externa`, `monto_cop`, `estado`, `creado_en`, `actualizado_en`) y métodos `aprobar(ahora)`, `rechazar(ahora)`, `reembolsar(ahora)` y `bloquea_reintento()` (`estado in {pendiente, aprobado}`), validando transiciones permitidas y prohibiendo cambios sobre estados terminales (`rechazado`, `reembolsado`).
-  - `Reserva` (`backend/src/core/domain/reserva.py`): completa `puede_iniciar_pago(ahora, evento) -> bool` (`self.esta_vigente(ahora) and evento.esta_abierto_para_ventas(ahora)`) y `confirmar() -> None` (transiciona `vigente` → `confirmada` sin alterar `expira_en` ni `monto_total_cop`).
+- **Dominio (`src/backend/src/core/domain/`):**
+  - `EstadoPago` (`enum`: `pendiente`, `rechazado`, `aprobado`, `reembolsado`) y `Pago` (`src/backend/src/core/domain/pago.py`): `@dataclass` con atributos de `01-logica.puml` (`id`, `reserva_id`, `proveedor_pasarela`, `referencia_externa`, `monto_cop`, `estado`, `creado_en`, `actualizado_en`) y métodos `aprobar(ahora)`, `rechazar(ahora)`, `reembolsar(ahora)` y `bloquea_reintento()` (`estado in {pendiente, aprobado}`), validando transiciones permitidas y prohibiendo cambios sobre estados terminales (`rechazado`, `reembolsado`).
+  - `Reserva` (`src/backend/src/core/domain/reserva.py`): completa `puede_iniciar_pago(ahora, evento) -> bool` (`self.esta_vigente(ahora) and evento.esta_abierto_para_ventas(ahora)`) y `confirmar() -> None` (transiciona `vigente` → `confirmada` sin alterar `expira_en` ni `monto_total_cop`).
   - `Evento` (`evento.py`): reutiliza `esta_abierto_para_ventas(ahora)` (`estado == publicado and ahora < fecha_hora_inicio`).
   - `Excepciones` (`excepciones.py`): agrega excepciones puras de dominio para reserva inexistente, reserva vencida/anulada/ya confirmada, pago bloqueado por intento `pendiente` o `aprobado`, evento cancelado o ventas/pagos cerrados por hora de inicio, y error de comunicación con pasarela de pago.
 
-- **Puertos de entrada (`backend/src/core/ports/in_/`):**
+- **Puertos de entrada (`src/backend/src/core/ports/in_/`):**
   - `ProcesarPagoPort` (`procesar_pago_port.py`, `typing.Protocol`, `CU-06`): define `ProcesarPagoComando` (`reserva_id: UUID` únicamente, sin datos simulados ni de adaptador), `ResultadoProcesoPago` (`reserva_id`, `reserva_estado`, `expira_en`, `monto_total_cop`, `pago_id`, `pago_estado`, `proveedor_pasarela`, `referencia_externa`, `boletas_emitidas`, `advertencia_emision`, `mensaje`) y operaciones:
     - `procesar_pago(comando: ProcesarPagoComando) -> ResultadoProcesoPago`
     - `consultar_estado_pago(reserva_id: UUID) -> ResultadoProcesoPago`
   - `EmitirYEntregarBoletasPort` (`emitir_y_entregar_boletas_port.py`, `typing.Protocol`, `CU-08`): declara el contrato puro de entrada `emitir_y_entregar(reserva: Reserva, pago: Pago | None, comprador: Comprador) -> list[BoletaEmitida]` (con la proyección/entidad mínima alineada a `Boleta`/`CodigoQR` en `01-logica.puml` y `03-desarrollo.puml`, dejando toda la lógica de generación criptográfica, render QR y entrega por mensajería exclusivamente para `CU-08`).
 
-- **Puertos de salida (`backend/src/core/ports/out/`):**
+- **Puertos de salida (`src/backend/src/core/ports/out/`):**
   *(Exactamente los indicados en `docs/vistas/03-desarrollo.puml` para `CU-06`)*:
   - `PasarelaPago` (`pasarela_pago.py`, `typing.Protocol`): define `SolicitudCobro` (solo datos de dominio: `reserva_id`, `monto_cop`, `comprador_documento`, `comprador_correo`, `descripcion`), `ResultadoPago` (`estado: EstadoPago`, `proveedor_pasarela: str`, `referencia_externa: str`, `detalle: str | None`), `PasarelaPagoError` (para fallas técnicas o *timeouts*) y operaciones `iniciar_pago(solicitud: SolicitudCobro) -> ResultadoPago`, `consultar_estado(referencia_externa: str) -> ResultadoPago`, `solicitar_reembolso(...)` y `nombre_proveedor() -> str`.
   - `RepositorioPagos` (`repositorio_pagos.py`, `typing.Protocol`): operaciones `listar_pagos_reserva(reserva_id: UUID) -> list[Pago]`, `obtener_pago_pendiente_reserva(reserva_id: UUID) -> Pago | None`, `guardar_pago(pago: Pago) -> None` y `actualizar_pago(pago: Pago) -> None`.
   - `RepositorioReservas` (`repositorio_reservas.py`): extiende con `obtener_reserva_para_actualizacion(reserva_id: UUID) -> tuple[Reserva, Comprador] | None` (`FOR UPDATE` en transacción) y `actualizar_reserva(reserva: Reserva) -> None`.
   - `RepositorioEventos`, `GestorTransacciones` y `Reloj`: reutilizan `obtener_evento`, `ejecutar_en_transaccion` y `ahora() -> datetime` (UTC).
 
-- **Casos de uso (`backend/src/core/application/`):**
+- **Casos de uso (`src/backend/src/core/application/`):**
   - `ProcesarPago` (`procesar_pago.py`, `CU-06`): implementa `ProcesarPagoPort` orquestando `GestorTransacciones`, `RepositorioEventos`, `RepositorioReservas`, `RepositorioPagos`, `PasarelaPago`, `Reloj` y, fuera de la transacción, `EmitirYEntregarBoletasPort` (`CU-08`):
     - **En `procesar_pago(comando)`:**
       1. Obtiene `ahora = reloj.ahora()`.
@@ -98,24 +98,24 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
            - Si pasó a `aprobado`: llama `pago.aprobar(ahora)`, confirma la reserva (`reserva.confirmar()`), persiste ambos y **confirma la transacción (`COMMIT`)**.
       3. **Fase post-*commit* (fuera de `GestorTransacciones`):** si la consulta transicionó a `aprobado` y confirmó la reserva, invoca `EmitirYEntregarBoletasPort.emitir_y_entregar(reserva, pago, comprador)` fuera de la transacción de `ProcesarPago`, protegiendo igualmente contra *rollbacks* inconsistentes ante fallas de emisión/mensajería.
 
-### 2. Adaptadores (`backend/src/adapters/` y `frontend/`)
+### 2. Adaptadores (`src/backend/src/adapters/` y `src/frontend/`)
 
-- **Web (`backend/src/adapters/in_/http/` y `frontend/`):**
-  - **Backend HTTP (`backend/src/adapters/in_/http/`):**
+- **Web (`src/backend/src/adapters/in_/http/` y `src/frontend/`):**
+  - **Backend HTTP (`src/backend/src/adapters/in_/http/`):**
     - `AdaptadorWebComprador` (`adaptador_web_comprador.py`, `esquemas_comprador.py`, `errores_http.py`): agrega endpoints públicos sin contraseña:
       - `POST /api/comprador/reservas/{reserva_id}/pagos` (procesa/reintenta pago o confirma reserva gratuita de `0 COP`, construyendo `ProcesarPagoComando(reserva_id=reserva_id)` sin recibir ni propagar campos simulados al núcleo).
       - `POST /api/comprador/reservas/{reserva_id}/pagos/consultar` (refresca el estado del pago pendiente dentro de la vigencia).
       Traduce excepciones de dominio a códigos HTTP claros (`404` reserva inexistente, `409` pago pendiente/confirmado/reserva vencida/anulada/evento cerrado o cancelado, `502`/`503` falla técnica de pasarela permitiendo reintento) y formatea fechas en `America/Bogota`.
-  - **Frontend Web (`frontend/`):**
-    - `Cliente OpenAPI` (`frontend/src/api/comprador.ts`): agrega `procesarPagoReserva(...)` y `consultarEstadoPagoReserva(...)` con manejo uniforme de errores.
-    - `Módulo Web Comprador` (`frontend/src/modules/comprador/`): extiende `store.ts`, `ReservaConfirmadaPanel.vue` y `EventoPublicoDetalleView.vue` incorporando `PagoReservaPanel.vue` (flujo sin contraseña: botón de confirmación gratuita si `monto_total_cop === 0` sin invocar pasarela; botón de pagar/reintentar cuando está `vigente` o `rechazado`; bloqueo de botón de pago y acción "Consultar estado del pago" cuando está `pendiente`; mensaje de error controlado ante falla técnica habilitando reintento inmediato; visualización del estado confirmado, boletas/confirmación recibida o `advertencia_emision`; y actualización de estado al mover `DemoRelojBar.vue`).
-- **Persistencia relacional (`backend/src/adapters/out/persistence/`):**
+  - **Frontend Web (`src/frontend/`):**
+    - `Cliente OpenAPI` (`src/frontend/src/api/comprador.ts`): agrega `procesarPagoReserva(...)` y `consultarEstadoPagoReserva(...)` con manejo uniforme de errores.
+    - `Módulo Web Comprador` (`src/frontend/src/modules/comprador/`): extiende `store.ts`, `ReservaConfirmadaPanel.vue` y `EventoPublicoDetalleView.vue` incorporando `PagoReservaPanel.vue` (flujo sin contraseña: botón de confirmación gratuita si `monto_total_cop === 0` sin invocar pasarela; botón de pagar/reintentar cuando está `vigente` o `rechazado`; bloqueo de botón de pago y acción "Consultar estado del pago" cuando está `pendiente`; mensaje de error controlado ante falla técnica habilitando reintento inmediato; visualización del estado confirmado, boletas/confirmación recibida o `advertencia_emision`; y actualización de estado al mover `DemoRelojBar.vue`).
+- **Persistencia relacional (`src/backend/src/adapters/out/persistence/`):**
   - `RepositorioPagosPostgres` (`repositorio_pagos_postgres.py`): implementa `RepositorioPagos` con `psycopg` v3 y SQL parametrizado, traduciendo colisiones sobre `uq_pago_pendiente_reserva` y `uq_pago_aprobado_reserva` a excepciones controladas de doble cobro (`EAC-04`).
   - `RepositorioReservasPostgres` (`repositorio_reservas_postgres.py`): implementa `obtener_reserva_para_actualizacion` (`SELECT ... FROM reservas r JOIN compradores c ... WHERE r.id = %s FOR UPDATE`) y `actualizar_reserva`.
-- **Pasarelas de pago (`backend/src/adapters/out/payments/`):**
+- **Pasarelas de pago (`src/backend/src/adapters/out/payments/`):**
   - `PasarelaSimuladaA` (`pasarela_simulada_a.py`, `PASARELA_PAGO=simulada_a`): primera implementación simulada (por ejemplo, *WompiMock* con prefijo `REF-A-`) que encapsula toda la simulación por configuración externa (`.env`: `PASARELA_ESTADO_DEFECTO`, `PASARELA_SIMULAR_FALLA` y reglas configurables en el adaptador por documento/referencia/secuencia de intentos para devolver `aprobado`, `rechazado`, `pendiente`, lanzar `PasarelaPagoError` y resolver transiciones en `consultar_estado`).
   - `PasarelaSimuladaB` (`pasarela_simulada_b.py`, `PASARELA_PAGO=simulada_b`): segunda implementación independiente (por ejemplo, *PayUMock* con formato propio `REF-B-` y estructura interna distinta) implementando exactamente el mismo puerto `PasarelaPago` y las mismas capacidades de configuración externa para verificar `EAC-02` cambiando solo `.env`.
-- **Reloj (`backend/src/adapters/out/clock/`):**
+- **Reloj (`src/backend/src/adapters/out/clock/`):**
   - Reutiliza `RelojSistema` y `RelojControlable` (`CU-03`).
 - **SIA / Mensajería / QR:**
   - `ServicioSIA` no interviene en `CU-06` (`monto_total_cop` ya viene fijado en `Reserva`).
@@ -123,9 +123,9 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ### 3. Composición / Configuración e Infraestructura de Soporte
 
-- **`backend/src/config/bootstrap.py` (*Composition Root*):** lee `PASARELA_PAGO` (`simulada_a` | `simulada_b`), `PASARELA_ESTADO_DEFECTO` y `PASARELA_SIMULAR_FALLA`, instancia la pasarela activa (manteniendo el registro de proveedores para futuras consultas/reembolsos según `ADR-004`), instancia `RepositorioPagosPostgres` y `ProcesarPago`, conecta `EmitirYEntregarBoletasPort` (integrando `EmitirYEntregarBoletas` al construirse `CU-08`, o un adaptador puente temporal fuera de `core/` mientras `CU-08` se implementa sin modificar `core/`) e inyecta `ProcesarPagoPort` en `AdaptadorWebComprador`.
-- **`backend/db/migrations/004_cu06_pagos_indices.sql`:** añade `uq_pago_aprobado_reserva`, `uq_pagos_proveedor_referencia` e `idx_pagos_reserva_estado` (sin requerir `ALTER TABLE boletas` porque `boletas.pago_id` ya nace anulable en `002_reservas_pagos_boletas.sql` según `ADR-002`).
-- **`scripts/datos_demo.py` y `scripts/validar_concurrencia_pagos.py`:** añaden reservas de demostración (vigente pagable, vigente gratuita `0 COP`, vigente con descuento SIA, con pago `rechazado`, con pago `pendiente`, `confirmada` con pago `aprobado`, `anulada`, con pago `reembolsado` y próxima a vencer respecto al inicio del evento) y script puntual de concurrencia disparando peticiones paralelas de pago sobre la misma reserva (`EAC-04`).
+- **`src/backend/src/config/bootstrap.py` (*Composition Root*):** lee `PASARELA_PAGO` (`simulada_a` | `simulada_b`), `PASARELA_ESTADO_DEFECTO` y `PASARELA_SIMULAR_FALLA`, instancia la pasarela activa (manteniendo el registro de proveedores para futuras consultas/reembolsos según `ADR-004`), instancia `RepositorioPagosPostgres` y `ProcesarPago`, conecta `EmitirYEntregarBoletasPort` (integrando `EmitirYEntregarBoletas` al construirse `CU-08`, o un adaptador puente temporal fuera de `core/` mientras `CU-08` se implementa sin modificar `core/`) e inyecta `ProcesarPagoPort` en `AdaptadorWebComprador`.
+- **`src/backend/db/migrations/004_cu06_pagos_indices.sql`:** añade `uq_pago_aprobado_reserva`, `uq_pagos_proveedor_referencia` e `idx_pagos_reserva_estado` (sin requerir `ALTER TABLE boletas` porque `boletas.pago_id` ya nace anulable en `002_reservas_pagos_boletas.sql` según `ADR-002`).
+- **`src/scripts/datos_demo.py` y `src/scripts/validar_concurrencia_pagos.py`:** añaden reservas de demostración (vigente pagable, vigente gratuita `0 COP`, vigente con descuento SIA, con pago `rechazado`, con pago `pendiente`, `confirmada` con pago `aprobado`, `anulada`, con pago `reembolsado` y próxima a vencer respecto al inicio del evento) y script puntual de concurrencia disparando peticiones paralelas de pago sobre la misma reserva (`EAC-04`).
 - **`.env.example` y `README.md`:** documentan `PASARELA_PAGO=simulada_a|simulada_b`, `PASARELA_ESTADO_DEFECTO`, `PASARELA_SIMULAR_FALLA` y las instrucciones de validación del intercambio de pasarela (`EAC-02`) y concurrencia (`EAC-04`).
 
 ### Cobertura de escenarios de `spec.md`
@@ -146,7 +146,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 | 12. No confirmar compra al consultar un pago pendiente cuando la reserva ya venció | `ProcesarPago.consultar_estado_pago()`, `Reserva.esta_vigente(ahora)`, `Reloj`, `AdaptadorWebComprador`, `PagoReservaPanel` |
 | 13. No confirmar compra al consultar un pago pendiente cuando el evento ya alcanzó su hora de inicio | `ProcesarPago.consultar_estado_pago()`, `Evento.esta_abierto_para_ventas(ahora)`, `Reloj`, `AdaptadorWebComprador`, `PagoReservaPanel` |
 | 14. EAC-04 - Bloquear reintento de pago sobre una reserva con pago en estado pendiente evitando doble cobro | `Pago.bloquea_reintento()`, `ProcesarPago`, `GestorTransaccionesPostgres`, `RepositorioReservasPostgres` (`FOR UPDATE`), `RepositorioPagosPostgres`, `002` (`uq_pago_pendiente_reserva`), `AdaptadorWebComprador` (`409`), `PagoReservaPanel` |
-| 15. EAC-04 - Evitar cobros duplicados ante solicitudes concurrentes de pago sobre la misma reserva | `GestorTransaccionesPostgres`, `RepositorioReservasPostgres` (`SELECT ... FROM reservas WHERE id = %s FOR UPDATE`), `uq_pago_pendiente_reserva`, `uq_pago_aprobado_reserva`, `ProcesarPago`, `scripts/validar_concurrencia_pagos.py` |
+| 15. EAC-04 - Evitar cobros duplicados ante solicitudes concurrentes de pago sobre la misma reserva | `GestorTransaccionesPostgres`, `RepositorioReservasPostgres` (`SELECT ... FROM reservas WHERE id = %s FOR UPDATE`), `uq_pago_pendiente_reserva`, `uq_pago_aprobado_reserva`, `ProcesarPago`, `src/scripts/validar_concurrencia_pagos.py` |
 | 16. Bloquear nuevo intento de pago cuando la reserva ya está confirmada con un pago aprobado | `Pago.bloquea_reintento()`, `Reserva`, `ProcesarPago`, `uq_pago_aprobado_reserva`, `AdaptadorWebComprador` (`409`), `PagoReservaPanel` |
 | 17. Rechazar pago de una reserva inexistente | `ProcesarPago`, `RepositorioReservasPostgres`, `Excepciones`, `AdaptadorWebComprador` (`404`) |
 | 18. Rechazar pago cuando la reserva alcanzó o superó su plazo de vigencia de 10 minutos | `Reserva.esta_vigente(ahora)`, `Reloj`, `ProcesarPago`, `AdaptadorWebComprador` (`409`), `PagoReservaPanel` |
@@ -193,7 +193,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 - `Evento`: `estado: EstadoEvento`, `fecha_hora_inicio: datetime` (UTC).
 - `Comprador`: `documento`, `correo`, `celular` (entregados a `EmitirYEntregarBoletasPort` junto con `Reserva` y `Pago | None`).
 
-### Tablas del modelo relacional (`PostgreSQL`, `backend/db/migrations/`)
+### Tablas del modelo relacional (`PostgreSQL`, `src/backend/db/migrations/`)
 
 Reutiliza `eventos`, `compradores`, `reservas`, `pagos` (`uq_pago_pendiente_reserva`) y `boletas` (`pago_id` ya anulable según `002_reservas_pagos_boletas.sql` y `ADR-002`) definidas en `001`–`003`, añadiendo `004_cu06_pagos_indices.sql`:
 

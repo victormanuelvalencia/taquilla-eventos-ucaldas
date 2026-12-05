@@ -18,21 +18,21 @@ Reglas críticas del negocio dependen del tiempo exacto: vigencia de 10 minutos 
 
 ## Decisión
 
-Se define el puerto de salida `Reloj` en `backend/src/core/ports/out/reloj.py` con operación mínima `ahora() -> datetime` (en UTC consciente de zona horaria; PostgreSQL almacena `TIMESTAMPTZ` en UTC y la conversión desde/hacia `America/Bogota` ocurre únicamente en adaptadores HTTP y frontend):
+Se define el puerto de salida `Reloj` en `src/backend/src/core/ports/out/reloj.py` con operación mínima `ahora() -> datetime` (en UTC consciente de zona horaria; PostgreSQL almacena `TIMESTAMPTZ` en UTC y la conversión desde/hacia `America/Bogota` ocurre únicamente en adaptadores HTTP y frontend):
 
-1. **Dos implementaciones en `backend/src/adapters/out/clock/`:**
+1. **Dos implementaciones en `src/backend/src/adapters/out/clock/`:**
    - `RelojSistema`: retorna la hora real del servidor (`datetime.now(timezone.utc)`).
-   - `RelojControlable`: mantiene un instante o desplazamiento (*offset*) ajustable en memoria (protegido con `threading.Lock`) e implementa además el protocolo local `ControlTiempoDemo` (`backend/src/adapters/in_/http/control_tiempo_demo.py`, fuera del núcleo) con métodos administrativos `fijar(fecha_hora)`, `avanzar_minutos(n)` y `restablecer()`.
+   - `RelojControlable`: mantiene un instante o desplazamiento (*offset*) ajustable en memoria (protegido con `threading.Lock`) e implementa además el protocolo local `ControlTiempoDemo` (`src/backend/src/adapters/in_/http/control_tiempo_demo.py`, fuera del núcleo) con métodos administrativos `fijar(fecha_hora)`, `avanzar_minutos(n)` y `restablecer()`.
 2. **Selección por configuración:** La variable de entorno `RELOJ_MODO` (`sistema` | `controlable`) decide en el *Composition Root* (`bootstrap.py`) qué adaptador se inyecta. Ningún archivo del núcleo invoca `datetime.now()`, `datetime.utcnow()`, `time.time()`, `time.monotonic()` ni `NOW()` / `CURRENT_TIMESTAMP` en SQL para reglas de negocio. Los flujos administrativos de borradores y publicación (`CU-01` y `CU-02`) no consumen `Reloj`.
 3. **Evaluación consistente de expiración (`CU-09`):**
    - Cada operación sensible al tiempo (`CU-03`, `CU-04` —junto con el estado evaluado recibido por `CU-05`—, `CU-06`, `CU-07`, `CU-09` y `CU-10`) compara contra `reloj.ahora()` (expiración *lazy* determinista).
-   - Adicionalmente, `CU-09` (`LiberarReservasYCerrarVentas`) se ejecuta periódicamente mediante `PlanificadorExpiracion` (`backend/src/adapters/in_/scheduler/`) en modo `sistema` y automáticamente cada vez que el evaluador adelanta el `RelojControlable` desde `AdaptadorDemoReloj` (`/api/demo/reloj`, montado únicamente cuando `RELOJ_MODO=controlable`).
+   - Adicionalmente, `CU-09` (`LiberarReservasYCerrarVentas`) se ejecuta periódicamente mediante `PlanificadorExpiracion` (`src/backend/src/adapters/in_/scheduler/`) en modo `sistema` y automáticamente cada vez que el evaluador adelanta el `RelojControlable` desde `AdaptadorDemoReloj` (`/api/demo/reloj`, montado únicamente cuando `RELOJ_MODO=controlable`).
 
 ## Consecuencias
 
 - **Positivas:** 100% de los escenarios temporales (`10 min`, pago `pendiente` vencido, confirmación tardía y cierre a la hora de inicio) se demuestran en menos de 2 minutos sin tocar el núcleo (`EAC-03`).
 - **Negativas / Trade-offs:** Obliga a pasar el instante de `reloj.ahora()` como parámetro explícito a las consultas SQL del adaptador de persistencia en lugar de usar `NOW()` de PostgreSQL.
-- **Verificación:** Revisión en PR y regla estática (`ruff` con `TID251` en `backend/pyproject.toml`) que prohíbe `datetime.now()`, `datetime.utcnow()`, `time.time()` y `time.monotonic()` dentro de `backend/src/core/`, junto con la ejecución completa de los escenarios temporales en `validacion.md` usando `RELOJ_MODO=controlable`.
+- **Verificación:** Revisión en PR y regla estática (`ruff` con `TID251` en `src/backend/pyproject.toml`) que prohíbe `datetime.now()`, `datetime.utcnow()`, `time.time()` y `time.monotonic()` dentro de `src/backend/src/core/`, junto con la ejecución completa de los escenarios temporales en `validacion.md` usando `RELOJ_MODO=controlable`.
 
 ## Vistas arquitectónicas afectadas
 

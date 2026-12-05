@@ -5,18 +5,18 @@
 ## Decisiones que aplican
 
 - **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
-  Implica aislar completamente la lógica de publicación dentro de `backend/src/core/` (`Evento.publicar()`, `PublicarEventoPort`, `RepositorioEventos` y `PublicarEvento`) sin importaciones hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. El adaptador HTTP de administración (`AdaptadorWebOrganizador`) y el adaptador de persistencia (`RepositorioEventosPostgres`) se ensamblan mediante `backend/src/config/bootstrap.py`, cumpliendo la regla de dependencia verificada con `import-linter`.
+  Implica aislar completamente la lógica de publicación dentro de `src/backend/src/core/` (`Evento.publicar()`, `PublicarEventoPort`, `RepositorioEventos` y `PublicarEvento`) sin importaciones hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. El adaptador HTTP de administración (`AdaptadorWebOrganizador`) y el adaptador de persistencia (`RepositorioEventosPostgres`) se ensamblan mediante `src/backend/src/config/bootstrap.py`, cumpliendo la regla de dependencia verificada con `import-linter`.
 
 - **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
-  Implica persistir la transición de estado de `eventos` (`borrador` → `publicado`) en **PostgreSQL** mediante `RepositorioEventosPostgres` y el esquema creado en `backend/db/migrations/001_esquema_inicial.sql` (reutilizando las restricciones `CHECK (estado IN ('borrador', 'publicado', 'cancelado'))`, `CHECK (aforo > 0)`, `CHECK (precio_cop >= 0 AND precio_cop = TRUNC(precio_cop))` y el índice único `uq_localidades_evento_nombre_ci`). La lectura del evento y actualización del estado se ejecutan dentro de una transacción ACID local con `SELECT ... FROM eventos WHERE id = %s FOR UPDATE` para serializar publicaciones concurrentes o ediciones simultáneas de borrador. No intervienen `GestorTransacciones` ni bloqueos sobre cupos de reservas.
+  Implica persistir la transición de estado de `eventos` (`borrador` → `publicado`) en **PostgreSQL** mediante `RepositorioEventosPostgres` y el esquema creado en `src/backend/db/migrations/001_esquema_inicial.sql` (reutilizando las restricciones `CHECK (estado IN ('borrador', 'publicado', 'cancelado'))`, `CHECK (aforo > 0)`, `CHECK (precio_cop >= 0 AND precio_cop = TRUNC(precio_cop))` y el índice único `uq_localidades_evento_nombre_ci`). La lectura del evento y actualización del estado se ejecutan dentro de una transacción ACID local con `SELECT ... FROM eventos WHERE id = %s FOR UPDATE` para serializar publicaciones concurrentes o ediciones simultáneas de borrador. No intervienen `GestorTransacciones` ni bloqueos sobre cupos de reservas.
 
 - **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica implementar:
-  - El núcleo (`backend/src/core/`) en **Python 3.12+** usando únicamente librería estándar (`@dataclass`, `typing.Protocol`, `decimal.Decimal`, `datetime`, `uuid`, `enum.Enum`).
-  - El adaptador HTTP de entrada en **FastAPI + Uvicorn** con DTOs **Pydantic** (`backend/src/adapters/in_/http/`), sin lógica de negocio en controladores ni esquemas.
-  - El adaptador de persistencia con **`psycopg` (v3)** y SQL explícito parametrizado (`backend/src/adapters/out/persistence/`), sin ORM.
-  - La extensión del **Módulo Web Organizador** en **Vue 3 (Composition API) + TypeScript + Vite**, con `vue-router` y `Pinia`, consumiendo el contrato OpenAPI de FastAPI (`frontend/src/api/` y `frontend/src/modules/organizador/`).
-  - La verificación estática (`import-linter`, `ruff`, `mypy`, `vue-tsc`, `npm run build`), actualización de datos de demostración (`scripts/datos_demo.py`) y el objetivo de respuesta local `< 2 s` por operación (`RT-06`, `RT-07`).
+  - El núcleo (`src/backend/src/core/`) en **Python 3.12+** usando únicamente librería estándar (`@dataclass`, `typing.Protocol`, `decimal.Decimal`, `datetime`, `uuid`, `enum.Enum`).
+  - El adaptador HTTP de entrada en **FastAPI + Uvicorn** con DTOs **Pydantic** (`src/backend/src/adapters/in_/http/`), sin lógica de negocio en controladores ni esquemas.
+  - El adaptador de persistencia con **`psycopg` (v3)** y SQL explícito parametrizado (`src/backend/src/adapters/out/persistence/`), sin ORM.
+  - La extensión del **Módulo Web Organizador** en **Vue 3 (Composition API) + TypeScript + Vite**, con `vue-router` y `Pinia`, consumiendo el contrato OpenAPI de FastAPI (`src/frontend/src/api/` y `src/frontend/src/modules/organizador/`).
+  - La verificación estática (`import-linter`, `ruff`, `mypy`, `vue-tsc`, `npm run build`), actualización de datos de demostración (`src/scripts/datos_demo.py`) y el objetivo de respuesta local `< 2 s` por operación (`RT-06`, `RT-07`).
 
 - **ADRs que no aplican a `CU-02`:**
   - **ADR-003 (Puerto `Reloj`):** Conforme a `docs/vistas/03-desarrollo.puml`, `docs/vistas/01-logica.puml` (`Evento.publicar()` sin parámetro `ahora`) y la definición aprobada en `spec.md`, **`CU-02` no consulta el puerto `Reloj`**; permite pasar un evento de `borrador` a `publicado` aunque su `fecha_hora_inicio` ya haya pasado (manteniendo `fecha_hora_inicio` en UTC/`TIMESTAMPTZ` conforme a la convención del modelo). El ocultamiento en cartelera y el cierre de reservas/pagos por hora de inicio se aplican en `CU-03`, `CU-04`, `CU-06` y `CU-09`.
@@ -30,39 +30,39 @@
 
 Todos los componentes corresponden estrictamente a los definidos en `docs/vistas/03-desarrollo.puml` y `docs/vistas/01-logica.puml` (extendiendo los archivos base introducidos por `CU-01`):
 
-### 1. Núcleo (`backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
+### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
 
-- **Dominio (`backend/src/core/domain/`):**
-  - `Evento` (`backend/src/core/domain/evento.py`): implementa el método `publicar() -> None` definido en `01-logica.puml`. Verifica que `estado == EstadoEvento.borrador` (rechazando si ya es `publicado` o `cancelado`), valida campos obligatorios del evento no vacíos (`nombre`, `lugar`, `fecha_hora_inicio`), exige `len(localidades) >= 1`, ejecuta `validar_invariantes()` en cada `Localidad` (`nombre` obligatorio, `aforo > 0`, `precio_cop` entero `>= 0` en COP), verifica unicidad case-insensitive tras recorte de espacios de nombres de localidades y transiciona `estado = EstadoEvento.publicado`. Mantiene la inmutabilidad posterior bloqueando `editar_borrador()`, `agregar_localidad()`, `actualizar_localidad()` y la eliminación de localidades cuando `estado != EstadoEvento.borrador`.
-  - `Localidad`, `Organizador`, `EstadoEvento` y excepciones de dominio (`backend/src/core/domain/excepciones.py`, `localidad.py`, `organizador.py`): reutiliza entidades y excepciones puras de `CU-01`, incorporando o precisando las excepciones de dominio necesarias para publicación inválida (sin localidades o estado no publicable).
+- **Dominio (`src/backend/src/core/domain/`):**
+  - `Evento` (`src/backend/src/core/domain/evento.py`): implementa el método `publicar() -> None` definido en `01-logica.puml`. Verifica que `estado == EstadoEvento.borrador` (rechazando si ya es `publicado` o `cancelado`), valida campos obligatorios del evento no vacíos (`nombre`, `lugar`, `fecha_hora_inicio`), exige `len(localidades) >= 1`, ejecuta `validar_invariantes()` en cada `Localidad` (`nombre` obligatorio, `aforo > 0`, `precio_cop` entero `>= 0` en COP), verifica unicidad case-insensitive tras recorte de espacios de nombres de localidades y transiciona `estado = EstadoEvento.publicado`. Mantiene la inmutabilidad posterior bloqueando `editar_borrador()`, `agregar_localidad()`, `actualizar_localidad()` y la eliminación de localidades cuando `estado != EstadoEvento.borrador`.
+  - `Localidad`, `Organizador`, `EstadoEvento` y excepciones de dominio (`src/backend/src/core/domain/excepciones.py`, `localidad.py`, `organizador.py`): reutiliza entidades y excepciones puras de `CU-01`, incorporando o precisando las excepciones de dominio necesarias para publicación inválida (sin localidades o estado no publicable).
 
-- **Puertos de entrada (`backend/src/core/ports/in_/`):**
-  - `PublicarEventoPort` (`backend/src/core/ports/in_/publicar_evento_port.py`, `typing.Protocol`, `CU-02`): expone la operación para publicar un evento en cartelera recibiendo los identificadores del organizador seleccionado y del evento (en tipos Python estándar, sin Pydantic) y retornando el evento actualizado con sus localidades.
+- **Puertos de entrada (`src/backend/src/core/ports/in_/`):**
+  - `PublicarEventoPort` (`src/backend/src/core/ports/in_/publicar_evento_port.py`, `typing.Protocol`, `CU-02`): expone la operación para publicar un evento en cartelera recibiendo los identificadores del organizador seleccionado y del evento (en tipos Python estándar, sin Pydantic) y retornando el evento actualizado con sus localidades.
 
-- **Puertos de salida (`backend/src/core/ports/out/`):**
-  - `RepositorioEventos` (`backend/src/core/ports/out/repositorio_eventos.py`, `typing.Protocol`): único puerto de salida usado por `CU-02` según `docs/vistas/03-desarrollo.puml`. Reutiliza la consulta de organizador y evento (`obtener_organizador`, `obtener_evento`) y asegura la operación para persistir la transición de estado del evento (`actualizar_evento` / `guardar_evento`).
+- **Puertos de salida (`src/backend/src/core/ports/out/`):**
+  - `RepositorioEventos` (`src/backend/src/core/ports/out/repositorio_eventos.py`, `typing.Protocol`): único puerto de salida usado por `CU-02` según `docs/vistas/03-desarrollo.puml`. Reutiliza la consulta de organizador y evento (`obtener_organizador`, `obtener_evento`) y asegura la operación para persistir la transición de estado del evento (`actualizar_evento` / `guardar_evento`).
 
-- **Casos de uso (`backend/src/core/application/`):**
-  - `PublicarEvento` (`backend/src/core/application/publicar_evento.py`): implementa `PublicarEventoPort`; orquesta `RepositorioEventos` y `Evento` para verificar existencia del `Organizador` seleccionado y del `Evento` (escenario 14), validar estrictamente la propiedad `evento.organizador_id == organizador_id` (escenario 15), invocar `evento.publicar()` sin consultar `Reloj` (escenarios 1–13) y persistir el cambio a estado `"publicado"` mediante `RepositorioEventos`.
+- **Casos de uso (`src/backend/src/core/application/`):**
+  - `PublicarEvento` (`src/backend/src/core/application/publicar_evento.py`): implementa `PublicarEventoPort`; orquesta `RepositorioEventos` y `Evento` para verificar existencia del `Organizador` seleccionado y del `Evento` (escenario 14), validar estrictamente la propiedad `evento.organizador_id == organizador_id` (escenario 15), invocar `evento.publicar()` sin consultar `Reloj` (escenarios 1–13) y persistir el cambio a estado `"publicado"` mediante `RepositorioEventos`.
 
-### 2. Adaptadores (`backend/src/adapters/` y `frontend/`)
+### 2. Adaptadores (`src/backend/src/adapters/` y `src/frontend/`)
 
-- **Web (`backend/src/adapters/in_/http/` y `frontend/`):**
-  - **Backend HTTP (`backend/src/adapters/in_/http/`):** `AdaptadorWebOrganizador` (`adaptador_web_organizador.py`, `esquemas_organizador.py`, `errores_http.py`). Añade el endpoint REST/OpenAPI de publicación (p. ej. `POST /api/organizador/eventos/{evento_id}/publicar`) recibiendo la identificación del organizador seleccionado, delegando exclusivamente en `PublicarEventoPort`, retornando el DTO del evento publicado y traduciendo las excepciones de dominio a códigos HTTP claros (`403` pertenencia inválida, `404` evento u organizador no encontrado, `409` evento ya publicado/cancelado o inmutable, `400`/`422` evento sin localidades o invariantes inválidas).
-  - **Frontend Web (`frontend/`):**
-    - `Cliente OpenAPI` (`frontend/src/api/organizador.ts`): añade la operación tipada para publicar un evento en cartelera y normaliza los errores devueltos por el backend.
-    - `Módulo Web Organizador` (`frontend/src/modules/organizador/store.ts`, `OrganizadorEventosView.vue`, `EventoDetalleView.vue`): añade la acción de publicar en cartelera sobre eventos propios en estado `borrador`, actualiza de inmediato el estado en pantalla a `publicado`, bloquea los controles de edición/eliminación de localidades y nueva publicación tras publicar (o si está `cancelado`), y muestra los mensajes de error devueltos por el backend sin duplicar reglas en cliente.
+- **Web (`src/backend/src/adapters/in_/http/` y `src/frontend/`):**
+  - **Backend HTTP (`src/backend/src/adapters/in_/http/`):** `AdaptadorWebOrganizador` (`adaptador_web_organizador.py`, `esquemas_organizador.py`, `errores_http.py`). Añade el endpoint REST/OpenAPI de publicación (p. ej. `POST /api/organizador/eventos/{evento_id}/publicar`) recibiendo la identificación del organizador seleccionado, delegando exclusivamente en `PublicarEventoPort`, retornando el DTO del evento publicado y traduciendo las excepciones de dominio a códigos HTTP claros (`403` pertenencia inválida, `404` evento u organizador no encontrado, `409` evento ya publicado/cancelado o inmutable, `400`/`422` evento sin localidades o invariantes inválidas).
+  - **Frontend Web (`src/frontend/`):**
+    - `Cliente OpenAPI` (`src/frontend/src/api/organizador.ts`): añade la operación tipada para publicar un evento en cartelera y normaliza los errores devueltos por el backend.
+    - `Módulo Web Organizador` (`src/frontend/src/modules/organizador/store.ts`, `OrganizadorEventosView.vue`, `EventoDetalleView.vue`): añade la acción de publicar en cartelera sobre eventos propios en estado `borrador`, actualiza de inmediato el estado en pantalla a `publicado`, bloquea los controles de edición/eliminación de localidades y nueva publicación tras publicar (o si está `cancelado`), y muestra los mensajes de error devueltos por el backend sin duplicar reglas en cliente.
 
-- **Persistencia relacional (`backend/src/adapters/out/persistence/`):**
+- **Persistencia relacional (`src/backend/src/adapters/out/persistence/`):**
   - `RepositorioEventosPostgres` (`repositorio_eventos_postgres.py`): implementa la persistencia de la transición a `'publicado'` con `psycopg` v3 y SQL explícito parametrizado. Ejecuta lectura y actualización de estado en una transacción ACID local usando `SELECT ... FROM eventos WHERE id = %s FOR UPDATE` para evitar condiciones de carrera frente a ediciones simultáneas de borrador o dobles publicaciones concurrentes, traduciendo errores de integridad a excepciones controladas.
 
 - **Pasarela de pago / Mensajería / SIA / Reloj:** No aplican en `CU-02` (conforme a `docs/vistas/03-desarrollo.puml` y la definición funcional aprobada).
 
 ### 3. Composición / Configuración e Infraestructura de Soporte
 
-- **`backend/src/config/bootstrap.py` (*Composition Root*):** instancia `PublicarEvento` inyectando `RepositorioEventosPostgres` y conecta `PublicarEventoPort` al router `AdaptadorWebOrganizador`.
-- **`scripts/datos_demo.py`:** asegura datos semilla idempotentes para demostrar todos los escenarios de `CU-02` (borrador publicable con localidades, borrador con localidad gratuita de `0 COP`, borrador sin localidades, borrador con fecha/hora pasada y eventos ya en `publicado` y `cancelado` entre dos organizadores).
-- **Migraciones (`backend/db/migrations/`):** reutiliza `001_esquema_inicial.sql` creado en `CU-01` sin requerir nuevas tablas ni columnas.
+- **`src/backend/src/config/bootstrap.py` (*Composition Root*):** instancia `PublicarEvento` inyectando `RepositorioEventosPostgres` y conecta `PublicarEventoPort` al router `AdaptadorWebOrganizador`.
+- **`src/scripts/datos_demo.py`:** asegura datos semilla idempotentes para demostrar todos los escenarios de `CU-02` (borrador publicable con localidades, borrador con localidad gratuita de `0 COP`, borrador sin localidades, borrador con fecha/hora pasada y eventos ya en `publicado` y `cancelado` entre dos organizadores).
+- **Migraciones (`src/backend/db/migrations/`):** reutiliza `001_esquema_inicial.sql` creado en `CU-01` sin requerir nuevas tablas ni columnas.
 
 ### Cobertura de escenarios de `spec.md`
 
@@ -92,12 +92,12 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo atraviesa los puertos desde el adaptador web hasta el dominio y la persistencia:
 
-1. El **Organizador** selecciona en el `Módulo Web Organizador` (`frontend/src/modules/organizador/`) uno de sus eventos en estado `borrador` y ejecuta la acción de publicar en cartelera.
-2. El `Cliente OpenAPI` envía la solicitud al endpoint correspondiente en `AdaptadorWebOrganizador` (`backend/src/adapters/in_/http/`), indicando el identificador del organizador seleccionado y el `evento_id`.
+1. El **Organizador** selecciona en el `Módulo Web Organizador` (`src/frontend/src/modules/organizador/`) uno de sus eventos en estado `borrador` y ejecuta la acción de publicar en cartelera.
+2. El `Cliente OpenAPI` envía la solicitud al endpoint correspondiente en `AdaptadorWebOrganizador` (`src/backend/src/adapters/in_/http/`), indicando el identificador del organizador seleccionado y el `evento_id`.
 3. `AdaptadorWebOrganizador` valida la forma de la petición HTTP e invoca `PublicarEventoPort`.
-4. `PublicarEvento` (`backend/src/core/application/`) consulta el `Organizador` y el `Evento` con sus localidades a través de `RepositorioEventos`, valida existencia y pertenencia (`evento.organizador_id == organizador_id`) y llama a `evento.publicar()` sin consultar el puerto `Reloj`.
-5. `Evento.publicar()` (`backend/src/core/domain/`) comprueba estado `borrador`, campos obligatorios no vacíos, al menos una `Localidad`, `aforo > 0`, `precio_cop` entero `>= 0` y unicidad de nombres de localidad, cambiando el estado del evento a `publicado`.
-6. `PublicarEvento` persiste el evento actualizado a través de `RepositorioEventos`; `RepositorioEventosPostgres` (`backend/src/adapters/out/persistence/`) ejecuta la actualización dentro de una transacción ACID local con `SELECT ... FOR UPDATE` sobre `eventos`.
+4. `PublicarEvento` (`src/backend/src/core/application/`) consulta el `Organizador` y el `Evento` con sus localidades a través de `RepositorioEventos`, valida existencia y pertenencia (`evento.organizador_id == organizador_id`) y llama a `evento.publicar()` sin consultar el puerto `Reloj`.
+5. `Evento.publicar()` (`src/backend/src/core/domain/`) comprueba estado `borrador`, campos obligatorios no vacíos, al menos una `Localidad`, `aforo > 0`, `precio_cop` entero `>= 0` y unicidad de nombres de localidad, cambiando el estado del evento a `publicado`.
+6. `PublicarEvento` persiste el evento actualizado a través de `RepositorioEventos`; `RepositorioEventosPostgres` (`src/backend/src/adapters/out/persistence/`) ejecuta la actualización dentro de una transacción ACID local con `SELECT ... FOR UPDATE` sobre `eventos`.
 7. `AdaptadorWebOrganizador` retorna el evento actualizado (o mapea cualquier excepción de dominio a respuesta HTTP controlada) y el `Módulo Web Organizador` refleja el nuevo estado `publicado` bloqueando ediciones posteriores sobre el evento y sus localidades.
 
 ---
@@ -111,7 +111,7 @@ Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo at
 - `Evento`: `id: UUID`, `organizador_id: UUID`, `nombre: str`, `fecha_hora_inicio: datetime` (UTC), `lugar: str`, `estado: EstadoEvento`, `localidades: list[Localidad]`.
 - `Localidad`: `id: UUID`, `evento_id: UUID`, `nombre: str`, `aforo: int` (`> 0`), `precio_cop: Decimal` (entero en COP `>= 0`).
 
-### Tablas del modelo relacional (`PostgreSQL`, `backend/db/migrations/001_esquema_inicial.sql`)
+### Tablas del modelo relacional (`PostgreSQL`, `src/backend/db/migrations/001_esquema_inicial.sql`)
 
 Reutiliza sin cambios estructurales las tablas definidas en `CU-01`:
 

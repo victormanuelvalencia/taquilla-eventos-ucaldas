@@ -61,7 +61,7 @@ participant "SIA" as sia <<Externo>>
 
 note over comprador, sia
   **Contexto arquitectónico ESC-01 (CU-04 + CU-05):**
-- Arquitectura Hexagonal (ADR-001): núcleo puro en backend/src/core/ desacoplado de HTTP, PostgreSQL y SIA.
+- Arquitectura Hexagonal (ADR-001): núcleo puro en src/backend/src/core/ desacoplado de HTTP, PostgreSQL y SIA.
 - Concurrencia y cero sobreventa (EAC-01 / ADR-002): transacción ACID (READ COMMITTED) con orden determinista de bloqueos
     (pg_advisory_xact_lock -> compradores FOR UPDATE -> localidades FOR UPDATE) e índices de 003_cu04_compradores_indices.sql.
 - Tiempo determinista (EAC-03 / ADR-003): evaluación con ahora_UTC del puerto Reloj (RelojSistema o RelojControlable), nunca NOW() de BD.
