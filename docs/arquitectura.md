@@ -1,6 +1,6 @@
 # Documento de arquitectura: Sistema de boletería para eventos culturales universitarios (Taquilla Eventos UCaldas)
 
-> Versión 0.3 (Iteración 1 — 02/12/2026) | Estado: **ADRs aceptados; CU-01 a CU-03 validados y CU-04 en implementación** (Visión, drivers, 7 ADRs en estado `Aceptado`, vistas lógica y de desarrollo, artefactos `spec.md`, `plan.md` y `tasks.md` de `CU-01` a `CU-06` completos y `validacion.md` de `CU-01` a `CU-03` cerrados; vistas restantes, `CU-05` a `CU-10` y `validacion.md` correspondientes en desarrollo para las Iteraciones 1 y 2).
+> Versión 0.4 (Iteración 1 — 04/12/2026) | Estado: **ADRs aceptados y vistas 4+1 completas; CU-01 a CU-03 validados y CU-04 en implementación** (Visión, drivers, 7 ADRs en estado `Aceptado`, contexto C4-1, vistas 4+1 completas [`01-logica` a `04-fisica`] y los 6 escenarios `+1` en [`diagramas/secuencias/`](diagramas/secuencias/), artefactos `spec.md`, `plan.md` y `tasks.md` de `CU-01` a `CU-06` completos y `validacion.md` de `CU-01` a `CU-03` cerrados; cierre de `CU-04`, implementación/validación de `CU-05` a `CU-10` y [`USO_IA.md`](USO_IA.md) en curso para las Iteraciones 1 y 2).
 
 Este documento es el mapa del proyecto. Enlaza a los demás archivos y no los copia: un dato escrito en dos lugares termina diciendo dos cosas distintas. Su estructura es una adaptación de arc42.
 
@@ -34,9 +34,9 @@ Detalle: [Restricciones](drivers.md#3-tabla-de-restricciones), [Normas del equip
 
 ## 3. Contexto del sistema
 
-El sistema interactúa con dos actores humanos de negocio (**Organizador** de eventos culturales y **Comprador** —estudiante, egresado o público general sin cuenta ni contraseña—, además del **Evaluador / Sistema** en modo demostración para operar el control temporal) y con sistemas externos desacoplados mediante puertos de salida: **Pasarelas de pago** (al menos dos implementaciones intercambiables por configuración), **Servicio de mensajería** (consola o archivo por configuración), **Sistema de Información Académica — SIA** (adaptador simulado con vinculaciones de estudiantes y egresados) y **Puerto de tiempo (`Reloj`)** (hora del sistema o reloj controlable en demostración), apoyados sobre persistencia propia en **PostgreSQL**.
+El sistema interactúa con dos actores humanos de negocio (**Organizador** de eventos culturales y **Comprador** —estudiante, egresado o público general sin cuenta ni contraseña—, además del actor condicional **Evaluador (Modo Demo)** cuando `RELOJ_MODO=controlable` para operar el control temporal) y con sistemas externos desacoplados mediante puertos de salida: **Pasarela de pago** (al menos dos implementaciones intercambiables por configuración), **Servicio de mensajería** (consola o archivo por configuración), **SIA** (*Sistema de Información Académica*, adaptador simulado con vinculaciones de estudiantes y egresados) y **Puerto de tiempo (`Reloj`)** (hora del sistema o reloj controlable en demostración), apoyados sobre persistencia propia en **PostgreSQL**.
 
-Detalle: [Contexto del sistema](contexto.md) ([diagrama](diagramas/contexto.puml)); frontera externa, actores y simuladores documentados en [Visión](vision.md), [Recorrido por vistas](drivers.md#7-recorrido-de-validación-por-las-vistas) y [Desarrollo](vistas/03-desarrollo.md).
+Detalle: [Contexto del sistema](contexto.md) ([diagrama](diagramas/contexto.puml)); frontera externa, actores, contenedores y simuladores documentados en [Visión](vision.md), [Procesos](vistas/02-procesos.md), [Desarrollo](vistas/03-desarrollo.md), [Física](vistas/04-fisica.md) y [Recorrido por vistas](drivers.md#7-recorrido-de-validación-por-las-vistas).
 
 ---
 
@@ -56,20 +56,20 @@ Detalle: [Contexto del sistema](contexto.md) ([diagrama](diagramas/contexto.puml
 
 ## 5. Vistas (4+1)
 
-[Contexto](contexto.md) ([`.puml`](diagramas/contexto.puml)) | [Lógica](vistas/01-logica.md) ([`.puml`](diagramas/01-logica.puml)) | [Procesos](vistas/02-procesos.md) ([`.puml`](diagramas/02-procesos.puml)) | [Desarrollo](vistas/03-desarrollo.md) ([`.puml`](diagramas/03-desarrollo.puml)) | [Física](vistas/04-fisica.md) ([`.puml`](diagramas/04-fisica.puml))
+[Contexto](contexto.md) ([`diagramas/contexto.puml`](diagramas/contexto.puml)) | [Lógica](vistas/01-logica.md) ([`diagramas/01-logica.puml`](diagramas/01-logica.puml)) | [Procesos](vistas/02-procesos.md) ([`diagramas/02-procesos.puml`](diagramas/02-procesos.puml)) | [Desarrollo](vistas/03-desarrollo.md) ([`diagramas/03-desarrollo.puml`](diagramas/03-desarrollo.puml)) | [Física](vistas/04-fisica.md) ([`diagramas/04-fisica.puml`](diagramas/04-fisica.puml))
 
-Escenarios (+1): `diagramas/secuencias/` (*diagramas `.puml` pendientes de elaboración*) y definición de `ESC-01` a `ESC-06` con recorrido por vistas en [drivers.md](drivers.md#6-escenarios-1).
+Escenarios (+1) en [`diagramas/secuencias/`](diagramas/secuencias/) (definición y recorrido por vistas en [drivers.md](drivers.md#6-escenarios-1)): [ESC-01 (`CU-04`)](diagramas/secuencias/cu04-crear-reserva.puml) | [ESC-02 (`CU-06`)](diagramas/secuencias/cu06-procesar-pago.puml) | [ESC-03 (`CU-07`)](diagramas/secuencias/cu07-confirmacion-tardia.puml) | [ESC-04 (`CU-08`)](diagramas/secuencias/cu08-emitir-entregar-boletas.puml) | [ESC-05 (`CU-09`)](diagramas/secuencias/cu09-liberar-reservas-cerrar-ventas.puml) | [ESC-06 (`CU-10`)](diagramas/secuencias/cu10-cancelar-evento.puml).
 
 ### Matriz de cobertura: drivers y ADR por vista
 
-Ninguna fila vacía: todo driver y todo ADR se ven en al menos una vista.
+Ninguna fila vacía: todo driver y todo ADR se ven en al menos una vista (detalle homologado en [drivers.md](drivers.md#8-matriz-de-cobertura-de-drivers-y-adr-por-vista)).
 
 | Driver o ADR | Contexto (marco) | Lógica | Procesos | Desarrollo | Física |
 |--------------|:----------------:|:------:|:--------:|:----------:|:------:|
 | `CU-01` a `CU-10` (Catálogo; primarios: `CU-04`, `CU-06`, `CU-07`, `CU-08`, `CU-09`, `CU-10`) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `EAC-01`: 0% sobreventa ante concurrencia | | ✓ | ✓ | ✓ | ✓ |
 | `EAC-02`: intercambio de pasarela o mensajería en < 1 día con 0 cambios en núcleo | ✓ | | ✓ | ✓ | ✓ |
-| `EAC-03`: validación temporal determinista (< 2 min) mediante `RelojControlable` | | ✓ | ✓ | ✓ | ✓ |
+| `EAC-03`: validación temporal determinista (< 2 min) mediante `RelojControlable` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `EAC-04`: 0% doble cobro y 100% compensación automática por reembolso | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `EAC-05`: boletas con códigos únicos CSPRNG no consecutivos e imagen `CodigoQR` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `EAC-06`: flujo completo sin contraseña en < 2 min (< 2 s por operación local) | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -77,15 +77,15 @@ Ninguna fila vacía: todo driver y todo ADR se ven en al menos una vista.
 | `RT-02` / `PA-05`: proveedores externos intercambiables por configuración | ✓ | | ✓ | ✓ | ✓ |
 | `RT-03` / `PA-02`: persistencia en PostgreSQL con transacciones ACID y bloqueos | | ✓ | ✓ | ✓ | ✓ |
 | `RT-04` / `RT-07` / `RN-02`: stack justificado, simuladores, demo y flujo SDD/TSPi | ✓ | | ✓ | ✓ | ✓ |
-| `RT-05` / `PA-03`: tiempo modelado tras el puerto `Reloj` (sistema y controlable) | | ✓ | ✓ | ✓ | ✓ |
+| `RT-05` / `PA-03`: tiempo modelado tras el puerto `Reloj` (sistema y controlable) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `RT-06`: dos interfaces web (organizador y comprador) conectadas al mismo núcleo | ✓ | | ✓ | ✓ | ✓ |
 | `RN-01` / `PA-04` / `PA-06`: reglas de boletería, pagos, SIA, QR y sin contraseñas | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `ADR-001`: Adopción de Arquitectura Hexagonal | | ✓ | ✓ | ✓ | |
 | `ADR-002`: PostgreSQL y bloqueo pesimista para cero sobreventa | | ✓ | ✓ | ✓ | ✓ |
-| `ADR-003`: Puerto `Reloj` (sistema y controlable) | | ✓ | ✓ | ✓ | ✓ |
+| `ADR-003`: Puerto `Reloj` (sistema y controlable) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `ADR-004`: Inyección por configuración de proveedores externos | ✓ | | ✓ | ✓ | ✓ |
-| `ADR-005`: Máquina de estados de `Pago`, idempotencia y compensación | ✓ | ✓ | ✓ | ✓ | |
-| `ADR-006`: Boletas QR seguras (CSPRNG) y flujo sin cuentas | ✓ | ✓ | ✓ | ✓ | |
+| `ADR-005`: Máquina de estados de `Pago`, idempotencia y compensación | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `ADR-006`: Boletas QR seguras (CSPRNG) y flujo sin cuentas | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `ADR-007`: Selección de stack tecnológico (FastAPI + `psycopg` v3 + Vue 3) | | | ✓ | ✓ | ✓ |
 
 ---
@@ -94,15 +94,15 @@ Ninguna fila vacía: todo driver y todo ADR se ven en al menos una vista.
 
 | Concepto | Cómo se resuelve | Dónde se ve |
 |----------|------------------|-------------|
-| **Regla de dependencia e independencia del núcleo** | `backend/src/core/` usa exclusivamente Python 3.12+ stdlib; todas las fronteras usan `typing.Protocol` y se verifican con `import-linter` en cada PR | [ADR-001](adr/ADR-001-estilo-arquitectonico.md), [Desarrollo](vistas/03-desarrollo.md) |
-| **Concurrencia, transacciones y cero sobreventa** | Unidad de trabajo `GestorTransacciones` (`READ COMMITTED`) con `pg_advisory_xact_lock` sobre `(evento_id, documento)` seguido de `SELECT ... FOR UPDATE` sobre `localidades` y `reservas`, `CHECK` e índices parciales | [ADR-002](adr/ADR-002-persistencia-relacional-y-bloqueos.md), [Plan CU-04](../specs/004-crear-reserva/plan.md) |
-| **Tiempo determinista y zonas horarias** | Puerto `Reloj` en UTC (`RelojSistema` / `RelojControlable`), expiración *lazy* (`expira_en > ahora`), prohibición de `datetime.now()`/`datetime.utcnow()`/`time.time()`/`time.monotonic()` en `core/` vía `ruff` (`TID251`) y conversión `America/Bogota` solo en adaptadores | [ADR-003](adr/ADR-003-puerto-reloj.md), [Desarrollo](vistas/03-desarrollo.md) |
-| **Proveedores externos intercambiables** | `bootstrap.py` (*Composition Root*) lee `.env` (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`, `RELOJ_MODO`) e inyecta adaptadores agnósticos con 0 cambios en el núcleo | [ADR-004](adr/ADR-004-inyeccion-proveedores-externos.md), [Desarrollo](vistas/03-desarrollo.md) |
-| **Máquina de estados de pago e idempotencia** | Estados `pendiente`, `rechazado`, `aprobado`, `reembolsado` en `Pago`; índices `uq_pago_pendiente_reserva`, `uq_pago_aprobado_reserva` y `(proveedor_pasarela, referencia_externa)`; emisión QR post-*commit* y reembolso por la misma pasarela | [ADR-005](adr/ADR-005-maquina-estados-pago-y-compensacion.md), [Lógica](vistas/01-logica.md), [Plan CU-06](../specs/006-procesar-pago/plan.md) |
-| **Precisión en COP y beneficio institucional SIA** | Aritmética entera con `decimal.Decimal` y redondeo bancario (`ROUND_HALF_EVEN`) en `EstadoVinculacionSIA` (50%/30% en 1 boleta por evento); reserva del beneficio en BD y respaldo explícito a 0% ante falla técnica del SIA | [ADR-004](adr/ADR-004-inyeccion-proveedores-externos.md), [ADR-007](adr/ADR-007-stack-tecnologico.md), [Plan CU-05](../specs/005-aplicar-descuento-sia/plan.md) |
-| **Flujo sin contraseñas y seguridad de boletas** | Identificación de `Comprador` solo con `documento`, `correo` y `celular`; código único CSPRNG (≥ 128 bits vía `secrets`) tras `GeneradorCodigoSeguro` e imagen individual tras `GeneradorQR` | [ADR-006](adr/ADR-006-boletas-qr-y-flujo-sin-cuentas.md), [Lógica](vistas/01-logica.md) |
-| **Doble módulo web sobre el mismo núcleo** | Vistas independientes en Vue 3 (`Módulo Web Comprador` y `Módulo Web Organizador`) consumiendo endpoints FastAPI (`AdaptadorWebComprador` y `AdaptadorWebOrganizador`) sobre los puertos de entrada | [ADR-001](adr/ADR-001-estilo-arquitectonico.md), [ADR-007](adr/ADR-007-stack-tecnologico.md), [Desarrollo](vistas/03-desarrollo.md) |
-| **Entorno reproducible y calidad estática** | PostgreSQL 16 (`postgres:16-alpine`) en Docker Compose, migraciones SQL explícitas (`backend/db/migrations/`), carga demo (`scripts/datos_demo.py`) y verificación con `import-linter`, `ruff`, `mypy`, `vue-tsc` y `npm run build` | [ADR-002](adr/ADR-002-persistencia-relacional-y-bloqueos.md), [ADR-007](adr/ADR-007-stack-tecnologico.md) |
+| **Regla de dependencia e independencia del núcleo** | `backend/src/core/` usa exclusivamente Python 3.12+ stdlib; todas las fronteras usan `typing.Protocol` y se verifican con `import-linter` en cada PR | [ADR-001](adr/ADR-001-estilo-arquitectonico.md), [Desarrollo](vistas/03-desarrollo.md) ([`.puml`](diagramas/03-desarrollo.puml)) |
+| **Concurrencia, transacciones y cero sobreventa** | Unidad de trabajo `GestorTransacciones` (`READ COMMITTED`) con `pg_advisory_xact_lock` sobre `(evento_id, documento)` seguido de `SELECT ... FOR UPDATE` sobre `localidades` y `reservas`, `CHECK` e índices parciales | [ADR-002](adr/ADR-002-persistencia-relacional-y-bloqueos.md), [Procesos](vistas/02-procesos.md), [Física](vistas/04-fisica.md), [ESC-01](diagramas/secuencias/cu04-crear-reserva.puml), [Plan CU-04](../specs/004-crear-reserva/plan.md) |
+| **Tiempo determinista y zonas horarias** | Puerto `Reloj` en UTC (`RelojSistema` / `RelojControlable`), expiración *lazy* (`expira_en > ahora`), prohibición de `datetime.now()`/`datetime.utcnow()`/`time.time()`/`time.monotonic()` en `core/` vía `ruff` (`TID251`) y conversión `America/Bogota` solo en adaptadores | [ADR-003](adr/ADR-003-puerto-reloj.md), [Desarrollo](vistas/03-desarrollo.md), [Física](vistas/04-fisica.md), [ESC-05](diagramas/secuencias/cu09-liberar-reservas-cerrar-ventas.puml) |
+| **Proveedores externos intercambiables** | `bootstrap.py` (*Composition Root*) lee `.env` (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`, `RELOJ_MODO`) e inyecta adaptadores agnósticos con 0 cambios en el núcleo | [ADR-004](adr/ADR-004-inyeccion-proveedores-externos.md), [Contexto](contexto.md), [Desarrollo](vistas/03-desarrollo.md), [Física](vistas/04-fisica.md) |
+| **Máquina de estados de pago e idempotencia** | Estados `pendiente`, `rechazado`, `aprobado`, `reembolsado` en `Pago`; índices `uq_pago_pendiente_reserva`, `uq_pago_aprobado_reserva` y `(proveedor_pasarela, referencia_externa)`; emisión QR post-*commit* y reembolso por la misma pasarela | [ADR-005](adr/ADR-005-maquina-estados-pago-y-compensacion.md), [Lógica](vistas/01-logica.md), [ESC-02](diagramas/secuencias/cu06-procesar-pago.puml), [ESC-03](diagramas/secuencias/cu07-confirmacion-tardia.puml), [Plan CU-06](../specs/006-procesar-pago/plan.md) |
+| **Precisión en COP y beneficio institucional SIA** | Aritmética entera con `decimal.Decimal` y redondeo bancario (`ROUND_HALF_EVEN`) en `EstadoVinculacionSIA` (50%/30% en 1 boleta por evento); reserva del beneficio en BD y respaldo explícito a 0% ante falla técnica del SIA | [ADR-004](adr/ADR-004-inyeccion-proveedores-externos.md), [ADR-007](adr/ADR-007-stack-tecnologico.md), [Lógica](vistas/01-logica.md), [Plan CU-05](../specs/005-aplicar-descuento-sia/plan.md) |
+| **Flujo sin contraseñas y seguridad de boletas** | Identificación de `Comprador` solo con `documento`, `correo` y `celular`; código único CSPRNG (≥ 128 bits vía `secrets`) tras `GeneradorCodigoSeguro` e imagen individual tras `GeneradorQR` | [ADR-006](adr/ADR-006-boletas-qr-y-flujo-sin-cuentas.md), [Lógica](vistas/01-logica.md), [ESC-04](diagramas/secuencias/cu08-emitir-entregar-boletas.puml) |
+| **Doble módulo web sobre el mismo núcleo** | Vistas independientes en Vue 3 (`Módulo Web Comprador` y `Módulo Web Organizador`) consumiendo endpoints FastAPI (`AdaptadorWebComprador` y `AdaptadorWebOrganizador`) sobre los puertos de entrada | [ADR-001](adr/ADR-001-estilo-arquitectonico.md), [ADR-007](adr/ADR-007-stack-tecnologico.md), [Procesos](vistas/02-procesos.md), [Desarrollo](vistas/03-desarrollo.md) |
+| **Entorno reproducible y calidad estática** | PostgreSQL 16 (`postgres:16-alpine`) en Docker Compose, migraciones SQL explícitas (`backend/db/migrations/`), carga demo (`scripts/datos_demo.py`) y verificación con `import-linter`, `ruff`, `mypy`, `vue-tsc` y `npm run build` | [ADR-002](adr/ADR-002-persistencia-relacional-y-bloqueos.md), [ADR-007](adr/ADR-007-stack-tecnologico.md), [Física](vistas/04-fisica.md) ([`.puml`](diagramas/04-fisica.puml)) |
 
 ---
 
@@ -137,16 +137,16 @@ Ninguna fila vacía: todo driver y todo ADR se ven en al menos una vista.
 
 | ID | Riesgo o deuda | Origen | Impacto | Respuesta |
 |----|----------------|--------|---------|-----------|
-| **RI-01** | Violación de la regla de dependencia al introducir acoplamientos a frameworks, ORM o proveedores en el núcleo (incluyendo código asistido por IA) | `vision.md`, `RT-01` | Alto | Validar cada `plan.md` frente a `03-desarrollo.puml`, ejecutar `import-linter` y `ruff` y aplicar checklist de revisión en cada Pull Request |
-| **RI-02** | Condiciones de carrera en reservas o confirmaciones tardías concurrentes comprometiendo el aforo | `vision.md`, `EAC-01` | Alto | Transacciones ACID (`READ COMMITTED`) con `pg_advisory_xact_lock` y `SELECT ... FOR UPDATE` en `GestorTransaccionesPostgres` (`ADR-002`) y scripts de concurrencia |
-| **RI-03** | Desalineación entre `docs/`, `specs/` y el código durante el ritmo de dos iteraciones de una semana | `vision.md`, `RT-07` | Medio | Actualizar `spec.md` en el mismo commit ante cualquier cambio de comportamiento y auditar coherencia documental al cierre de cada iteración |
-| **RI-04** | Sobrecarga de alcance en dos iteraciones de 1 semana con 4 integrantes (doble asignación de Gerente de soporte) | `vision.md`, `RN-02` | Alto | Priorizar según la matriz de `drivers.md`, dividir el trabajo en *sub-issues* ≤ 4 h y controlar capacidad en GitHub Projects |
-| **RI-05** | Cambio estructural al consolidar los ADRs de estado `Propuesto` (Semana 0) a `Aceptado` (Iteración 1) | `vision.md`, `ADR-001` | Medio | Consolidado el 01/12/2026 en estado `Aceptado` sin ruptura estructural; se mantiene el núcleo aislado detrás de puertos con verificación continua vía `import-linter` |
-| **DT-01** | Integración mediante adaptadores simulados de `PasarelaPago`, `ServicioMensajeria` y `ServicioSIA` en lugar de servicios productivos reales | `vision.md` (`SUP-01`, `SUP-02`) | Medio | Contratos agnósticos en `core/ports/out/` e inyección por `.env` en `bootstrap.py` (`ADR-004`) para conectar implementaciones reales con 0 cambios en el núcleo |
-| **DT-02** | Ausencia de suite de pruebas automatizadas (validación funcional manual escenario por escenario) | `vision.md` (`SUP-05`), `AGENTS.md` | Medio | Verificación estática automática (`import-linter`, `ruff`, `mypy`, `vue-tsc`) y ejecución reproducible en `validacion.md` con `RelojControlable`, `datos_demo.py` y scripts puntuales de concurrencia |
-| **DT-03** | Adaptador puente temporal para `EmitirYEntregarBoletasPort` en `CU-06` hasta implementar `CU-08`, y ausencia de cola asíncrona para reintentar fallas post-*commit* de emisión QR o reembolsos externos | `ADR-005`, `specs/006/plan.md` | Medio | Reemplazar el adaptador puente en `bootstrap.py` al implementar `CU-08` sin tocar `core/`, y registrar bitácora/advertencia explícita de compensación o emisión ante fallas externas sin revertir cobros aprobados |
-| **DT-04** | Artefactos documentales pendientes de cierre (`diagramas/secuencias/`, `CU-07`–`CU-10` y `docs/USO_IA.md`) | `README.md`, `specs/001`–`006` | Medio | `ADR-001`–`ADR-007` consolidados en `Aceptado` y vistas C4/4+1 (`contexto`, `01`–`04`) completas en `main`; completar los diagramas de secuencia y casos de uso restantes conforme al tablero TSPi |
-| **DT-05** | Sin cuentas persistentes ni recarga en caliente: recuperación posterior de boletas depende del canal de mensajería y cambiar de pasarela/mensajería requiere reiniciar el backend | `ADR-004`, `ADR-006` | Bajo | Trade-off aceptado explícitamente dentro del alcance del MVP (`OB-02`, `EAC-02`, `EAC-06`) |
+| **RI-01** | Violación de la regla de dependencia al introducir acoplamientos a frameworks, ORM o proveedores en el núcleo (incluyendo código asistido por IA) | [vision.md](vision.md), `RT-01` | Alto | Validar cada `plan.md` frente a [Desarrollo](vistas/03-desarrollo.md) ([`03-desarrollo.puml`](diagramas/03-desarrollo.puml)), ejecutar `import-linter` y `ruff` y aplicar checklist de revisión en cada Pull Request |
+| **RI-02** | Condiciones de carrera en reservas o confirmaciones tardías concurrentes comprometiendo el aforo | [vision.md](vision.md), `EAC-01` | Alto | Transacciones ACID (`READ COMMITTED`) con `pg_advisory_xact_lock` y `SELECT ... FOR UPDATE` en `GestorTransaccionesPostgres` ([ADR-002](adr/ADR-002-persistencia-relacional-y-bloqueos.md)) y scripts de concurrencia |
+| **RI-03** | Desalineación entre `docs/`, `specs/` y el código durante el ritmo de dos iteraciones de una semana | [vision.md](vision.md), `RT-07` | Medio | Actualizar `spec.md` en el mismo commit ante cualquier cambio de comportamiento y auditar coherencia documental al cierre de cada iteración |
+| **RI-04** | Sobrecarga de alcance en dos iteraciones de 1 semana con 4 integrantes (doble asignación de Gerente de soporte) | [vision.md](vision.md), `RN-02` | Alto | Priorizar según la matriz de [drivers.md](drivers.md#5-matriz-de-priorización), dividir el trabajo en *sub-issues* ≤ 4 h y controlar capacidad en GitHub Projects |
+| **RI-05** | Cambio estructural al consolidar los ADRs de estado `Propuesto` (Semana 0) a `Aceptado` (Iteración 1) | [vision.md](vision.md), [ADR-001](adr/ADR-001-estilo-arquitectonico.md) | Medio | Consolidado el 01/12/2026 en estado `Aceptado` sin ruptura estructural; se mantiene el núcleo aislado detrás de puertos con verificación continua vía `import-linter` |
+| **DT-01** | Integración mediante adaptadores simulados de `PasarelaPago`, `ServicioMensajeria` y `ServicioSIA` en lugar de servicios productivos reales | [vision.md](vision.md) (`SUP-01`, `SUP-02`) | Medio | Contratos agnósticos en `core/ports/out/` e inyección por `.env` en `bootstrap.py` ([ADR-004](adr/ADR-004-inyeccion-proveedores-externos.md), [Física](vistas/04-fisica.md)) para conectar implementaciones reales con 0 cambios en el núcleo |
+| **DT-02** | Ausencia de suite de pruebas automatizadas (validación funcional manual escenario por escenario) | [vision.md](vision.md) (`SUP-05`), [AGENTS.md](../AGENTS.md) | Medio | Verificación estática automática (`import-linter`, `ruff`, `mypy`, `vue-tsc`) y ejecución reproducible en `validacion.md` con `RelojControlable`, `datos_demo.py` y scripts puntuales de concurrencia |
+| **DT-03** | Adaptador puente temporal para `EmitirYEntregarBoletasPort` en `CU-06` hasta implementar `CU-08`, y ausencia de cola asíncrona para reintentar fallas post-*commit* de emisión QR o reembolsos externos | [ADR-005](adr/ADR-005-maquina-estados-pago-y-compensacion.md), [Plan CU-06](../specs/006-procesar-pago/plan.md) | Medio | Reemplazar el adaptador puente en `bootstrap.py` al implementar `CU-08` sin tocar `core/`, y registrar bitácora/advertencia explícita de compensación o emisión ante fallas externas sin revertir cobros aprobados ([Procesos](vistas/02-procesos.md)) |
+| **DT-04** | Artefactos funcionales y de registro pendientes de cierre: cierre de `CU-04` (`T04`–`T06` y `validacion.md`), implementación/validación de `CU-05`–`CU-06`, especificación/implementación de `CU-07`–`CU-10` y diligenciamiento de [USO_IA.md](USO_IA.md) | [README.md](../README.md), `specs/004`–`006`, [USO_IA.md](USO_IA.md) | Medio | `ADR-001`–`ADR-007` consolidados en `Aceptado`, vistas 4+1 completas ([Contexto](contexto.md), [01-logica](vistas/01-logica.md) a [04-fisica](vistas/04-fisica.md)) y los 6 escenarios `+1` en [`diagramas/secuencias/`](diagramas/secuencias/) integrados en `main`; completar `CU-04`–`CU-10` y [USO_IA.md](USO_IA.md) conforme al tablero TSPi |
+| **DT-05** | Sin cuentas persistentes ni recarga en caliente: recuperación posterior de boletas depende del canal de mensajería y cambiar de pasarela/mensajería requiere reiniciar el backend | [ADR-004](adr/ADR-004-inyeccion-proveedores-externos.md), [ADR-006](adr/ADR-006-boletas-qr-y-flujo-sin-cuentas.md) | Bajo | Trade-off aceptado explícitamente dentro del alcance del MVP (`OB-02`, `EAC-02`, `EAC-06`) |
 
 ---
 
@@ -159,15 +159,18 @@ Ninguna fila vacía: todo driver y todo ADR se ven en al menos una vista.
 | **Estado de Evento** | Estado del ciclo de vida del evento: `borrador`, `publicado` o `cancelado`. | `EstadoEvento` |
 | **Localidad** | Sección de un evento con nombre único por evento, aforo positivo (`> 0`) y precio entero en pesos colombianos (`>= 0`). | `Localidad` |
 | **Comprador** | Asistente (estudiante, egresado o público general) identificado sin cuenta ni contraseña mediante documento, correo y celular. | `Comprador` |
-| **Vinculación SIA** | Objeto de valor con el estado académico consultado en el SIA (`es_estudiante`, `es_egresado`) para aplicar descuentos del 50%/30% en 1 boleta por evento con redondeo `ROUND_HALF_EVEN`. | `EstadoVinculacionSIA` |
+| **Vinculación SIA** | Objeto de valor (modelado como `VinculacionSIA` en [01-logica](vistas/01-logica.md)) con el estado académico consultado en el SIA (`es_estudiante`, `es_egresado`) para aplicar descuentos del 50%/30% en 1 boleta por evento con redondeo `ROUND_HALF_EVEN`. | `EstadoVinculacionSIA` |
 | **Reserva** | Apartado temporal de 1 a 4 boletas de un único evento y localidad con vigencia fija de 10 minutos (`expira_en = creada_en + 10 min`). | `Reserva` |
 | **Estado de Reserva** | Estado del ciclo de vida de la reserva: `vigente`, `confirmada`, `vencida` o `anulada`. | `EstadoReserva` |
 | **Pago** | Intento de cobro electrónico asociado a una reserva, proveedor de pasarela y referencia externa única. | `Pago` |
 | **Estado de Pago** | Estado en la máquina de estados del pago: `pendiente`, `rechazado`, `aprobado` o `reembolsado`. | `EstadoPago` |
-| **Boleta** | Comprobante digital individual emitido por cada cupo confirmado, con código único CSPRNG (≥ 128 bits) no consecutivo. | `Boleta` |
+| **Boleta** | Comprobante digital individual emitido por cada cupo confirmado (con pago aprobado o `pago_id = NULL` en localidades gratuitas de `0 COP`), con código único CSPRNG (≥ 128 bits) no consecutivo. | `Boleta` |
 | **Código QR** | Objeto de valor que encapsula el contenido verificable de la boleta y su imagen renderizada (`PNG`/`SVG` Base64). | `CodigoQR` |
 | **Reloj** | Puerto de salida que abstrae el instante actual en UTC (`ahora() -> datetime`), implementado por `RelojSistema` o `RelojControlable`. | `Reloj` |
+| **Control de Tiempo Demo** | Protocolo local fuera de `core/` (`adapters/in_/http/`) satisfecho estructuralmente por `RelojControlable` para fijar o avanzar la hora simulada en `/api/demo/reloj` solo cuando `RELOJ_MODO=controlable`. | `ControlTiempoDemo` |
 | **Pasarela de Pago** | Puerto de salida agnóstico para iniciar cobros, consultar estados y solicitar reembolsos (`PasarelaSimuladaA` / `PasarelaSimuladaB`). | `PasarelaPago` |
 | **Servicio de Mensajería** | Puerto de salida para entregar boletas y notificar reembolsos o cancelaciones (`MensajeriaConsola` / `MensajeriaArchivo`). | `ServicioMensajeria` |
 | **Servicio SIA** | Puerto de salida para consultar la vinculación académica de un documento ante el SIA (`SIASimulado`). | `ServicioSIA` |
-| **Gestor de Transacciones** | Puerto de salida que encapsula transacciones ACID en PostgreSQL y bloqueos lógicos por `(evento_id, documento)`. | `GestorTransacciones` |
+| **Generador de Código Seguro** | Puerto de salida para emitir códigos de boleta únicos, aleatorios criptográficos (`secrets`, ≥ 128 bits) y no consecutivos (`GeneradorCodigoCSPRNG`). | `GeneradorCodigoSeguro` |
+| **Generador de Código QR** | Puerto de salida para renderizar la imagen individual `CodigoQR` (`PNG`/`SVG` Base64) de cada boleta (`GeneradorQRLibreria`). | `GeneradorQR` |
+| **Gestor de Transacciones** | Puerto de salida que encapsula transacciones ACID en PostgreSQL (`READ COMMITTED`) y bloqueos lógicos por `(evento_id, documento)`. | `GestorTransacciones` |
