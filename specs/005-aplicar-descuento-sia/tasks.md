@@ -26,7 +26,7 @@
       Depende de: CU-05-T03 *(requiere flujo web de reserva de `CU-04-T04` y `CU-04-T05`)*
       Alcance y calidad: Extiende `ReservaCreadaDTO` en `AdaptadorWebComprador` para exponer `porcentaje_descuento_sia`, `aplico_descuento_sia`, `monto_total_cop` y `advertencia_sia` opcional, manteniendo el acceso público sin contraseña y respuestas locales `< 2 s` (`EAC-06`), sin duplicar cálculo de tarifas en HTTP ni frontend. Actualiza `comprador.ts`, `store.ts` y `ReservaConfirmadaPanel.vue` para mostrar el descuento aplicado en 1 boleta o la advertencia explícita cuando falle la consulta al SIA.
 
-- [ ] CU-05-T05 Ejecutar validación funcional, de concurrencia (`EAC-01`) y arquitectónica de `CU-05`
+- [X] CU-05-T05 Ejecutar validación funcional, de concurrencia (`EAC-01`) y arquitectónica de `CU-05`
       Archivos: `specs/005-aplicar-descuento-sia/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
       Depende de: CU-05-T04
