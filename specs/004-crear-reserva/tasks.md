@@ -20,7 +20,7 @@
       Depende de: CU-04-T02 *(requiere migración y repositorios base de `CU-03-T03`)*
       Alcance y calidad: Agrega `003_cu04_compradores_indices.sql` con `CHECK` de `documento`/`celular`/`correo` en `compradores` e índices por `(evento_id, comprador_documento)` en `reservas` y `boletas`. Incorpora contexto transaccional en `conexion.py` e implementa `GestorTransaccionesPostgres` (`psycopg` v3, `READ COMMITTED`, `pg_advisory_xact_lock` determinista sobre `(evento_id, documento)`). Extiende los repositorios PostgreSQL con SQL parametrizado para bloquear `localidades` (`SELECT ... FOR UPDATE`), registrar/bloquear `compradores` (`ON CONFLICT DO NOTHING` + `FOR UPDATE`), evaluar `expira_en > %s` con `ahora` de `Reloj` (nunca `NOW()`) y persistir reservas garantizando `0%` de sobreventa (`EAC-01`).
 
-- [ ] CU-04-T04 Exponer creación de reservas en `AdaptadorWebComprador`, ensamblar `bootstrap.py` y ampliar datos demo
+- [X] CU-04-T04 Exponer creación de reservas en `AdaptadorWebComprador`, ensamblar `bootstrap.py` y ampliar datos demo
       Archivos: `backend/src/adapters/in_/http/esquemas_comprador.py`, `backend/src/adapters/in_/http/errores_http.py`, `backend/src/adapters/in_/http/adaptador_web_comprador.py`, `backend/src/config/bootstrap.py`, `scripts/datos_demo.py`, `scripts/validar_concurrencia_reservas.py`, `README.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
       Depende de: CU-04-T03 *(requiere `AdaptadorWebComprador` y `RelojControlable` de `CU-03-T05`)*

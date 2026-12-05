@@ -1,4 +1,4 @@
-"""Adaptador de entrada HTTP (FastAPI) para el módulo Comprador (CU-03)."""
+"""Adaptador de entrada HTTP (FastAPI) para el módulo Comprador (CU-03, CU-04)."""
 
 from datetime import date, datetime
 from typing import Annotated
@@ -6,10 +6,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, status
 
-from ....core.ports.in_ import ConsultarCarteleraPort
+from ....core.ports.in_ import ConsultarCarteleraPort, CrearReservaPort
 from .errores_http import RESPUESTAS_ERROR_HTTP, RutaConMapeoErrores
 from .esquemas_comprador import (
+    CrearReservaPeticion,
     EventoCarteleraRespuesta,
+    ReservaCreadaRespuesta,
     convertir_fecha_bogota_a_rango_utc,
 )
 
@@ -29,10 +31,15 @@ EventoIdRuta = Annotated[UUID, Path(description="Identificador UUID del evento e
 
 
 class AdaptadorWebComprador:
-    """Expone los endpoints REST/OpenAPI públicos del módulo Comprador sobre ConsultarCarteleraPort."""
+    """Expone los endpoints REST/OpenAPI públicos del módulo Comprador sobre sus puertos de entrada."""
 
-    def __init__(self, consultar_cartelera: ConsultarCarteleraPort) -> None:
+    def __init__(
+        self,
+        consultar_cartelera: ConsultarCarteleraPort,
+        crear_reserva: CrearReservaPort,
+    ) -> None:
         self._consultar_cartelera = consultar_cartelera
+        self._crear_reserva = crear_reserva
         self.router = self._construir_router()
 
     def _construir_router(self) -> APIRouter:
@@ -71,6 +78,22 @@ class AdaptadorWebComprador:
                 ],
             },
         )
+        router.add_api_route(
+            "/reservas",
+            self.crear_reserva,
+            methods=["POST"],
+            response_model=ReservaCreadaRespuesta,
+            status_code=status.HTTP_201_CREATED,
+            summary="Crear reserva temporal de boletas sin contraseña",
+            responses={
+                status.HTTP_400_BAD_REQUEST: RESPUESTAS_ERROR_HTTP[status.HTTP_400_BAD_REQUEST],
+                status.HTTP_404_NOT_FOUND: RESPUESTAS_ERROR_HTTP[status.HTTP_404_NOT_FOUND],
+                status.HTTP_409_CONFLICT: RESPUESTAS_ERROR_HTTP[status.HTTP_409_CONFLICT],
+                status.HTTP_422_UNPROCESSABLE_CONTENT: RESPUESTAS_ERROR_HTTP[
+                    status.HTTP_422_UNPROCESSABLE_CONTENT
+                ],
+            },
+        )
         return router
 
     def listar_cartelera(
@@ -96,7 +119,18 @@ class AdaptadorWebComprador:
         evento = self._consultar_cartelera.consultar_evento(evento_id)
         return EventoCarteleraRespuesta.desde_proyeccion(evento)
 
+    def crear_reserva(self, peticion: CrearReservaPeticion) -> ReservaCreadaRespuesta:
+        """Crea una reserva temporal vigente por 10 minutos sin cuenta ni contraseña."""
+        reserva = self._crear_reserva.crear_reserva(peticion.a_comando())
+        return ReservaCreadaRespuesta.desde_proyeccion(reserva)
 
-def crear_router_comprador(consultar_cartelera: ConsultarCarteleraPort) -> APIRouter:
+
+def crear_router_comprador(
+    consultar_cartelera: ConsultarCarteleraPort,
+    crear_reserva: CrearReservaPort,
+) -> APIRouter:
     """Construye y retorna el APIRouter FastAPI para el módulo Comprador."""
-    return AdaptadorWebComprador(consultar_cartelera=consultar_cartelera).router
+    return AdaptadorWebComprador(
+        consultar_cartelera=consultar_cartelera,
+        crear_reserva=crear_reserva,
+    ).router
