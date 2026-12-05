@@ -32,7 +32,7 @@
       Depende de: CU-04-T04 *(requiere vistas de cartelera de `CU-03-T06`)*
       Alcance y calidad: Añade el cliente OpenAPI tipado `crearReserva` y extiende el store `Pinia` y `EventoPublicoDetalleView.vue` con `ReservaForm.vue` (localidad única, cantidad `1..4`, campos `documento`, `correo` y `celular` sin contraseña, validación básica en cliente sin duplicar reglas autoritativas y visualización clara de errores HTTP) y `ReservaConfirmadaPanel.vue` (identificador de reserva, monto total en COP y vigencia de 10 minutos, refrescando cupos tras reservar o al avanzar el tiempo en `DemoRelojBar.vue`).
 
-- [ ] CU-04-T06 Ejecutar validación funcional, de concurrencia (`EAC-01`) y temporal (`EAC-03`) de `CU-04`
+- [X] CU-04-T06 Ejecutar validación funcional, de concurrencia (`EAC-01`) y temporal (`EAC-03`) de `CU-04`
       Archivos: `specs/004-crear-reserva/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
       Depende de: CU-04-T05
