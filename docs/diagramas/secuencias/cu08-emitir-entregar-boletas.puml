@@ -1,0 +1,149 @@
+@startuml cu08-emitir-entregar-boletas
+title Escenario ESC-04 (+1) — CU-08: Emitir y entregar boletas con código QR\nTaquilla Eventos UCaldas (EAC-02, EAC-05, EAC-06 · ADR-004, ADR-006)
+
+autonumber
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontSize 11
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+
+skinparam sequence {
+  ArrowColor #334155
+  LifeLineBorderColor #64748B
+  LifeLineBackgroundColor #F8FAFC
+  DividerBackgroundColor #EFF6FF
+  DividerBorderColor #1D4ED8
+  DividerFontColor #1E3A8A
+  GroupBackgroundColor #F8FAFC
+  GroupBorderColor #475569
+  GroupHeaderFontColor #0F172A
+  BoxPadding 10
+}
+
+skinparam actor {
+  BackgroundColor #08427b
+  BorderColor #0b4884
+  FontColor #08427b
+}
+
+skinparam participant {
+  BackgroundColor #1168bd
+  BorderColor #0b4884
+  FontColor #FFFFFF
+  BackgroundColor<<Externo>> #6b7280
+  BorderColor<<Externo>> #4b5563
+  FontColor<<Externo>> #FFFFFF
+}
+
+skinparam database {
+  BackgroundColor #0f766e
+  BorderColor #115e59
+  FontColor #FFFFFF
+}
+
+skinparam note {
+  BackgroundColor #FEF9C3
+  BorderColor #CA8A04
+  FontSize 10
+}
+
+' ============================================================================
+' PARTICIPANTES CANÓNICOS (exactos de docs/diagramas/02-procesos.puml)
+' ============================================================================
+actor "Comprador" as comprador
+participant "Aplicación web" as web
+participant "API de taquilla" as api
+database "PostgreSQL" as db
+participant "Servicio de mensajería" as mensajeria <<Externo>>
+
+note over comprador, mensajeria
+  **Contexto arquitectónico ESC-04 (CU-08):**
+- Insumos: ADR-006 (boletas QR seguras sin cuentas), specs/006-procesar-pago/plan.md (fase post-commit),
+    002_reservas_pagos_boletas.sql (UNIQUE(codigo) y pago_id anulable para 0 COP) y drivers.md (EAC-02, EAC-05, EAC-06).
+- Seguridad (EAC-05): códigos únicos criptográficamente aleatorios (CSPRNG >= 128 bits, no consecutivos) e imagen CodigoQR individual.
+- Modificabilidad (EAC-02 / ADR-004): ServicioMensajeria inyectado vía .env (MENSAJERIA_PROVEEDOR=consola|archivo) con 0 cambios en core/.
+- Usabilidad y desempeño (EAC-06): entrega directa sin cuentas ni contraseñas en < 2 s local.
+end note
+
+' ============================================================================
+' 1. CONDICIÓN PREVIA POST-COMMIT (DESDE CU-06 O CU-07)
+' ============================================================================
+== 1. Disparo post-commit tras confirmación de Reserva (CU-06 / CU-07 -> CU-08) ==
+
+activate api
+api -> api : Recibe EmitirYEntregarBoletasPort.emitir_y_entregar(\nreserva [estado='confirmada', cantidad 1..4],\npago [aprobado] | None [si 0 COP], comprador)
+note right of api
+  **Condición previa post-commit (specs/006/plan.md, ADR-005):**
+- La transacción de pago aprobado (CU-06 / CU-07) o de confirmación
+    gratuita (0 COP, pago = None) ya ejecutó **COMMIT** en PostgreSQL.
+- CU-08 corre **fuera de GestorTransacciones** del pago para evitar
+    rollbacks sobre cobros ya aprobados (DT-03).
+- Obtiene emitida_en = reloj.ahora() [UTC — ADR-003] y asigna el
+    descuento SIA en máximo 1 boleta si reserva.aplico_descuento_sia = true.
+end note
+
+' ============================================================================
+' 2. BUCLE DE EMISIÓN INDIVIDUAL DE BOLETAS Y CÓDIGOS QR
+' ============================================================================
+== 2. Generación segura, renderizado QR y persistencia (EAC-05 / ADR-006 / 002_reservas_pagos_boletas.sql) ==
+
+loop [1..reserva.cantidad, máx. 4]
+  api -> api : Genera código único no consecutivo vía GeneradorCodigoSeguro\n[CSPRNG con secrets, >= 128 bits de entropía;\nej. UCAL-9F4K-2M8X-7Q3P-W6R1 — EAC-05 / ADR-006]
+
+  api -> api : Renderiza CodigoQR individual vía GeneradorQR (qrcode)\n[contenido: codigo + evento_id + localidad_id;\nimagen PNG/SVG en Base64 — ADR-006]
+
+  api -> db : INSERT INTO boletas (id, codigo, evento_id, localidad_id,\nreserva_id, pago_id, comprador_documento, precio_pagado_cop,\ntiene_descuento_sia, qr_contenido, qr_imagen_base64, qr_formato, emitida_en)\n[SQL / TCP — psycopg v3]
+  activate db
+  note right of db
+    **Invariantes de esquema (002_reservas_pagos_boletas.sql):**
+- Restricción **UNIQUE (codigo)** garantiza 0% colisiones (EAC-05).
+- **pago_id** es anulable (**NULL**) para localidades gratuitas de 0 COP
+      confirmadas sin invocar Pasarela de pago (ADR-002 / ADR-006).
+- CHECK de campos no vacíos y precio_pagado_cop entero >= 0 COP.
+  end note
+  db --> api : Boleta individual persistida (COMMIT)
+  deactivate db
+end
+
+' ============================================================================
+' 3. ENTREGA POR SERVICIO DE MENSAJERÍA Y RESILIENCIA POST-COMMIT
+' ============================================================================
+== 3. Envío por Servicio de mensajería intercambiable y resiliencia post-commit (EAC-02 / DT-03) ==
+
+api -> mensajeria : enviar_boletas(comprador.documento, comprador.correo,\ncomprador.celular, boletas_qr [1..4])\n[SMTP / API HTTPS — consola o archivo en MVP según MENSAJERIA_PROVEEDOR]
+activate mensajeria
+
+alt Envío de boletas exitoso
+  mensajeria --> api : Confirmación / registro de envío
+  mensajeria --> comprador : Entrega digital de las 1..4 boletas con CodigoQR\nal correo / celular registrado (sin cuentas — ADR-006)
+else Falla externa de Servicio de mensajería post-commit (DT-03 / ADR-005)
+  mensajeria --x api : Error de envío / canal de mensajería no disponible
+  api -> api : **NO revierte el pago aprobado, la reserva confirmada\nni las boletas persistidas**; registra bitácora y\ngenera advertencia_emision controlada (DT-03)
+end
+deactivate mensajeria
+
+' ============================================================================
+' 4. ENTREGA INMEDIATA EN PANTALLA SIN CONTRASEÑA (EAC-06)
+' ============================================================================
+== 4. Entrega inmediata en pantalla sin contraseña vs. confirmación asíncrona (EAC-06 / ADR-006) ==
+
+alt Confirmación síncrona desde CU-06 (flujo web directo sin contraseña — < 2 s local, EAC-06)
+  api --> web : 200 OK [HTTPS / JSON]\n(reserva_estado='confirmada', boletas [1..4] con código CSPRNG\ne imagen CodigoQR Base64, advertencia_emision opcional)
+  activate web
+  web --> comprador : Muestra de inmediato en pantalla las 1..4 boletas con su\nCodigoQR individual listas para descargar o guardar\nsin iniciar sesión (< 2 s — EAC-06; muestra advertencia_emision si aplica)
+  deactivate web
+
+else Confirmación tardía asíncrona desde CU-07 (webhook — ESC-03)
+  note over comprador, api
+    En confirmación tardía no existe petición web activa ni cuentas de usuario (ADR-006 / DT-05):
+    el Comprador recibe sus boletas QR a través de Servicio de mensajería (o queda registrada
+    advertencia_emision en bitácora para reintento controlado sin perder el cobro confirmado).
+  end note
+end
+
+deactivate api
+
+@enduml

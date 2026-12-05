@@ -6,7 +6,7 @@ Sistema de boletería en línea para los eventos culturales de la Universidad de
 - **Curso:** Arquitectura de Soluciones de Software
 - **Docente:** Johnny Alexander Salazar Cardona
 - **Repositorio:** [victormanuelvalencia/taquilla-eventos-ucaldas](https://github.com/victormanuelvalencia/taquilla-eventos-ucaldas)
-- **Estado del proyecto:** Iteración 1 en curso — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`), vistas lógica (`01-logica.puml`) y de desarrollo (`03-desarrollo.puml`), `docs/arquitectura.md` y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentra implementado el backend hexagonal base de `CU-01` (`domain/`, `ports/`, `RegistrarEvento`, `RepositorioEventosPostgres`, `AdaptadorWebOrganizador`, `bootstrap.py`), el andamiaje base de `frontend/` (`CU-01-T07`), `001_esquema_inicial.sql`, `docker-compose.yml` y `scripts/datos_demo.py`; vistas restantes (`contexto`, `procesos`, `física` y `secuencias/`), `docs/USO_IA.md`, vistas del módulo organizador (`CU-01-T08`) y casos de uso `CU-02` a `CU-10` están en desarrollo o pendientes conforme al plan de iteraciones.
+- **Estado del proyecto:** Iteración 1 en curso — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`, con trazabilidad a vistas), contexto C4-1 (`docs/contexto.md`), vistas 4+1 completas (`docs/vistas/01-logica.md` a `04-fisica.md`), diagramas PlantUML y los 6 escenarios `+1` (`docs/diagramas/` y `docs/diagramas/secuencias/`), `docs/arquitectura.md`, `docs/USO_IA.md` y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentran implementados y validados de principio a fin `CU-01`, `CU-02` y `CU-03` (núcleo hexagonal, adaptadores HTTP/PostgreSQL/Reloj, módulos web de Organizador y Comprador en `frontend/`, migraciones `001`–`003`, `docker-compose.yml` y `scripts/datos_demo.py`), y `CU-04` está en curso (dominio, puertos, caso de uso `CrearReserva`, persistencia transaccional, endpoint `POST /api/comprador/reservas` en `AdaptadorWebComprador` y `scripts/validar_concurrencia_reservas.py`); el cierre de `CU-04` y la implementación/especificación de `CU-05` a `CU-10` avanzan conforme al plan de iteraciones.
 
 ## Propósito
 
@@ -24,11 +24,14 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 ├── docker-compose.yml          Servicio PostgreSQL 16 en UTC con montaje de migraciones
 ├── docs/
 │   ├── vision.md               Documento de visión
-│   ├── drivers.md              Drivers: catálogo de casos de uso (CU-01 a CU-10), EAC y matriz
+│   ├── drivers.md              Drivers: catálogo de casos de uso (CU-01 a CU-10), EAC, escenarios +1 y matriz
 │   ├── arquitectura.md         Documento de arquitectura (arc42 adaptado)
-│   ├── USO_IA.md               Declaración de uso de IA (por diligenciar)
+│   ├── contexto.md             Contexto del sistema (C4 Nivel 1)
+│   ├── USO_IA.md               Declaración de uso de IA, flujo SDD y verificación humana
 │   ├── adr/                    Registros de decisión arquitectónica (ADR-001 a ADR-007, Aceptado)
-│   ├── vistas/                 Vistas arquitectónicas 4+1 (01-logica.puml y 03-desarrollo.puml; restantes pendientes)
+│   ├── vistas/                 Vistas arquitectónicas 4+1 (01-logica.md a 04-fisica.md)
+│   ├── diagramas/              Diagramas PlantUML C4/4+1 (contexto.puml, 01-logica.puml a 04-fisica.puml)
+│   │   └── secuencias/         Diagramas de secuencia +1 (ESC-01 a ESC-06: cu04, cu06–cu10)
 │   ├── equipo/
 │   │   ├── normas.md           Normas de comportamiento, capacidad y comunicación
 │   │   └── roles.md            Roles TSPi, doble asignación y rotación por iteración
@@ -39,16 +42,16 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 ├── specs/                      Una carpeta por caso de uso (001 a 006 listos; 007 a 010 pendientes): spec, plan, tareas y validación
 ├── scripts/
 │   ├── __init__.py                         Paquete de utilidades y carga de demostración
-│   ├── datos_demo.py                       Carga idempotente de eventos, compradores y reservas demo
-│   └── validar_concurrencia_reservas.py    Demostración HTTP concurrente de cero sobreventa (EAC-01)
+│   ├── datos_demo.py                       Carga idempotente de organizadores, eventos, compradores, reservas, pagos y boletas semilla en PostgreSQL
+│   └── validar_concurrencia_reservas.py    Demostración HTTP concurrente de cero sobreventa y tope por comprador (EAC-01)
 ├── backend/
 │   ├── pyproject.toml                      Dependencias Python, import-linter, ruff y mypy
-│   ├── db/migrations/                      Migraciones SQL explícitas (001 a 003)
+│   ├── db/migrations/                      Migraciones SQL explícitas (001_esquema_inicial.sql a 003_cu04_compradores_indices.sql)
 │   └── src/
 │       ├── core/               Núcleo hexagonal puro (domain, ports, application — 0 dependencias externas)
-│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL; pasarelas/SIA/reloj/QR en curso)
+│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL, Reloj; pasarelas/SIA/mensajería/QR en curso)
 │       └── config/             Composition Root (bootstrap.py)
-└── frontend/                   Andamiaje web Vue 3 + TypeScript + Vite (vistas del organizador en CU-01-T08)
+└── frontend/                   Aplicación web Vue 3 + TypeScript + Vite (módulos Organizador, Comprador y reloj demo)
 ```
 
 ## Del caso de uso al tablero
@@ -109,24 +112,29 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    pip install -e ".[dev]"
    cd ..
    ```
-5. Cargar de forma idempotente los datos de demostración en PostgreSQL desde la raíz del repositorio (crea organizadores `"Oficina de Cultura UCaldas"` y `"Bienestar Universitario"`, eventos semilla en estados `borrador`, `publicado` y `cancelado` —incluyendo localidades gratuitas de `0 COP`, agotadas y eventos pasados—, compradores de prueba, reservas en distintos estados, pagos y boletas emitidas):
+5. Cargar de forma idempotente los datos de demostración en PostgreSQL desde la raíz del repositorio (crea organizadores `"Oficina de Cultura UCaldas"` y `"Bienestar Universitario"`, eventos semilla en estados `borrador`, `publicado` y `cancelado` —incluyendo localidades gratuitas de `0 COP`, agotadas, con últimos cupos disponibles y eventos pasados—, compradores de prueba, reservas en distintos estados —vigentes, confirmadas, vencidas y anuladas—, pagos y boletas emitidas):
    ```bash
    python scripts/datos_demo.py
    ```
    *(También puede ejecutarse como módulo desde la raíz: `python -m scripts.datos_demo`.)*
-6. Iniciar el servidor backend FastAPI + Uvicorn (OpenAPI disponible en `http://localhost:8000/docs`, incluyendo la cartelera pública `/api/comprador/cartelera` y, cuando `RELOJ_MODO=controlable`, el panel API `/api/demo/reloj`):
+6. Iniciar el servidor backend FastAPI + Uvicorn (OpenAPI disponible en `http://localhost:8000/docs`, incluyendo la cartelera pública `/api/comprador/cartelera`, la creación de reservas temporales `POST /api/comprador/reservas` y, cuando `RELOJ_MODO=controlable`, el panel API `/api/demo/reloj`):
    ```bash
    cd backend
    uvicorn src.config.bootstrap:crear_aplicacion --factory --host 0.0.0.0 --port 8000 --reload
    ```
    *(Se emplea `--factory` sobre `crear_aplicacion` para evitar efectos secundarios al importar `bootstrap.py` desde utilidades como `scripts/datos_demo.py`. También puede iniciarse sin `--reload` con `python -m src.config.bootstrap`, leyendo `BACKEND_HOST`, `BACKEND_PORT` y `RELOJ_MODO` desde `.env`.)*
-7. Instalar dependencias e iniciar el servidor de desarrollo del frontend (en otra terminal, disponible en `http://localhost:5173` con proxy `/api` hacia `http://localhost:8000` para los módulos web de Organizador y Comprador):
+7. Instalar dependencias e iniciar el servidor de desarrollo del frontend (en otra terminal, disponible en `http://localhost:5173`, consumiendo `http://localhost:8000` vía CORS o proxy `/api` si `VITE_API_BASE_URL=""` para los módulos web de Organizador y Comprador):
    ```bash
    cd frontend
    npm install
    npm run dev
    ```
-8. Verificar la regla de dependencia hexagonal y el análisis estático (`ADR-001`, `ADR-003`, `ADR-007`):
+8. Ejecutar la validación HTTP concurrente de reservas temporales (`EAC-01`, `ADR-002`) desde la raíz del repositorio (con PostgreSQL, el servidor backend en ejecución y el entorno virtual de `backend/` activo; dispara simultáneamente 10 solicitudes sobre los últimos 2 cupos disponibles verificando `0%` de sobreventa y 2 solicitudes concurrentes del mismo comprador verificando el tope acumulado de 4 boletas por evento):
+   ```bash
+   python scripts/validar_concurrencia_reservas.py
+   ```
+   *(Admite opciones como `--base-url http://127.0.0.1:8000`, `--solicitudes 10` y `--timeout 10.0`, o ejecución como módulo con `python -m scripts.validar_concurrencia_reservas`.)*
+9. Verificar la regla de dependencia hexagonal y el análisis estático (`ADR-001`, `ADR-003`, `ADR-007`):
    - **Backend** (desde `backend/` con el entorno virtual activo):
      ```bash
      cd backend
@@ -140,7 +148,7 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
      npm run typecheck
      npm run build
      ```
-   En esta etapa están implementados el backend hexagonal base de `CU-01` (`bootstrap.py` + `scripts/datos_demo.py`) y el andamiaje base de `frontend/` (`CU-01-T07`); las vistas del módulo organizador llegan en `CU-01-T08` y los adaptadores configurables (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`, `RELOJ_MODO`) a partir de `CU-03`–`CU-06`.
+   En esta etapa están implementados y validados `CU-01` a `CU-03` (`bootstrap.py`, `scripts/datos_demo.py`, módulos web de Organizador y Comprador, y `Reloj`), y `CU-04` cuenta con dominio, puertos, caso de uso `CrearReserva`, persistencia transaccional, endpoint `POST /api/comprador/reservas` y validación concurrente (`scripts/validar_concurrencia_reservas.py`), restando el formulario de reserva en `frontend/` (`CU-04-T05`) y su validación integral (`CU-04-T06`); los adaptadores configurables restantes (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`) llegan a partir de `CU-05`–`CU-06`.
 
 > El gerente de soporte mantiene esta sección al día cada vez que cambia el entorno.
 
@@ -152,4 +160,4 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
 - Ningún pull request se integra sin la revisión de otro integrante verificando la regla de dependencia del núcleo (`lint-imports`, `ruff`, `mypy`), Clean Code y SOLID.
 - Las normas del equipo (36 horas por iteración: 30 h efectivas + 6 h de reserva) están en [docs/equipo/normas.md](docs/equipo/normas.md).
 - Los roles TSPi y responsables están en [docs/equipo/roles.md](docs/equipo/roles.md).
-- La documentación arquitectónica completa está en [docs/arquitectura.md](docs/arquitectura.md), [docs/drivers.md](docs/drivers.md) y [docs/adr/](docs/adr/).
+- La documentación arquitectónica completa está en [docs/arquitectura.md](docs/arquitectura.md), [docs/drivers.md](docs/drivers.md), [docs/contexto.md](docs/contexto.md), [docs/vistas/](docs/vistas/), [docs/diagramas/](docs/diagramas/), [docs/adr/](docs/adr/) y [docs/USO_IA.md](docs/USO_IA.md).

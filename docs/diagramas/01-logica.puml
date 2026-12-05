@@ -1,0 +1,183 @@
+@startuml 01-logica
+title Vista Lógica (4+1) — Modelo de Dominio\nTaquilla Eventos UCaldas
+
+hide circle
+hide methods
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam packageStyle rectangle
+
+skinparam package {
+  BorderColor #2C3E50
+  FontColor #1A252F
+  BackgroundColor #F8FAFC
+}
+
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+  ArrowColor #334155
+  HeaderBackgroundColor #E2E8F0
+}
+
+skinparam note {
+  BackgroundColor #FEF9C3
+  BorderColor #CA8A04
+  FontSize 11
+}
+
+package "Dominio del Negocio — Taquilla Eventos UCaldas" as dominio {
+
+  class Organizador <<entidad>> {
+    nombre
+    correo
+  }
+
+  class Evento <<entidad>> {
+    nombre
+    fecha_hora_inicio
+    lugar
+    estado
+  }
+
+  class Localidad <<entidad>> {
+    nombre
+    aforo
+    precio_cop
+  }
+
+  class Comprador <<entidad>> {
+    documento
+    correo
+    celular
+  }
+
+  class VinculacionSIA <<objeto de valor>> {
+    es_estudiante
+    es_egresado
+    porcentaje_descuento
+  }
+
+  class Reserva <<entidad>> {
+    cantidad
+    monto_total_cop
+    aplico_descuento_sia
+    porcentaje_descuento_sia
+    estado
+    creada_en
+    expira_en
+  }
+
+  class Pago <<entidad>> {
+    proveedor_pasarela
+    referencia_externa
+    monto_cop
+    estado
+    creado_en
+    actualizado_en
+  }
+
+  class Boleta <<entidad>> {
+    codigo
+    precio_pagado_cop
+    tiene_descuento_sia
+    emitida_en
+  }
+
+  class CodigoQR <<objeto de valor>> {
+    contenido
+    imagen
+    formato
+  }
+
+  ' Relaciones estructurales y multiplicidades del dominio
+  Organizador "1" --> "0..*" Evento : gestiona >
+  Evento "1" *-- "0..*" Localidad : define >
+
+  Reserva "0..*" --> "1" Evento : corresponde a >
+  Reserva "0..*" --> "1" Localidad : aparta cupo en >
+  Comprador "1" --> "0..*" Reserva : realiza >
+  Reserva "0..*" ..> "0..1" VinculacionSIA : aplica tarifa diferencial >
+
+  Reserva "1" *-- "0..*" Pago : registra intentos >
+
+  Reserva "1" --> "0..4" Boleta : origina al confirmar >
+  Pago "0..1" --> "0..4" Boleta : respalda >
+  Comprador "1" --> "0..*" Boleta : titular de >
+  Boleta "0..*" --> "1" Evento : emitida para >
+  Boleta "0..*" --> "1" Localidad : asignada a >
+  Boleta "1" *-- "1" CodigoQR : incluye >
+}
+
+note top of Evento
+  **RN-01 / ADR-003 (Ciclo de vida y cierre de ventas):**
+  - Estados conceptuales: borrador -> publicado -> cancelado.
+  - Requiere al menos 1 localidad para publicar; al publicar,
+    sus localidades quedan inmutables.
+  - Cierre automático de reservas y pagos desde la hora
+    de inicio del evento (tiempo en UTC).
+  - Precios exclusivamente en pesos colombianos (SUP-03).
+end note
+
+note right of Localidad
+  **EAC-01 / ADR-002 (Cero sobreventa):**
+  - Aforo estrictamente positivo y precio >= 0 COP.
+  - El cupo disponible descuenta únicamente boletas
+    emitidas y reservas vigentes no expiradas.
+  - Verificación y apartado ejecutados atómicamente
+    bajo control transaccional sin sobreventa.
+end note
+
+note left of VinculacionSIA
+  **RN-01 / SUP-01 / CU-05 (Descuento SIA):**
+  - 50% estudiante, 30% egresado, 50% si cumple
+    ambas condiciones, 0% público general.
+  - Aplica sobre máximo 1 boleta por evento con
+    redondeo al entero COP par más cercano.
+  - No se aplica ni consume en localidades de 0 COP
+    ni ante indisponibilidad del SIA; se reserva mientras
+    exista reserva vigente/confirmada o boleta con beneficio.
+end note
+
+note right of Reserva
+  **RN-01 / EAC-03 / SUP-04 (Vigencia y tope):**
+  - Cantidad permitida: 1 a 4 boletas de 1 evento y
+    1 localidad por reserva.
+  - Tope acumulado <= 4 boletas por comprador y evento
+    (sumando reservas vigentes y boletas pagadas).
+  - Vigencia fija de 10 minutos desde su creación
+    (el plazo corre aun con pago pendiente).
+  - Comprador sin cuenta ni contraseña (EAC-06).
+end note
+
+note bottom of Pago
+  **EAC-04 / RN-01 / ADR-005 (Estados e idempotencia):**
+  - Estados: pendiente -> aprobado | rechazado | reembolsado;
+    aprobado -> reembolsado (al cancelar evento).
+  - Bloquea reintentos si existe pago pendiente o aprobado
+    sobre la reserva (0% doble cobro); rechazado permite reintento.
+  - Confirmación tardía válida confirma si hay cupo, no inició
+    y respeta tope; si no, reembolso automático y notificación.
+  - Identificación única por proveedor y referencia externa.
+end note
+
+note bottom of CodigoQR
+  **EAC-05 / RN-01 / ADR-006 (Seguridad de boletas):**
+  - 1 boleta individual por cada cupo confirmado
+    (con pago aprobado o sin pago en localidades de 0 COP).
+  - Código único, aleatorio criptográfico y no consecutivo.
+  - CodigoQR encapsula código, evento, localidad e imagen.
+end note
+
+legend right
+  |= Símbolo |= Significado |
+  | Estereotipo `entidad` | Concepto con identidad y ciclo de vida propio |
+  | Estereotipo `objeto de valor` | Concepto definido por sus atributos |
+  | *-- | Composición (parte inseparable del todo) |
+  | --> | Asociación direccional con multiplicidad |
+  | ..> | Dependencia conceptual o consulta de regla |
+endlegend
+
+@enduml
