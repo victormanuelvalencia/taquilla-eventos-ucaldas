@@ -1,4 +1,4 @@
-"""Carga idempotente de datos semilla de demostración en PostgreSQL (CU-01 a CU-04)."""
+"""Carga idempotente de datos semilla de demostración en PostgreSQL y perfiles SIA (CU-01 a CU-05)."""
 
 import sys
 from dataclasses import dataclass
@@ -18,8 +18,15 @@ from psycopg import Connection  # noqa: E402
 from psycopg.rows import DictRow  # noqa: E402
 
 from src.adapters.out.persistence import ConexionPostgres  # noqa: E402
+from src.adapters.out.sia import VINCULACIONES_SIA_DEMO, SIASimulado  # noqa: E402
 from src.config.bootstrap import cargar_variables_entorno  # noqa: E402
-from src.core.domain import EstadoEvento, Evento, Localidad, Organizador  # noqa: E402
+from src.core.domain import (  # noqa: E402
+    EstadoEvento,
+    EstadoVinculacionSIA,
+    Evento,
+    Localidad,
+    Organizador,
+)
 
 _ZONA_BOGOTA: Final[ZoneInfo] = ZoneInfo("America/Bogota")
 _NAMESPACE_DEMO: Final[UUID] = uuid5(
@@ -161,9 +168,13 @@ class ReservaSemilla:
     estado: str
     creada_en_bogota: tuple[int, int, int, int, int]
     expira_en_bogota: tuple[int, int, int, int, int]
+    aplico_descuento_sia: bool = False
+    porcentaje_descuento_sia: Decimal = Decimal("0")
     estado_pago: str | None = None
     emitir_boletas: bool = False
     precio_boleta_cop: Decimal | None = None
+    precio_boleta_descuento_cop: Decimal | None = None
+    boleta_con_descuento_sia: bool = False
 
 
 @dataclass(frozen=True)
@@ -178,6 +189,7 @@ class ResultadoCargaDemo:
     reservas_creadas: int = 0
     pagos_creados: int = 0
     boletas_creadas: int = 0
+    perfiles_sia_disponibles: int = 0
 
 
 _ORGANIZADORES_SEMILLA: Final[tuple[tuple[str, str], ...]] = (
@@ -488,6 +500,80 @@ _EVENTOS_SEMILLA: Final[tuple[EventoSemilla, ...]] = (
                 nombre="Única",
                 aforo=10,
                 precio_cop=Decimal("40000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:encuentro-descuento-sia",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Encuentro Cultural Descuento SIA",
+        fecha_hora_bogota=(2026, 12, 25, 19, 0),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:encuentro-descuento-sia:platea",
+                nombre="Platea",
+                aforo=120,
+                precio_cop=Decimal("45000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:encuentro-descuento-sia:balcon",
+                nombre="Balcón",
+                aforo=80,
+                precio_cop=Decimal("25000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:encuentro-descuento-sia:preferencial",
+                nombre="Preferencial",
+                aforo=50,
+                precio_cop=Decimal("40000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:encuentro-descuento-sia:entrada-libre",
+                nombre="Entrada libre",
+                aforo=200,
+                precio_cop=Decimal("0"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:encuentro-descuento-sia:redondeo-10001",
+                nombre="Redondeo Par 10001",
+                aforo=100,
+                precio_cop=Decimal("10001"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:encuentro-descuento-sia:redondeo-10002",
+                nombre="Redondeo Decimal 10002",
+                aforo=100,
+                precio_cop=Decimal("10002"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:encuentro-descuento-sia:redondeo-10003",
+                nombre="Redondeo Impar 10003",
+                aforo=100,
+                precio_cop=Decimal("10003"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:muestra-ocupacion-sia",
+        correo_organizador="bienestar@ucaldas.edu.co",
+        nombre="Muestra Cultural Ocupación SIA",
+        fecha_hora_bogota=(2026, 12, 26, 19, 0),
+        lugar="Auditorio Tulio Gómez Estrada",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:muestra-ocupacion-sia:platea",
+                nombre="Platea",
+                aforo=60,
+                precio_cop=Decimal("45000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:muestra-ocupacion-sia:balcon",
+                nombre="Balcón",
+                aforo=80,
+                precio_cop=Decimal("25000"),
             ),
         ),
     ),
@@ -901,7 +987,74 @@ _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
         emitir_boletas=True,
         precio_boleta_cop=Decimal("40000"),
     ),
+    # Muestra Cultural Ocupación SIA (CU-05): escenarios de ocupación y liberación del beneficio SIA
+    ReservaSemilla(
+        clave="reserva:sia:estudiante-confirmada-con-descuento",
+        clave_evento="evento:muestra-ocupacion-sia",
+        clave_localidad="localidad:muestra-ocupacion-sia:platea",
+        comprador_documento="1053800101",
+        cantidad=1,
+        monto_total_cop=Decimal("22500"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 1, 18, 0),
+        expira_en_bogota=(2026, 12, 1, 18, 10),
+        aplico_descuento_sia=True,
+        porcentaje_descuento_sia=Decimal("50"),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("45000"),
+        precio_boleta_descuento_cop=Decimal("22500"),
+        boleta_con_descuento_sia=True,
+    ),
+    ReservaSemilla(
+        clave="reserva:sia:doble-vigente-con-descuento",
+        clave_evento="evento:muestra-ocupacion-sia",
+        clave_localidad="localidad:muestra-ocupacion-sia:platea",
+        comprador_documento="1053800103",
+        cantidad=1,
+        monto_total_cop=Decimal("22500"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 26, 18, 45),
+        expira_en_bogota=(2026, 12, 26, 18, 55),
+        aplico_descuento_sia=True,
+        porcentaje_descuento_sia=Decimal("50"),
+        estado_pago="pendiente",
+    ),
+    ReservaSemilla(
+        clave="reserva:sia:egresado-expirada-con-pendiente",
+        clave_evento="evento:muestra-ocupacion-sia",
+        clave_localidad="localidad:muestra-ocupacion-sia:platea",
+        comprador_documento="1053800102",
+        cantidad=1,
+        monto_total_cop=Decimal("31500"),
+        estado="vigente",
+        creada_en_bogota=(2026, 11, 30, 14, 0),
+        expira_en_bogota=(2026, 11, 30, 14, 10),
+        aplico_descuento_sia=True,
+        porcentaje_descuento_sia=Decimal("30"),
+        estado_pago="pendiente",
+    ),
+    ReservaSemilla(
+        clave="reserva:sia:egresado-anulada-con-descuento",
+        clave_evento="evento:muestra-ocupacion-sia",
+        clave_localidad="localidad:muestra-ocupacion-sia:platea",
+        comprador_documento="1053800102",
+        cantidad=1,
+        monto_total_cop=Decimal("31500"),
+        estado="anulada",
+        creada_en_bogota=(2026, 11, 30, 15, 0),
+        expira_en_bogota=(2026, 11, 30, 15, 10),
+        aplico_descuento_sia=True,
+        porcentaje_descuento_sia=Decimal("30"),
+    ),
 )
+
+_PERFILES_SIA_DEMO: Final[dict[str, EstadoVinculacionSIA]] = dict(VINCULACIONES_SIA_DEMO)
+
+
+def construir_sia_simulado_demo(*, simular_falla: bool = False) -> SIASimulado:
+    """Construye una instancia de SIASimulado cargada con los perfiles demo UCaldas (CU-05)."""
+    return SIASimulado(vinculaciones=_PERFILES_SIA_DEMO, simular_falla=simular_falla)
 
 
 def _uuid_demo(clave: str) -> UUID:
@@ -1020,8 +1173,8 @@ def _insertar_reserva_y_derivados(
             semilla.comprador_documento,
             semilla.cantidad,
             semilla.monto_total_cop,
-            False,
-            Decimal("0"),
+            semilla.aplico_descuento_sia,
+            semilla.porcentaje_descuento_sia,
             semilla.estado,
             creada_en,
             expira_en,
@@ -1062,6 +1215,12 @@ def _insertar_reserva_y_derivados(
             boleta_id = _uuid_demo(boleta_clave)
             codigo = _uuid_demo(f"codigo:{boleta_clave}").hex
             qr_contenido = f"boleta:{codigo}|evento:{evento_id}|localidad:{localidad_id}"
+            tiene_descuento = semilla.boleta_con_descuento_sia and indice == 1
+            precio_pagado = (
+                semilla.precio_boleta_descuento_cop
+                if tiene_descuento and semilla.precio_boleta_descuento_cop is not None
+                else precio_boleta
+            )
             fila_boleta = conn.execute(
                 _SQL_INSERTAR_BOLETA_IDEMPOTENTE,
                 (
@@ -1072,8 +1231,8 @@ def _insertar_reserva_y_derivados(
                     reserva_id,
                     pago_id,
                     semilla.comprador_documento,
-                    precio_boleta,
-                    False,
+                    precio_pagado,
+                    tiene_descuento,
                     qr_contenido,
                     _QR_PNG_BASE64_DEMO,
                     "PNG",
@@ -1120,6 +1279,7 @@ def cargar_datos_demo(conexion: ConexionPostgres | None = None) -> ResultadoCarg
             pagos_creados += p_creados
             boletas_creadas += b_creadas
 
+    sia_demo = construir_sia_simulado_demo()
     return ResultadoCargaDemo(
         organizadores=tuple(organizadores_por_correo.values()),
         eventos_creados=eventos_creados,
@@ -1129,6 +1289,7 @@ def cargar_datos_demo(conexion: ConexionPostgres | None = None) -> ResultadoCarg
         reservas_creadas=reservas_creadas,
         pagos_creados=pagos_creados,
         boletas_creadas=boletas_creadas,
+        perfiles_sia_disponibles=len(sia_demo.listar_vinculaciones()),
     )
 
 
@@ -1150,6 +1311,11 @@ def main() -> None:
         f"reservas_creadas={resultado.reservas_creadas}, "
         f"pagos_creados={resultado.pagos_creados}, "
         f"boletas_creadas={resultado.boletas_creadas}."
+    )
+    print(
+        "Perfiles SIA simulado disponibles: "
+        f"total={resultado.perfiles_sia_disponibles} "
+        "(1053800101=estudiante 50%, 1053800102=egresado 30%, 1053800103=estudiante+egresado 50%)."
     )
 
 

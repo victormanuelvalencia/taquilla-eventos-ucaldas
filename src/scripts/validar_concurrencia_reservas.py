@@ -1,4 +1,4 @@
-"""Validación puntual de concurrencia para reservas temporales (EAC-01, ADR-002)."""
+"""Validación puntual de concurrencia para reservas temporales y unicidad SIA (EAC-01, ADR-002)."""
 
 import argparse
 import json
@@ -37,6 +37,12 @@ _LOC_CUPOS_ID: Final[UUID] = uuid5(_NAMESPACE_CONCURRENCIA, "localidad:cupos:pla
 _EVENTO_TOPE_ID: Final[UUID] = uuid5(_NAMESPACE_CONCURRENCIA, "evento:tope")
 _LOC_TOPE_PLATEA_ID: Final[UUID] = uuid5(_NAMESPACE_CONCURRENCIA, "localidad:tope:platea")
 _LOC_TOPE_BALCON_ID: Final[UUID] = uuid5(_NAMESPACE_CONCURRENCIA, "localidad:tope:balcon")
+_EVENTO_SIA_ID: Final[UUID] = uuid5(_NAMESPACE_CONCURRENCIA, "evento:sia")
+_LOC_SIA_PLATEA_ID: Final[UUID] = uuid5(_NAMESPACE_CONCURRENCIA, "localidad:sia:platea")
+_LOC_SIA_BALCON_ID: Final[UUID] = uuid5(_NAMESPACE_CONCURRENCIA, "localidad:sia:balcon")
+_DOCUMENTO_ESTUDIANTE_SIA: Final[str] = "1053800101"
+_CORREO_ESTUDIANTE_SIA: Final[str] = "est@ucaldas.edu.co"
+_CELULAR_ESTUDIANTE_SIA: Final[str] = "3005551122"
 _QR_PNG_BASE64_TEST: Final[str] = (
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 )
@@ -65,6 +71,9 @@ class EscenarioConcurrencia:
     evento_tope_id: UUID
     localidad_tope_platea_id: UUID
     localidad_tope_balcon_id: UUID
+    evento_sia_id: UUID
+    localidad_sia_platea_id: UUID
+    localidad_sia_balcon_id: UUID
     ahora_referencia_utc: datetime
 
 
@@ -214,6 +223,7 @@ def _preparar_datos_concurrencia(
         for evento_id, nombre in (
             (_EVENTO_CUPOS_ID, "Validación Concurrencia Cupos EAC-01"),
             (_EVENTO_TOPE_ID, "Validación Concurrencia Tope EAC-01"),
+            (_EVENTO_SIA_ID, "Validación Concurrencia SIA EAC-01"),
         ):
             conn.execute(
                 """
@@ -231,6 +241,8 @@ def _preparar_datos_concurrencia(
             (_LOC_CUPOS_ID, _EVENTO_CUPOS_ID, "Platea", 10, Decimal("45000")),
             (_LOC_TOPE_PLATEA_ID, _EVENTO_TOPE_ID, "Platea", 50, Decimal("45000")),
             (_LOC_TOPE_BALCON_ID, _EVENTO_TOPE_ID, "Balcón", 50, Decimal("25000")),
+            (_LOC_SIA_PLATEA_ID, _EVENTO_SIA_ID, "Platea", 50, Decimal("45000")),
+            (_LOC_SIA_BALCON_ID, _EVENTO_SIA_ID, "Balcón", 50, Decimal("25000")),
         ):
             conn.execute(
                 """
@@ -245,6 +257,7 @@ def _preparar_datos_concurrencia(
             ("99000001", "seed.concurrencia1@correo.com", "3009900001"),
             ("99000002", "seed.concurrencia2@correo.com", "3009900002"),
             ("99000099", "tope.concurrencia@correo.com", "3009900099"),
+            (_DOCUMENTO_ESTUDIANTE_SIA, _CORREO_ESTUDIANTE_SIA, _CELULAR_ESTUDIANTE_SIA),
         ):
             _asegurar_comprador(conn, doc_base, correo_base, cel_base)
 
@@ -313,6 +326,9 @@ def _preparar_datos_concurrencia(
         evento_tope_id=_EVENTO_TOPE_ID,
         localidad_tope_platea_id=_LOC_TOPE_PLATEA_ID,
         localidad_tope_balcon_id=_LOC_TOPE_BALCON_ID,
+        evento_sia_id=_EVENTO_SIA_ID,
+        localidad_sia_platea_id=_LOC_SIA_PLATEA_ID,
+        localidad_sia_balcon_id=_LOC_SIA_BALCON_ID,
         ahora_referencia_utc=ahora_referencia_utc,
     )
 
@@ -446,6 +462,102 @@ def _validar_prueba_cupos(
     return ok
 
 
+def _validar_prueba_unicidad_sia(
+    base_url: str,
+    conexion: ConexionPostgres,
+    escenario: EscenarioConcurrencia,
+    timeout: float,
+) -> bool:
+    solicitudes: list[tuple[UUID, UUID, int, str, str, str]] = [
+        (
+            escenario.evento_sia_id,
+            escenario.localidad_sia_platea_id,
+            2,
+            _DOCUMENTO_ESTUDIANTE_SIA,
+            _CORREO_ESTUDIANTE_SIA,
+            _CELULAR_ESTUDIANTE_SIA,
+        ),
+        (
+            escenario.evento_sia_id,
+            escenario.localidad_sia_balcon_id,
+            2,
+            _DOCUMENTO_ESTUDIANTE_SIA,
+            _CORREO_ESTUDIANTE_SIA,
+            _CELULAR_ESTUDIANTE_SIA,
+        ),
+    ]
+
+    respuestas = _disparar_lote_concurrente(base_url, solicitudes, timeout=timeout)
+    creadas = [r for r in respuestas if r.codigo_http == 201]
+    inesperadas = [r for r in respuestas if r not in creadas]
+    duracion_max = max(r.duracion_segundos for r in respuestas)
+
+    with conexion.transaccion() as conn:
+        filas = conn.execute(
+            """
+            SELECT
+                localidad_id,
+                cantidad,
+                monto_total_cop,
+                aplico_descuento_sia,
+                porcentaje_descuento_sia
+            FROM reservas
+            WHERE evento_id = %s
+              AND comprador_documento = %s
+              AND estado = 'vigente'
+            """,
+            (escenario.evento_sia_id, _DOCUMENTO_ESTUDIANTE_SIA),
+        ).fetchall()
+
+    total_boletas = sum(int(f["cantidad"]) for f in filas)
+    con_descuento = [f for f in filas if bool(f["aplico_descuento_sia"])]
+    sin_descuento = [f for f in filas if not bool(f["aplico_descuento_sia"])]
+
+    tarifas_validas = False
+    if len(con_descuento) == 1 and len(sin_descuento) == 1:
+        fila_desc = con_descuento[0]
+        fila_sin = sin_descuento[0]
+        loc_desc = (
+            fila_desc["localidad_id"]
+            if isinstance(fila_desc["localidad_id"], UUID)
+            else UUID(str(fila_desc["localidad_id"]))
+        )
+        pct_desc = Decimal(str(fila_desc["porcentaje_descuento_sia"]))
+        pct_sin = Decimal(str(fila_sin["porcentaje_descuento_sia"]))
+        monto_desc = Decimal(str(fila_desc["monto_total_cop"]))
+        monto_sin = Decimal(str(fila_sin["monto_total_cop"]))
+        if pct_desc == Decimal("50") and pct_sin == Decimal("0"):
+            if loc_desc == escenario.localidad_sia_platea_id:
+                tarifas_validas = monto_desc == Decimal("67500") and monto_sin == Decimal("50000")
+            elif loc_desc == escenario.localidad_sia_balcon_id:
+                tarifas_validas = monto_desc == Decimal("37500") and monto_sin == Decimal("90000")
+
+    ok = (
+        len(creadas) == 2
+        and len(inesperadas) == 0
+        and total_boletas == 4
+        and len(con_descuento) == 1
+        and len(sin_descuento) == 1
+        and tarifas_validas
+    )
+
+    print("\n[Prueba 3 - EAC-01 / CU-05] Unicidad concurrente del descuento institucional SIA:")
+    print(
+        f"  Solicitudes=2 x 2 boletas (Platea 45000 + Balcón 25000, doc={_DOCUMENTO_ESTUDIANTE_SIA}) | "
+        f"201={len(creadas)} | inesperadas={len(inesperadas)} | max_latencia={duracion_max:.3f}s"
+    )
+    print(
+        f"  BD PostgreSQL -> total_boletas={total_boletas}, "
+        f"reservas_con_descuento_sia={len(con_descuento)} (esperado=1), "
+        f"reservas_sin_descuento_sia={len(sin_descuento)} (esperado=1), "
+        f"tarifas_validas={tarifas_validas}"
+    )
+    if inesperadas:
+        for err in inesperadas:
+            print(f"  ERROR inesperado #{err.indice}: HTTP {err.codigo_http} ({err.detalle})")
+    return ok
+
+
 def _validar_prueba_tope_comprador(
     base_url: str,
     conexion: ConexionPostgres,
@@ -514,6 +626,102 @@ def _validar_prueba_tope_comprador(
     return ok
 
 
+def _validar_prueba_unicidad_sia(
+    base_url: str,
+    conexion: ConexionPostgres,
+    escenario: EscenarioConcurrencia,
+    timeout: float,
+) -> bool:
+    solicitudes: list[tuple[UUID, UUID, int, str, str, str]] = [
+        (
+            escenario.evento_sia_id,
+            escenario.localidad_sia_platea_id,
+            2,
+            _DOCUMENTO_ESTUDIANTE_SIA,
+            _CORREO_ESTUDIANTE_SIA,
+            _CELULAR_ESTUDIANTE_SIA,
+        ),
+        (
+            escenario.evento_sia_id,
+            escenario.localidad_sia_balcon_id,
+            2,
+            _DOCUMENTO_ESTUDIANTE_SIA,
+            _CORREO_ESTUDIANTE_SIA,
+            _CELULAR_ESTUDIANTE_SIA,
+        ),
+    ]
+
+    respuestas = _disparar_lote_concurrente(base_url, solicitudes, timeout=timeout)
+    creadas = [r for r in respuestas if r.codigo_http == 201]
+    inesperadas = [r for r in respuestas if r not in creadas]
+    duracion_max = max(r.duracion_segundos for r in respuestas)
+
+    with conexion.transaccion() as conn:
+        filas = conn.execute(
+            """
+            SELECT
+                localidad_id,
+                cantidad,
+                monto_total_cop,
+                aplico_descuento_sia,
+                porcentaje_descuento_sia
+            FROM reservas
+            WHERE evento_id = %s
+              AND comprador_documento = %s
+              AND estado = 'vigente'
+            """,
+            (escenario.evento_sia_id, _DOCUMENTO_ESTUDIANTE_SIA),
+        ).fetchall()
+
+    total_boletas = sum(int(f["cantidad"]) for f in filas)
+    con_descuento = [f for f in filas if bool(f["aplico_descuento_sia"])]
+    sin_descuento = [f for f in filas if not bool(f["aplico_descuento_sia"])]
+
+    tarifas_validas = False
+    if len(con_descuento) == 1 and len(sin_descuento) == 1:
+        fila_desc = con_descuento[0]
+        fila_sin = sin_descuento[0]
+        loc_desc = (
+            fila_desc["localidad_id"]
+            if isinstance(fila_desc["localidad_id"], UUID)
+            else UUID(str(fila_desc["localidad_id"]))
+        )
+        pct_desc = Decimal(str(fila_desc["porcentaje_descuento_sia"]))
+        pct_sin = Decimal(str(fila_sin["porcentaje_descuento_sia"]))
+        monto_desc = Decimal(str(fila_desc["monto_total_cop"]))
+        monto_sin = Decimal(str(fila_sin["monto_total_cop"]))
+        if pct_desc == Decimal("50") and pct_sin == Decimal("0"):
+            if loc_desc == escenario.localidad_sia_platea_id:
+                tarifas_validas = monto_desc == Decimal("67500") and monto_sin == Decimal("50000")
+            elif loc_desc == escenario.localidad_sia_balcon_id:
+                tarifas_validas = monto_desc == Decimal("37500") and monto_sin == Decimal("90000")
+
+    ok = (
+        len(creadas) == 2
+        and len(inesperadas) == 0
+        and total_boletas == 4
+        and len(con_descuento) == 1
+        and len(sin_descuento) == 1
+        and tarifas_validas
+    )
+
+    print("\n[Prueba 3 - EAC-01 / CU-05] Unicidad concurrente del descuento institucional SIA:")
+    print(
+        f"  Solicitudes=2 x 2 boletas (Platea 45000 + Balcón 25000, doc={_DOCUMENTO_ESTUDIANTE_SIA}) | "
+        f"201={len(creadas)} | inesperadas={len(inesperadas)} | max_latencia={duracion_max:.3f}s"
+    )
+    print(
+        f"  BD PostgreSQL -> total_boletas={total_boletas}, "
+        f"reservas_con_descuento_sia={len(con_descuento)} (esperado=1), "
+        f"reservas_sin_descuento_sia={len(sin_descuento)} (esperado=1), "
+        f"tarifas_validas={tarifas_validas}"
+    )
+    if inesperadas:
+        for err in inesperadas:
+            print(f"  ERROR inesperado #{err.indice}: HTTP {err.codigo_http} ({err.detalle})")
+    return ok
+
+
 def _parsear_argumentos(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
@@ -570,9 +778,18 @@ def main(argv: list[str] | None = None) -> int:
         escenario=escenario,
         timeout=float(args.timeout),
     )
+    ok_sia = _validar_prueba_unicidad_sia(
+        base_url=base_url,
+        conexion=conexion,
+        escenario=escenario,
+        timeout=float(args.timeout),
+    )
 
-    if ok_cupos and ok_tope:
-        print("\nRESULTADO EAC-01: APROBADO (0% sobreventa y 0% exceso sobre el tope de 4 boletas).")
+    if ok_cupos and ok_tope and ok_sia:
+        print(
+            "\nRESULTADO EAC-01: APROBADO "
+            "(0% sobreventa, 0% exceso sobre tope de 4 boletas y descuento SIA único por evento)."
+        )
         return 0
 
     print("\nRESULTADO EAC-01: FALLIDO. Revisa los conteos anteriores.", file=sys.stderr)

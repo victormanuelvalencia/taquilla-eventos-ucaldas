@@ -20,19 +20,25 @@ from ..adapters.out.persistence import (
 )
 from ..adapters.out.persistence.repositorio_boletas_postgres import RepositorioBoletasPostgres
 from ..adapters.out.persistence.repositorio_reservas_postgres import RepositorioReservasPostgres
+from ..adapters.out.sia import SIASimulado
 from ..core.application import (
     ConsultarCartelera,
+    ConsultarDescuentoSIA,
     CrearReserva,
     PublicarEvento,
     RegistrarEvento,
 )
-from ..core.ports.out import Reloj
+from ..core.ports.out import Reloj, ServicioSIA
 
 _RAIZ_REPOSITORIO = Path(__file__).resolve().parents[4]
 _HOST_DEFECTO = "0.0.0.0"
 _PUERTO_DEFECTO = 8000
 _RELOJ_MODO_DEFECTO = "sistema"
 _MODOS_RELOJ_VALIDOS: tuple[str, ...] = ("sistema", "controlable")
+_SIA_PROVEEDOR_DEFECTO = "simulado"
+_PROVEEDORES_SIA_VALIDOS: tuple[str, ...] = ("simulado",)
+_VALORES_BOOL_VERDADERO: frozenset[str] = frozenset({"1", "true", "si", "sí", "yes", "on"})
+_VALORES_BOOL_FALSO: frozenset[str] = frozenset({"0", "false", "no", "off", ""})
 _ORIGENES_CORS_DEFECTO: tuple[str, ...] = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -121,6 +127,46 @@ def _leer_reloj_modo() -> str:
     return _validar_reloj_modo(valor_crudo)
 
 
+def _validar_sia_proveedor(proveedor: str) -> str:
+    proveedor_limpio = proveedor.strip().lower()
+    if not proveedor_limpio:
+        return _SIA_PROVEEDOR_DEFECTO
+    if proveedor_limpio not in _PROVEEDORES_SIA_VALIDOS:
+        raise ValueError("La variable de entorno SIA_PROVEEDOR debe ser 'simulado'.")
+    return proveedor_limpio
+
+
+def _leer_sia_proveedor() -> str:
+    valor_crudo = os.environ.get("SIA_PROVEEDOR", _SIA_PROVEEDOR_DEFECTO)
+    return _validar_sia_proveedor(valor_crudo)
+
+
+def _parsear_booleano_entorno(valor: str, nombre_variable: str, defecto: bool = False) -> bool:
+    normalizado = valor.strip().lower()
+    if not normalizado:
+        return defecto
+    if normalizado in _VALORES_BOOL_VERDADERO:
+        return True
+    if normalizado in _VALORES_BOOL_FALSO:
+        return False
+    raise ValueError(f"La variable de entorno {nombre_variable} debe ser 'true' o 'false'.")
+
+
+def _leer_sia_simular_falla() -> bool:
+    valor_crudo = os.environ.get("SIA_SIMULAR_FALLA", "false")
+    return _parsear_booleano_entorno(valor_crudo, "SIA_SIMULAR_FALLA", defecto=False)
+
+
+def _construir_servicio_sia(config: "ConfiguracionAplicacion") -> ServicioSIA:
+    proveedor = _validar_sia_proveedor(config.sia_proveedor)
+    candidato_falla: object = config.sia_simular_falla
+    if not isinstance(candidato_falla, bool):
+        raise ValueError("La configuración sia_simular_falla debe ser un valor booleano.")
+    if proveedor == "simulado":
+        return SIASimulado(simular_falla=config.sia_simular_falla)
+    raise ValueError(f"Proveedor SIA no soportado: '{proveedor}'.")
+
+
 @dataclass(frozen=True)
 class ConfiguracionAplicacion:
     """Configuración de arranque del backend leída desde variables de entorno."""
@@ -130,6 +176,8 @@ class ConfiguracionAplicacion:
     backend_port: int = _PUERTO_DEFECTO
     cors_origins: tuple[str, ...] = _ORIGENES_CORS_DEFECTO
     reloj_modo: str = _RELOJ_MODO_DEFECTO
+    sia_proveedor: str = _SIA_PROVEEDOR_DEFECTO
+    sia_simular_falla: bool = False
 
     @classmethod
     def desde_entorno(cls, ruta_env: Path | None = None) -> "ConfiguracionAplicacion":
@@ -147,6 +195,8 @@ class ConfiguracionAplicacion:
             backend_port=_leer_puerto_entorno(),
             cors_origins=_leer_origenes_cors(),
             reloj_modo=_leer_reloj_modo(),
+            sia_proveedor=_leer_sia_proveedor(),
+            sia_simular_falla=_leer_sia_simular_falla(),
         )
 
 
@@ -156,6 +206,7 @@ class ContenedorAplicacion:
 
     conexion: ConexionPostgres
     reloj: Reloj
+    servicio_sia: ServicioSIA
     gestor_transacciones: GestorTransaccionesPostgres
     repositorio_eventos: RepositorioEventosPostgres
     repositorio_reservas: RepositorioReservasPostgres
@@ -163,6 +214,7 @@ class ContenedorAplicacion:
     registrar_evento: RegistrarEvento
     publicar_evento: PublicarEvento
     consultar_cartelera: ConsultarCartelera
+    consultar_descuento_sia: ConsultarDescuentoSIA
     crear_reserva: CrearReserva
     control_tiempo_demo: ControlTiempoDemo | None = None
 
@@ -182,6 +234,7 @@ def construir_dependencias(
     else:
         reloj = RelojSistema()
 
+    servicio_sia = _construir_servicio_sia(config_activa)
     conexion = ConexionPostgres(database_url=config_activa.database_url)
     gestor_transacciones = GestorTransaccionesPostgres(conexion=conexion)
     repositorio_eventos = RepositorioEventosPostgres(conexion=conexion)
@@ -195,16 +248,19 @@ def construir_dependencias(
         repositorio_boletas=repositorio_boletas,
         reloj=reloj,
     )
+    consultar_descuento_sia = ConsultarDescuentoSIA(servicio_sia=servicio_sia)
     crear_reserva = CrearReserva(
         gestor_transacciones=gestor_transacciones,
         repositorio_eventos=repositorio_eventos,
         repositorio_reservas=repositorio_reservas,
         repositorio_boletas=repositorio_boletas,
         reloj=reloj,
+        consultar_descuento_sia=consultar_descuento_sia,
     )
     return ContenedorAplicacion(
         conexion=conexion,
         reloj=reloj,
+        servicio_sia=servicio_sia,
         gestor_transacciones=gestor_transacciones,
         repositorio_eventos=repositorio_eventos,
         repositorio_reservas=repositorio_reservas,
@@ -212,6 +268,7 @@ def construir_dependencias(
         registrar_evento=registrar_evento,
         publicar_evento=publicar_evento,
         consultar_cartelera=consultar_cartelera,
+        consultar_descuento_sia=consultar_descuento_sia,
         crear_reserva=crear_reserva,
         control_tiempo_demo=control_tiempo_demo,
     )
