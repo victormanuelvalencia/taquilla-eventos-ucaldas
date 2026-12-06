@@ -20,7 +20,7 @@
       Depende de: CU-06-T02 *(requiere `conexion.py`, `GestorTransaccionesPostgres` y esquema con `boletas.pago_id` anulable de `CU-03-T03` y `CU-04-T03`)*
       Alcance y calidad: Crea `004_cu06_pagos_indices.sql` con `uq_pago_aprobado_reserva`, `uq_pagos_proveedor_referencia` e `idx_pagos_reserva_estado` (reutilizando directamente `boletas.pago_id` anulable desde `002_reservas_pagos_boletas.sql` conforme a `ADR-002`, sin alterar `boletas`). Implementa `RepositorioPagosPostgres` y extiende `RepositorioReservasPostgres` con `psycopg` v3 y SQL parametrizado ejecutando `SELECT ... FROM reservas WHERE id = %s FOR UPDATE` en la transacción de `GestorTransaccionesPostgres` para serializar pagos concurrentes sobre la misma reserva (`0%` cobros duplicados, `EAC-04`), traducir violaciones de índices únicos parciales a errores de dominio controlados y sostener tiempos `< 2 s` (`EAC-06`).
 
-- [ ] CU-06-T04 Implementar dos adaptadores intercambiables de `PasarelaPago` (`PasarelaSimuladaA` y `PasarelaSimuladaB`)
+- [X] CU-06-T04 Implementar dos adaptadores intercambiables de `PasarelaPago` (`PasarelaSimuladaA` y `PasarelaSimuladaB`)
       Archivos: `src/backend/src/adapters/out/payments/__init__.py`, `src/backend/src/adapters/out/payments/pasarela_simulada_a.py`, `src/backend/src/adapters/out/payments/pasarela_simulada_b.py`, `.env.example`
       Escenarios: 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 24, 25, 26, 28
       Depende de: CU-06-T02
