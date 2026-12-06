@@ -9,7 +9,7 @@
       Depende de: CU-06-T01
       Alcance y calidad: Modela en Python 3.12+ stdlib pura `CodigoQR` (`contenido`, `imagen_base64`, `formato`) y `Boleta` (`codigo` no vacío, `pago_id: UUID | None` para `0 COP`, `precio_pagado_cop >= 0` entero en `Decimal`, `tiene_descuento_sia`, `emitida_en` UTC) conforme a `01-logica.md` y `ADR-006`, más excepciones puras de emisión verificadas con `import-linter`, `ruff TID251` y `mypy --strict`.
 
-- [ ] CU-08-T02 Definir puertos de seguridad/QR/mensajería e implementar caso de uso `EmitirYEntregarBoletas`
+- [X] CU-08-T02 Definir puertos de seguridad/QR/mensajería e implementar caso de uso `EmitirYEntregarBoletas`
       Issue padre: #31
       Archivos: `src/backend/src/core/ports/in_/emitir_y_entregar_boletas_port.py`, `src/backend/src/core/ports/out/__init__.py`, `src/backend/src/core/ports/out/generador_codigo_seguro.py`, `src/backend/src/core/ports/out/generador_qr.py`, `src/backend/src/core/ports/out/servicio_mensajeria.py`, `src/backend/src/core/ports/out/repositorio_boletas.py`, `src/backend/src/core/application/__init__.py`, `src/backend/src/core/application/emitir_y_entregar_boletas.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12

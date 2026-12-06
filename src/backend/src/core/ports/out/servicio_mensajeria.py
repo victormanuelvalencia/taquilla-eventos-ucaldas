@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from ...domain import Comprador, ErrorDominio, Evento, Pago
+from ...domain import Boleta, Comprador, ErrorDominio, Evento, Localidad, Pago
 
 
 class ServicioMensajeriaError(ErrorDominio):
@@ -16,7 +16,17 @@ class ServicioMensajeriaError(ErrorDominio):
 
 
 class ServicioMensajeria(Protocol):
-    """Puerto de salida para enviar notificaciones al comprador por el proveedor configurado."""
+    """Puerto de salida para enviar boletas y notificaciones al comprador por el proveedor configurado."""
+
+    def enviar_boletas(
+        self,
+        comprador: Comprador,
+        evento: Evento,
+        localidad: Localidad,
+        boletas: list[Boleta],
+    ) -> None:
+        """Envía al comprador las boletas individuales emitidas con su código único e imagen QR."""
+        ...
 
     def notificar_reembolso(
         self,
@@ -26,6 +36,16 @@ class ServicioMensajeria(Protocol):
         motivo: str,
     ) -> None:
         """Notifica al comprador la ejecución de un reembolso automático y el motivo del rechazo tardío."""
+        ...
+
+    def notificar_cancelacion_evento(
+        self,
+        comprador: Comprador,
+        evento: Evento,
+        motivo: str,
+        pago_reembolsado: Pago | None = None,
+    ) -> None:
+        """Notifica al comprador la cancelación del evento y, si aplica, el reembolso asociado."""
         ...
 
 

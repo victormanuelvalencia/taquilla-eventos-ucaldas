@@ -1,5 +1,7 @@
 """Puertos de salida del núcleo hexagonal."""
 
+from .generador_codigo_seguro import GeneradorCodigoSeguro
+from .generador_qr import GeneradorQR
 from .gestor_transacciones import GestorTransacciones
 from .pasarela_pago import (
     PasarelaPago,
@@ -9,7 +11,7 @@ from .pasarela_pago import (
     SolicitudCobro,
 )
 from .reloj import Reloj
-from .repositorio_boletas import RepositorioBoletas
+from .repositorio_boletas import RepositorioBoletas, RepositorioBoletasEmision
 from .repositorio_eventos import RepositorioEventos
 from .repositorio_pagos import (
     ConsultorBoletasReserva,
@@ -25,6 +27,8 @@ from .servicio_sia import ServicioSIA, ServicioSIAError
 __all__ = [
     "ConsultorBoletasReserva",
     "FallaCompensacion",
+    "GeneradorCodigoSeguro",
+    "GeneradorQR",
     "GestorTransacciones",
     "PasarelaPago",
     "PasarelaPagoError",
@@ -32,6 +36,7 @@ __all__ = [
     "RegistroPasarelasPago",
     "Reloj",
     "RepositorioBoletas",
+    "RepositorioBoletasEmision",
     "RepositorioEventos",
     "RepositorioPagos",
     "RepositorioPagosConfirmacionTardia",
