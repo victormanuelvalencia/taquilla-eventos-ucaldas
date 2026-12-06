@@ -15,6 +15,7 @@ from ....core.domain import (
     CupoInsuficienteError,
     DatosCompradorInvalidosError,
     ErrorDominio,
+    EventoCanceladoError,
     EventoNoDisponibleEnCarteleraError,
     EventoNoDisponibleParaReservaError,
     EventoNoEditableError,
@@ -28,7 +29,18 @@ from ....core.domain import (
     LocalidadNoPerteneceAEventoError,
     NombreLocalidadDuplicadoError,
     OrganizadorNoEncontradoError,
+    PagoNoEncontradoError,
+    PagoPendienteEnCursoError,
+    PagoReembolsadoError,
+    PagosCerradosEventoError,
+    PagoYaAprobadoError,
+    PasarelaPagoError,
     RecursoNoEncontradoError,
+    ReservaAnuladaError,
+    ReservaNoEncontradaError,
+    ReservaVencidaError,
+    ReservaYaConfirmadaError,
+    TransicionEstadoPagoInvalidaError,
     TransicionEstadoReservaInvalidaError,
     ValidacionDominioError,
     VentasCerradasEventoError,
@@ -79,6 +91,14 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
         status.HTTP_404_NOT_FOUND,
         "localidad_no_encontrada",
     ),
+    ReservaNoEncontradaError: (
+        status.HTTP_404_NOT_FOUND,
+        "reserva_no_encontrada",
+    ),
+    PagoNoEncontradoError: (
+        status.HTTP_404_NOT_FOUND,
+        "pago_no_encontrado",
+    ),
     RecursoNoEncontradoError: (
         status.HTTP_404_NOT_FOUND,
         "recurso_no_encontrado",
@@ -87,9 +107,45 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
         status.HTTP_409_CONFLICT,
         "inconsistencia_contacto_comprador",
     ),
+    PagosCerradosEventoError: (
+        status.HTTP_409_CONFLICT,
+        "pagos_cerrados_evento",
+    ),
     VentasCerradasEventoError: (
         status.HTTP_409_CONFLICT,
         "ventas_cerradas_evento",
+    ),
+    EventoCanceladoError: (
+        status.HTTP_409_CONFLICT,
+        "evento_cancelado",
+    ),
+    ReservaVencidaError: (
+        status.HTTP_409_CONFLICT,
+        "reserva_vencida",
+    ),
+    ReservaAnuladaError: (
+        status.HTTP_409_CONFLICT,
+        "reserva_anulada",
+    ),
+    ReservaYaConfirmadaError: (
+        status.HTTP_409_CONFLICT,
+        "reserva_ya_confirmada",
+    ),
+    PagoPendienteEnCursoError: (
+        status.HTTP_409_CONFLICT,
+        "pago_pendiente_en_curso",
+    ),
+    PagoYaAprobadoError: (
+        status.HTTP_409_CONFLICT,
+        "pago_ya_aprobado",
+    ),
+    PagoReembolsadoError: (
+        status.HTTP_409_CONFLICT,
+        "pago_reembolsado",
+    ),
+    TransicionEstadoPagoInvalidaError: (
+        status.HTTP_409_CONFLICT,
+        "transicion_estado_pago_invalida",
     ),
     CupoInsuficienteError: (
         status.HTTP_409_CONFLICT,
@@ -118,6 +174,10 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
     ConflictoDominioError: (
         status.HTTP_409_CONFLICT,
         "conflicto_dominio",
+    ),
+    PasarelaPagoError: (
+        status.HTTP_502_BAD_GATEWAY,
+        "pasarela_pago_error",
     ),
     DatosCompradorInvalidosError: (
         status.HTTP_400_BAD_REQUEST,
@@ -164,6 +224,12 @@ RESPUESTAS_ERROR_HTTP: Final[dict[int | str, dict[str, Any]]] = {
     status.HTTP_422_UNPROCESSABLE_CONTENT: {
         "model": ErrorHTTP,
         "description": "Error de formato o estructura en los datos de entrada HTTP.",
+    },
+    status.HTTP_502_BAD_GATEWAY: {
+        "model": ErrorHTTP,
+        "description": (
+            "Falla técnica o tiempo de espera agotado al comunicarse con la pasarela de pago."
+        ),
     },
 }
 

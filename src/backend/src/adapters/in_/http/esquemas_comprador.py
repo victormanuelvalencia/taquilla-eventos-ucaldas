@@ -1,4 +1,4 @@
-"""Esquemas Pydantic (DTOs) y conversiones de zona horaria para el módulo Comprador (CU-03, CU-04, CU-05)."""
+"""Esquemas Pydantic (DTOs) y conversiones de zona horaria para el módulo Comprador (CU-03 a CU-06)."""
 
 import math
 from datetime import date, datetime, time, timedelta, timezone
@@ -8,12 +8,15 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-from ....core.domain import EstadoReserva
+from ....core.domain import EstadoPago, EstadoReserva
 from ....core.ports.in_ import (
+    BoletaEmitida,
     CrearReservaComando,
     EventoCartelera,
     LocalidadDisponibilidad,
+    ProcesarPagoComando,
     ReservaCreada,
+    ResultadoProcesoPago,
 )
 
 ZONA_BOGOTA = ZoneInfo("America/Bogota")
@@ -202,3 +205,99 @@ class EventoCarteleraRespuesta(BaseModel):
                 LocalidadPublicaRespuesta.desde_proyeccion(loc) for loc in evento.localidades
             ],
         )
+
+
+class BoletaEmitidaRespuesta(BaseModel):
+    """DTO público de una boleta emitida con su código único y código QR."""
+
+    id: UUID
+    codigo: str
+    evento_id: UUID
+    localidad_id: UUID
+    reserva_id: UUID
+    pago_id: UUID | None = None
+    comprador_documento: str
+    precio_pagado_cop: int = Field(
+        ...,
+        description="Precio entero pagado en pesos colombianos (COP) por esta boleta.",
+    )
+    tiene_descuento_sia: bool
+    codigo_qr_contenido: str
+    codigo_qr_imagen_base64: str
+    codigo_qr_formato: str
+    emitida_en: datetime = Field(
+        ...,
+        description="Fecha y hora de emisión de la boleta en zona horaria America/Bogota.",
+    )
+
+    @classmethod
+    def desde_proyeccion(cls, boleta: BoletaEmitida) -> "BoletaEmitidaRespuesta":
+        """Construye el DTO HTTP de boleta a partir de la proyección BoletaEmitida."""
+        return cls(
+            id=boleta.id,
+            codigo=boleta.codigo,
+            evento_id=boleta.evento_id,
+            localidad_id=boleta.localidad_id,
+            reserva_id=boleta.reserva_id,
+            pago_id=boleta.pago_id,
+            comprador_documento=boleta.comprador_documento,
+            precio_pagado_cop=int(boleta.precio_pagado_cop),
+            tiene_descuento_sia=boleta.tiene_descuento_sia,
+            codigo_qr_contenido=boleta.codigo_qr_contenido,
+            codigo_qr_imagen_base64=boleta.codigo_qr_imagen_base64,
+            codigo_qr_formato=boleta.codigo_qr_formato,
+            emitida_en=_convertir_utc_a_bogota(boleta.emitida_en),
+        )
+
+
+class ResultadoProcesoPagoRespuesta(BaseModel):
+    """DTO público con el resultado de procesar, confirmar (0 COP) o consultar un pago."""
+
+    reserva_id: UUID
+    reserva_estado: EstadoReserva
+    expira_en: datetime = Field(
+        ...,
+        description="Fecha y hora límite de vigencia de la reserva en zona horaria America/Bogota.",
+    )
+    monto_total_cop: int = Field(
+        ...,
+        description="Monto total entero en pesos colombianos (COP) fijado en la reserva.",
+    )
+    pago_id: UUID | None = None
+    pago_estado: EstadoPago | None = None
+    proveedor_pasarela: str | None = None
+    referencia_externa: str | None = None
+    mensaje: str
+    boletas_emitidas: list[BoletaEmitidaRespuesta] = Field(default_factory=list)
+    advertencia_emision: str | None = Field(
+        default=None,
+        description=(
+            "Advertencia controlada si la compra quedó confirmada pero ocurrió un inconveniente "
+            "en la emisión o entrega post-commit de boletas."
+        ),
+    )
+
+    @classmethod
+    def desde_proyeccion(cls, resultado: ResultadoProcesoPago) -> "ResultadoProcesoPagoRespuesta":
+        """Construye la respuesta HTTP a partir de la proyección ResultadoProcesoPago."""
+        return cls(
+            reserva_id=resultado.reserva_id,
+            reserva_estado=resultado.reserva_estado,
+            expira_en=_convertir_utc_a_bogota(resultado.expira_en),
+            monto_total_cop=int(resultado.monto_total_cop),
+            pago_id=resultado.pago_id,
+            pago_estado=resultado.pago_estado,
+            proveedor_pasarela=resultado.proveedor_pasarela,
+            referencia_externa=resultado.referencia_externa,
+            mensaje=resultado.mensaje,
+            boletas_emitidas=[
+                BoletaEmitidaRespuesta.desde_proyeccion(boleta)
+                for boleta in resultado.boletas_emitidas
+            ],
+            advertencia_emision=resultado.advertencia_emision,
+        )
+
+
+def construir_comando_procesar_pago(reserva_id: UUID) -> ProcesarPagoComando:
+    """Construye el comando puro de negocio para procesar el pago sin campos de simulación."""
+    return ProcesarPagoComando(reserva_id=reserva_id)

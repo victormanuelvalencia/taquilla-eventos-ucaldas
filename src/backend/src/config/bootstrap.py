@@ -13,10 +13,17 @@ from ..adapters.in_.http.adaptador_demo_reloj import crear_router_demo_reloj
 from ..adapters.in_.http.adaptador_web_comprador import crear_router_comprador
 from ..adapters.in_.http.control_tiempo_demo import ControlTiempoDemo
 from ..adapters.out.clock import RelojControlable, RelojSistema
+from ..adapters.out.payments import (
+    PROVEEDOR_PASARELA_A,
+    PROVEEDOR_PASARELA_B,
+    PasarelaSimuladaA,
+    PasarelaSimuladaB,
+)
 from ..adapters.out.persistence import (
     ConexionPostgres,
     GestorTransaccionesPostgres,
     RepositorioEventosPostgres,
+    RepositorioPagosPostgres,
 )
 from ..adapters.out.persistence.repositorio_boletas_postgres import RepositorioBoletasPostgres
 from ..adapters.out.persistence.repositorio_reservas_postgres import RepositorioReservasPostgres
@@ -25,10 +32,13 @@ from ..core.application import (
     ConsultarCartelera,
     ConsultarDescuentoSIA,
     CrearReserva,
+    ProcesarPago,
     PublicarEvento,
     RegistrarEvento,
 )
-from ..core.ports.out import Reloj, ServicioSIA
+from ..core.domain import Comprador, Pago, PasarelaPagoError, Reserva
+from ..core.ports.in_ import BoletaEmitida, EmitirYEntregarBoletasPort
+from ..core.ports.out import PasarelaPago, RegistroPasarelasPago, Reloj, ServicioSIA
 
 _RAIZ_REPOSITORIO = Path(__file__).resolve().parents[4]
 _HOST_DEFECTO = "0.0.0.0"
@@ -37,6 +47,8 @@ _RELOJ_MODO_DEFECTO = "sistema"
 _MODOS_RELOJ_VALIDOS: tuple[str, ...] = ("sistema", "controlable")
 _SIA_PROVEEDOR_DEFECTO = "simulado"
 _PROVEEDORES_SIA_VALIDOS: tuple[str, ...] = ("simulado",)
+_PASARELA_PAGO_DEFECTO = PROVEEDOR_PASARELA_A
+_PROVEEDORES_PASARELA_VALIDOS: tuple[str, ...] = (PROVEEDOR_PASARELA_A, PROVEEDOR_PASARELA_B)
 _VALORES_BOOL_VERDADERO: frozenset[str] = frozenset({"1", "true", "si", "sí", "yes", "on"})
 _VALORES_BOOL_FALSO: frozenset[str] = frozenset({"0", "false", "no", "off", ""})
 _ORIGENES_CORS_DEFECTO: tuple[str, ...] = (
@@ -167,6 +179,61 @@ def _construir_servicio_sia(config: "ConfiguracionAplicacion") -> ServicioSIA:
     raise ValueError(f"Proveedor SIA no soportado: '{proveedor}'.")
 
 
+def _validar_pasarela_pago(proveedor: str) -> str:
+    proveedor_limpio = proveedor.strip().lower()
+    if not proveedor_limpio:
+        return _PASARELA_PAGO_DEFECTO
+    if proveedor_limpio not in _PROVEEDORES_PASARELA_VALIDOS:
+        raise ValueError(
+            "La variable de entorno PASARELA_PAGO debe ser 'simulada_a' o 'simulada_b'."
+        )
+    return proveedor_limpio
+
+
+def _leer_pasarela_pago() -> str:
+    valor_crudo = os.environ.get("PASARELA_PAGO", _PASARELA_PAGO_DEFECTO)
+    return _validar_pasarela_pago(valor_crudo)
+
+
+class _RegistroPasarelasPagoEnMemoria:
+    """Registro de adaptadores de pasarela disponibles por identificador de proveedor (ADR-004)."""
+
+    def __init__(self, pasarelas: dict[str, PasarelaPago]) -> None:
+        self._pasarelas = dict(pasarelas)
+
+    def obtener_pasarela(self, proveedor_pasarela: str) -> PasarelaPago:
+        """Retorna la pasarela asociada al identificador o lanza PasarelaPagoError."""
+        clave = proveedor_pasarela.strip().lower()
+        pasarela = self._pasarelas.get(clave)
+        if pasarela is None:
+            raise PasarelaPagoError(
+                f"El proveedor de pasarela '{proveedor_pasarela}' no está registrado."
+            )
+        return pasarela
+
+
+class _PuenteEmisionBoletasTemporal:
+    """Adaptador puente temporal de EmitirYEntregarBoletasPort fuera de core/ hasta integrar CU-08."""
+
+    def emitir_y_entregar(
+        self,
+        reserva: Reserva,
+        pago: Pago | None,
+        comprador: Comprador,
+    ) -> list[BoletaEmitida]:
+        """Retorna lista vacía sin revertir el cobro hasta conectar EmitirYEntregarBoletas (CU-08)."""
+        _ = (reserva, pago, comprador)
+        return []
+
+
+def _construir_registro_pasarelas() -> RegistroPasarelasPago:
+    pasarelas: dict[str, PasarelaPago] = {
+        PROVEEDOR_PASARELA_A: PasarelaSimuladaA.desde_entorno(),
+        PROVEEDOR_PASARELA_B: PasarelaSimuladaB.desde_entorno(),
+    }
+    return _RegistroPasarelasPagoEnMemoria(pasarelas)
+
+
 @dataclass(frozen=True)
 class ConfiguracionAplicacion:
     """Configuración de arranque del backend leída desde variables de entorno."""
@@ -178,6 +245,7 @@ class ConfiguracionAplicacion:
     reloj_modo: str = _RELOJ_MODO_DEFECTO
     sia_proveedor: str = _SIA_PROVEEDOR_DEFECTO
     sia_simular_falla: bool = False
+    pasarela_pago: str = _PASARELA_PAGO_DEFECTO
 
     @classmethod
     def desde_entorno(cls, ruta_env: Path | None = None) -> "ConfiguracionAplicacion":
@@ -197,6 +265,7 @@ class ConfiguracionAplicacion:
             reloj_modo=_leer_reloj_modo(),
             sia_proveedor=_leer_sia_proveedor(),
             sia_simular_falla=_leer_sia_simular_falla(),
+            pasarela_pago=_leer_pasarela_pago(),
         )
 
 
@@ -207,15 +276,20 @@ class ContenedorAplicacion:
     conexion: ConexionPostgres
     reloj: Reloj
     servicio_sia: ServicioSIA
+    pasarela_pago: PasarelaPago
+    registro_pasarelas: RegistroPasarelasPago
     gestor_transacciones: GestorTransaccionesPostgres
     repositorio_eventos: RepositorioEventosPostgres
     repositorio_reservas: RepositorioReservasPostgres
     repositorio_boletas: RepositorioBoletasPostgres
+    repositorio_pagos: RepositorioPagosPostgres
+    emitir_y_entregar_boletas: EmitirYEntregarBoletasPort
     registrar_evento: RegistrarEvento
     publicar_evento: PublicarEvento
     consultar_cartelera: ConsultarCartelera
     consultar_descuento_sia: ConsultarDescuentoSIA
     crear_reserva: CrearReserva
+    procesar_pago: ProcesarPago
     control_tiempo_demo: ControlTiempoDemo | None = None
 
 
@@ -235,11 +309,18 @@ def construir_dependencias(
         reloj = RelojSistema()
 
     servicio_sia = _construir_servicio_sia(config_activa)
+    pasarela_activa_nombre = _validar_pasarela_pago(config_activa.pasarela_pago)
+    registro_pasarelas = _construir_registro_pasarelas()
+    pasarela_pago = registro_pasarelas.obtener_pasarela(pasarela_activa_nombre)
+
     conexion = ConexionPostgres(database_url=config_activa.database_url)
     gestor_transacciones = GestorTransaccionesPostgres(conexion=conexion)
     repositorio_eventos = RepositorioEventosPostgres(conexion=conexion)
     repositorio_reservas = RepositorioReservasPostgres(conexion=conexion)
     repositorio_boletas = RepositorioBoletasPostgres(conexion=conexion)
+    repositorio_pagos = RepositorioPagosPostgres(conexion=conexion)
+    emitir_y_entregar_boletas: EmitirYEntregarBoletasPort = _PuenteEmisionBoletasTemporal()
+
     registrar_evento = RegistrarEvento(repositorio_eventos=repositorio_eventos)
     publicar_evento = PublicarEvento(repositorio_eventos=repositorio_eventos)
     consultar_cartelera = ConsultarCartelera(
@@ -257,19 +338,33 @@ def construir_dependencias(
         reloj=reloj,
         consultar_descuento_sia=consultar_descuento_sia,
     )
+    procesar_pago = ProcesarPago(
+        gestor_transacciones=gestor_transacciones,
+        repositorio_eventos=repositorio_eventos,
+        repositorio_reservas=repositorio_reservas,
+        repositorio_pagos=repositorio_pagos,
+        pasarela_pago=pasarela_pago,
+        reloj=reloj,
+        emitir_y_entregar_boletas=emitir_y_entregar_boletas,
+    )
     return ContenedorAplicacion(
         conexion=conexion,
         reloj=reloj,
         servicio_sia=servicio_sia,
+        pasarela_pago=pasarela_pago,
+        registro_pasarelas=registro_pasarelas,
         gestor_transacciones=gestor_transacciones,
         repositorio_eventos=repositorio_eventos,
         repositorio_reservas=repositorio_reservas,
         repositorio_boletas=repositorio_boletas,
+        repositorio_pagos=repositorio_pagos,
+        emitir_y_entregar_boletas=emitir_y_entregar_boletas,
         registrar_evento=registrar_evento,
         publicar_evento=publicar_evento,
         consultar_cartelera=consultar_cartelera,
         consultar_descuento_sia=consultar_descuento_sia,
         crear_reserva=crear_reserva,
+        procesar_pago=procesar_pago,
         control_tiempo_demo=control_tiempo_demo,
     )
 
@@ -308,6 +403,7 @@ def crear_aplicacion(config: ConfiguracionAplicacion | None = None) -> FastAPI:
         crear_router_comprador(
             consultar_cartelera=contenedor.consultar_cartelera,
             crear_reserva=contenedor.crear_reserva,
+            procesar_pago=contenedor.procesar_pago,
         )
     )
     if contenedor.control_tiempo_demo is not None:
