@@ -11,7 +11,7 @@ from .reloj import Reloj
 from .repositorio_boletas import RepositorioBoletas
 from .repositorio_eventos import RepositorioEventos
 from .repositorio_pagos import RepositorioPagos
-from .repositorio_reservas import RepositorioReservas
+from .repositorio_reservas import RepositorioReservas, RepositorioReservasPago
 from .servicio_sia import ServicioSIA, ServicioSIAError
 
 __all__ = [
@@ -23,6 +23,7 @@ __all__ = [
     "RepositorioEventos",
     "RepositorioPagos",
     "RepositorioReservas",
+    "RepositorioReservasPago",
     "ResultadoPago",
     "ServicioSIA",
     "ServicioSIAError",

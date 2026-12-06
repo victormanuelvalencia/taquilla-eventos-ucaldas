@@ -17,6 +17,7 @@ from .crear_reserva_port import (
 )
 from .emitir_y_entregar_boletas_port import (
     BoletaEmitida,
+    EmisionBoletasParcialError,
     EmitirYEntregarBoletasPort,
 )
 from .procesar_pago_port import (
@@ -49,6 +50,7 @@ __all__ = [
     "CrearReservaPort",
     "EditarEventoBorradorComando",
     "EliminarLocalidadComando",
+    "EmisionBoletasParcialError",
     "EmitirYEntregarBoletasPort",
     "EventoCartelera",
     "LocalidadDisponibilidad",

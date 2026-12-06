@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
-from ...domain import Comprador, Pago, Reserva
+from ...domain import Comprador, ErrorDominio, Pago, Reserva
 
 
 @dataclass(frozen=True)
@@ -28,6 +28,22 @@ class BoletaEmitida:
     emitida_en: datetime
 
 
+class EmisionBoletasParcialError(ErrorDominio):
+    """Error controlado post-commit cuando la entrega falla tras persistir boletas (DT-03)."""
+
+    def __init__(
+        self,
+        mensaje: str,
+        boletas_emitidas: list[BoletaEmitida] | tuple[BoletaEmitida, ...] = (),
+    ) -> None:
+        mensaje_limpio = mensaje.strip() or (
+            "La compra fue confirmada, pero ocurrió un inconveniente al emitir o entregar "
+            "las boletas."
+        )
+        super().__init__(mensaje_limpio)
+        self.boletas_emitidas: tuple[BoletaEmitida, ...] = tuple(boletas_emitidas)
+
+
 class EmitirYEntregarBoletasPort(Protocol):
     """Puerto de entrada para emitir y entregar boletas con código QR tras confirmar una compra."""
 
@@ -37,5 +53,5 @@ class EmitirYEntregarBoletasPort(Protocol):
         pago: Pago | None,
         comprador: Comprador,
     ) -> list[BoletaEmitida]:
-        """Emite las boletas individuales con código QR y las entrega al comprador."""
+        """Emite y entrega boletas con QR; puede lanzar EmisionBoletasParcialError tras persistirlas."""
         ...

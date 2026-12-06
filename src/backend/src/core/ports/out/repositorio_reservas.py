@@ -52,6 +52,10 @@ class RepositorioReservas(Protocol):
         """Persiste una nueva reserva dentro de la transacción activa."""
         ...
 
+
+class RepositorioReservasPago(Protocol):
+    """Sub-protocolo segregado para bloquear y actualizar reservas durante el pago (CU-06)."""
+
     def obtener_reserva_para_actualizacion(
         self,
         reserva_id: UUID,

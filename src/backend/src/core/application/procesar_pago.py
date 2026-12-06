@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from ..domain import (
     Comprador,
+    ErrorDominio,
     EstadoEvento,
     EstadoPago,
     EstadoReserva,
@@ -25,6 +26,7 @@ from ..domain import (
 )
 from ..ports.in_ import (
     BoletaEmitida,
+    EmisionBoletasParcialError,
     EmitirYEntregarBoletasPort,
     ProcesarPagoComando,
     ResultadoProcesoPago,
@@ -35,7 +37,7 @@ from ..ports.out import (
     Reloj,
     RepositorioEventos,
     RepositorioPagos,
-    RepositorioReservas,
+    RepositorioReservasPago,
     ResultadoPago,
     SolicitudCobro,
 )
@@ -49,6 +51,10 @@ _ESTADOS_RESPUESTA_PASARELA: Final[frozenset[EstadoPago]] = frozenset(
         EstadoPago.rechazado,
         EstadoPago.pendiente,
     }
+)
+
+_ADVERTENCIA_EMISION_GENERICA: Final[str] = (
+    "La compra fue confirmada, pero ocurrió un inconveniente al emitir o entregar las boletas."
 )
 
 
@@ -87,7 +93,7 @@ class ProcesarPago:
         self,
         gestor_transacciones: GestorTransacciones,
         repositorio_eventos: RepositorioEventos,
-        repositorio_reservas: RepositorioReservas,
+        repositorio_reservas: RepositorioReservasPago,
         repositorio_pagos: RepositorioPagos,
         pasarela_pago: PasarelaPago,
         reloj: Reloj,
@@ -413,26 +419,24 @@ class ProcesarPago:
                 boletas_emitidas=list(boletas),
                 advertencia_emision=None,
             )
-        except Exception as exc:
-            boletas_parciales = self._extraer_boletas_de_error(exc)
-            detalle = str(exc).strip()
-            advertencia = detalle or (
-                "La compra fue confirmada, pero ocurrió un inconveniente al emitir o entregar "
-                "las boletas."
-            )
+        except EmisionBoletasParcialError as exc:
             return replace(
                 transaccion.resultado,
-                boletas_emitidas=boletas_parciales,
-                advertencia_emision=advertencia,
+                boletas_emitidas=list(exc.boletas_emitidas),
+                advertencia_emision=str(exc) or _ADVERTENCIA_EMISION_GENERICA,
             )
-
-    def _extraer_boletas_de_error(self, error: Exception) -> list[BoletaEmitida]:
-        boletas_adjuntas: object = getattr(error, "boletas_emitidas", None)
-        if isinstance(boletas_adjuntas, list | tuple):
-            return [
-                boleta for boleta in boletas_adjuntas if isinstance(boleta, BoletaEmitida)
-            ]
-        return []
+        except ErrorDominio as exc:
+            return replace(
+                transaccion.resultado,
+                boletas_emitidas=[],
+                advertencia_emision=str(exc).strip() or _ADVERTENCIA_EMISION_GENERICA,
+            )
+        except Exception:
+            return replace(
+                transaccion.resultado,
+                boletas_emitidas=[],
+                advertencia_emision=_ADVERTENCIA_EMISION_GENERICA,
+            )
 
     def _construir_resultado(
         self,
