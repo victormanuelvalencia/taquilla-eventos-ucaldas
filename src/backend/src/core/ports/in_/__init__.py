@@ -15,6 +15,16 @@ from .crear_reserva_port import (
     CrearReservaPort,
     ReservaCreada,
 )
+from .emitir_y_entregar_boletas_port import (
+    BoletaEmitida,
+    EmisionBoletasParcialError,
+    EmitirYEntregarBoletasPort,
+)
+from .procesar_pago_port import (
+    ProcesarPagoComando,
+    ProcesarPagoPort,
+    ResultadoProcesoPago,
+)
 from .publicar_evento_port import (
     PublicarEventoComando,
     PublicarEventoPort,
@@ -32,6 +42,7 @@ from .registrar_evento_port import (
 __all__ = [
     "ActualizarLocalidadComando",
     "AgregarLocalidadComando",
+    "BoletaEmitida",
     "ConsultarCarteleraPort",
     "ConsultarDescuentoSIAComando",
     "ConsultarDescuentoSIAPort",
@@ -39,13 +50,18 @@ __all__ = [
     "CrearReservaPort",
     "EditarEventoBorradorComando",
     "EliminarLocalidadComando",
+    "EmisionBoletasParcialError",
+    "EmitirYEntregarBoletasPort",
     "EventoCartelera",
     "LocalidadDisponibilidad",
     "LocalidadEntrada",
+    "ProcesarPagoComando",
+    "ProcesarPagoPort",
     "PublicarEventoComando",
     "PublicarEventoPort",
     "RegistrarEventoComando",
     "RegistrarEventoPort",
     "ReservaCreada",
     "ResultadoDescuentoSIA",
+    "ResultadoProcesoPago",
 ]
