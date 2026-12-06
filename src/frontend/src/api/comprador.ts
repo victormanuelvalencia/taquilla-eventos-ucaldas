@@ -22,6 +22,38 @@ export interface FiltrosCartelera {
 
 export type EstadoReserva = "vigente" | "confirmada" | "vencida" | "anulada";
 
+export type EstadoPago = "pendiente" | "rechazado" | "aprobado" | "reembolsado";
+
+export interface BoletaEmitidaDto {
+  id: string;
+  codigo: string;
+  evento_id: string;
+  localidad_id: string;
+  reserva_id: string;
+  pago_id?: string | null;
+  comprador_documento: string;
+  precio_pagado_cop: number;
+  tiene_descuento_sia: boolean;
+  codigo_qr_contenido: string;
+  codigo_qr_imagen_base64: string;
+  codigo_qr_formato: string;
+  emitida_en: string;
+}
+
+export interface ResultadoProcesoPagoDto {
+  reserva_id: string;
+  reserva_estado: EstadoReserva;
+  expira_en: string;
+  monto_total_cop: number;
+  pago_id?: string | null;
+  pago_estado?: EstadoPago | null;
+  proveedor_pasarela?: string | null;
+  referencia_externa?: string | null;
+  mensaje: string;
+  boletas_emitidas: BoletaEmitidaDto[];
+  advertencia_emision?: string | null;
+}
+
 export interface CrearReservaPeticion {
   evento_id: string;
   localidad_id: string;
@@ -293,9 +325,29 @@ export function crearClienteComprador(baseUrl: string = obtenerUrlBaseApi()) {
         cuerpo: peticion,
       });
     },
+
+    procesarPagoReserva(reservaId: string): Promise<ResultadoProcesoPagoDto> {
+      return solicitarJson<ResultadoProcesoPagoDto>({
+        metodo: "POST",
+        ruta: `/reservas/${encodeURIComponent(reservaId)}/pagos`,
+      });
+    },
+
+    consultarEstadoPagoReserva(reservaId: string): Promise<ResultadoProcesoPagoDto> {
+      return solicitarJson<ResultadoProcesoPagoDto>({
+        metodo: "POST",
+        ruta: `/reservas/${encodeURIComponent(reservaId)}/pagos/consultar`,
+      });
+    },
   };
 }
 
 export const clienteComprador = crearClienteComprador();
 
-export const { listarCartelera, consultarEventoCartelera, crearReserva } = clienteComprador;
+export const {
+  listarCartelera,
+  consultarEventoCartelera,
+  crearReserva,
+  procesarPagoReserva,
+  consultarEstadoPagoReserva,
+} = clienteComprador;

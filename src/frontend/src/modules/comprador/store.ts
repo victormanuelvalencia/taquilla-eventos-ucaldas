@@ -9,6 +9,7 @@ import {
   type EstadoReserva,
   type EventoCarteleraDto,
   type ReservaCreadaDto,
+  type ResultadoProcesoPagoDto,
 } from "../../api/comprador";
 import {
   clienteDemoReloj,
@@ -178,6 +179,11 @@ export const useCompradorStore = defineStore("comprador", () => {
   const errorReserva = ref<string | null>(null);
   const erroresCamposReserva = ref<DetalleCampoErrorComprador[]>([]);
 
+  const resultadoPagoActual = ref<ResultadoProcesoPagoDto | null>(null);
+  const procesandoPago = ref(false);
+  const consultandoEstadoPago = ref(false);
+  const errorPago = ref<string | null>(null);
+
   const relojDemo = ref<EstadoRelojDemoDto | null>(null);
   const procesandoReloj = ref(false);
   const errorReloj = ref<string | null>(null);
@@ -195,15 +201,27 @@ export const useCompradorStore = defineStore("comprador", () => {
     erroresCamposReserva.value = [];
   }
 
+  function limpiarMensajesPago(): void {
+    errorPago.value = null;
+  }
+
+  function limpiarEstadoPago(): void {
+    resultadoPagoActual.value = null;
+    limpiarMensajesPago();
+  }
+
   function limpiarReservaActual(): void {
     reservaActual.value = null;
     limpiarMensajesReserva();
+    limpiarEstadoPago();
   }
 
   function prepararContextoEvento(eventoId: string): void {
     limpiarMensajesReserva();
+    limpiarMensajesPago();
     if (reservaActual.value && reservaActual.value.evento_id !== eventoId) {
       reservaActual.value = null;
+      resultadoPagoActual.value = null;
     }
   }
 
@@ -277,6 +295,7 @@ export const useCompradorStore = defineStore("comprador", () => {
   async function crearReserva(peticion: CrearReservaPeticion): Promise<ReservaCreadaDto | null> {
     creandoReserva.value = true;
     limpiarMensajesReserva();
+    limpiarEstadoPago();
 
     try {
       const creada = await clienteComprador.crearReserva(peticion);
@@ -295,6 +314,62 @@ export const useCompradorStore = defineStore("comprador", () => {
       return null;
     } finally {
       creandoReserva.value = false;
+    }
+  }
+
+  async function sincronizarTrasResultadoPago(
+    resultado: ResultadoProcesoPagoDto,
+  ): Promise<void> {
+    resultadoPagoActual.value = resultado;
+    if (reservaActual.value && reservaActual.value.id === resultado.reserva_id) {
+      reservaActual.value = {
+        ...reservaActual.value,
+        estado: resultado.reserva_estado,
+        expira_en: resultado.expira_en,
+      };
+      if (resultado.reserva_estado !== "vigente") {
+        await sincronizarDisponibilidadEventoSilenciosa(reservaActual.value.evento_id);
+      }
+    }
+  }
+
+  async function procesarPagoReserva(reservaId: string): Promise<ResultadoProcesoPagoDto | null> {
+    procesandoPago.value = true;
+    limpiarMensajesPago();
+
+    try {
+      const resultado = await clienteComprador.procesarPagoReserva(reservaId);
+      await sincronizarTrasResultadoPago(resultado);
+      return resultado;
+    } catch (causa) {
+      errorPago.value = extraerMensajeError(
+        causa,
+        "No fue posible procesar el pago de la reserva en este momento.",
+      );
+      return null;
+    } finally {
+      procesandoPago.value = false;
+    }
+  }
+
+  async function consultarEstadoPagoReserva(
+    reservaId: string,
+  ): Promise<ResultadoProcesoPagoDto | null> {
+    consultandoEstadoPago.value = true;
+    limpiarMensajesPago();
+
+    try {
+      const resultado = await clienteComprador.consultarEstadoPagoReserva(reservaId);
+      await sincronizarTrasResultadoPago(resultado);
+      return resultado;
+    } catch (causa) {
+      errorPago.value = extraerMensajeError(
+        causa,
+        "No fue posible consultar el estado del pago en este momento.",
+      );
+      return null;
+    } finally {
+      consultandoEstadoPago.value = false;
     }
   }
 
@@ -376,17 +451,25 @@ export const useCompradorStore = defineStore("comprador", () => {
     creandoReserva,
     errorReserva,
     erroresCamposReserva,
+    resultadoPagoActual,
+    procesandoPago,
+    consultandoEstadoPago,
+    errorPago,
     relojDemo,
     relojDemoDisponible,
     procesandoReloj,
     errorReloj,
     limpiarMensajesReserva,
+    limpiarMensajesPago,
+    limpiarEstadoPago,
     limpiarReservaActual,
     prepararContextoEvento,
     cargarCartelera,
     limpiarFiltrosYRecargar,
     consultarEventoDetalle,
     crearReserva,
+    procesarPagoReserva,
+    consultarEstadoPagoReserva,
     verificarRelojDemo,
     fijarRelojDemo,
     avanzarRelojDemo,

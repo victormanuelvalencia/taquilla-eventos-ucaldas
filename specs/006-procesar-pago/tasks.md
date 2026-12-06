@@ -32,7 +32,7 @@
       Depende de: CU-06-T03, CU-06-T04 *(requiere `AdaptadorWebComprador` y `RelojControlable` de `CU-04-T04`)*
       Alcance y calidad: Añade rutas públicas sin contraseña en `AdaptadorWebComprador` para procesar/reintentar pago (o confirmar `0 COP`) invocando `ProcesarPagoComando(reserva_id=reserva_id)` sin campos de simulación, y consultar/refrescar estado de pago `pendiente` con DTOs Pydantic (`advertencia_emision` opcional), fechas en `America/Bogota` y mapeo de errores a códigos HTTP claros (`404`, `409`, `422`, `502`/`503`). Compone `PASARELA_PAGO`, `RepositorioPagosPostgres`, `ProcesarPago` y el puente temporal de `EmitirYEntregarBoletasPort` (fuera de `core/` hasta integrar `CU-08`) en `bootstrap.py`; amplía `src/scripts/datos_demo.py` (reservas pagables, `0 COP`, con descuento SIA, rechazadas, pendientes, confirmadas, anuladas, reembolsadas y próximas al inicio del evento) y crea `src/scripts/validar_concurrencia_pagos.py` (`EAC-04`), documentando el uso en `README.md`.
 
-- [ ] CU-06-T06 Implementar flujo de pago, confirmación gratuita, reintento y consulta de estado en el `Módulo Web Comprador`
+- [X] CU-06-T06 Implementar flujo de pago, confirmación gratuita, reintento y consulta de estado en el `Módulo Web Comprador`
       Archivos: `src/frontend/src/api/comprador.ts`, `src/frontend/src/modules/comprador/store.ts`, `src/frontend/src/modules/comprador/components/ReservaConfirmadaPanel.vue`, `src/frontend/src/modules/comprador/components/PagoReservaPanel.vue`, `src/frontend/src/modules/comprador/views/EventoPublicoDetalleView.vue`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 19, 22, 23, 24, 25, 27, 28
       Depende de: CU-06-T05 *(requiere flujo de reserva de `CU-04-T05`)*
