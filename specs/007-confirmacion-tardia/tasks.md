@@ -2,7 +2,7 @@
 
 > **Referencia:** Descomposición de [`specs/007-confirmacion-tardia/spec.md`](spec.md) y [`specs/007-confirmacion-tardia/plan.md`](plan.md) para el issue padre **`#24` (`[CU-07] Procesar confirmación tardía de pago`)**. Organizada en **6 tareas** (≤ 4 h cada una, sin responsable asignado), ordenadas de adentro hacia afuera.
 
-- [ ] CU-07-T01 Reutilizar transiciones de `Reserva`, verificar `Pago` y agregar excepciones para confirmación tardía en el dominio
+- [X] CU-07-T01 Reutilizar transiciones de `Reserva`, verificar `Pago` y agregar excepciones para confirmación tardía en el dominio
       Issue padre: #24
       Archivos: `src/backend/src/core/domain/__init__.py`, `src/backend/src/core/domain/reserva.py` (verificación/reutilización), `src/backend/src/core/domain/pago.py`, `src/backend/src/core/domain/excepciones.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13
