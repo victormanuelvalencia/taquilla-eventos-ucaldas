@@ -26,7 +26,7 @@
       Depende de: CU-06-T02
       Alcance y calidad: Implementa `PasarelaSimuladaA` (`simulada_a`) y `PasarelaSimuladaB` (`simulada_b`) sobre el puerto `PasarelaPago` (`ADR-004`) con formatos de referencia externa y mapeos propios distintos entre sí, encapsulando toda la lógica de simulación dentro de los adaptadores mediante configuración externa (`PASARELA_PAGO`, `PASARELA_ESTADO_DEFECTO`, `PASARELA_SIMULAR_FALLA` y reglas configurables por documento/referencia/secuencia en `.env` y datos demo) para cubrir `aprobado`, `rechazado`, `pendiente`, falla técnica/timeout (`PasarelaPagoError`) y transiciones en `consultar_estado` con `0` cambios en `src/backend/src/core/` (`EAC-02`).
 
-- [ ] CU-06-T05 Exponer endpoints de pago en `AdaptadorWebComprador`, ensamblar `bootstrap.py` y ampliar datos demo
+- [X] CU-06-T05 Exponer endpoints de pago en `AdaptadorWebComprador`, ensamblar `bootstrap.py` y ampliar datos demo
       Archivos: `src/backend/src/adapters/in_/http/esquemas_comprador.py`, `src/backend/src/adapters/in_/http/errores_http.py`, `src/backend/src/adapters/in_/http/adaptador_web_comprador.py`, `src/backend/src/config/bootstrap.py`, `src/scripts/datos_demo.py`, `src/scripts/validar_concurrencia_pagos.py`, `README.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
       Depende de: CU-06-T03, CU-06-T04 *(requiere `AdaptadorWebComprador` y `RelojControlable` de `CU-04-T04`)*

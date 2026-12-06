@@ -1,4 +1,4 @@
-"""Adaptador de entrada HTTP (FastAPI) para el módulo Comprador (CU-03, CU-04, CU-05)."""
+"""Adaptador de entrada HTTP (FastAPI) para el módulo Comprador (CU-03 a CU-06)."""
 
 from datetime import date, datetime
 from typing import Annotated
@@ -6,12 +6,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Path, Query, status
 
-from ....core.ports.in_ import ConsultarCarteleraPort, CrearReservaPort
+from ....core.ports.in_ import ConsultarCarteleraPort, CrearReservaPort, ProcesarPagoPort
 from .errores_http import RESPUESTAS_ERROR_HTTP, RutaConMapeoErrores
 from .esquemas_comprador import (
     CrearReservaPeticion,
     EventoCarteleraRespuesta,
     ReservaCreadaRespuesta,
+    ResultadoProcesoPagoRespuesta,
+    construir_comando_procesar_pago,
     convertir_fecha_bogota_a_rango_utc,
 )
 
@@ -28,6 +30,7 @@ FechaCarteleraQuery = Annotated[
     ),
 ]
 EventoIdRuta = Annotated[UUID, Path(description="Identificador UUID del evento en cartelera.")]
+ReservaIdRuta = Annotated[UUID, Path(description="Identificador UUID de la reserva temporal.")]
 
 
 class AdaptadorWebComprador:
@@ -37,9 +40,11 @@ class AdaptadorWebComprador:
         self,
         consultar_cartelera: ConsultarCarteleraPort,
         crear_reserva: CrearReservaPort,
+        procesar_pago: ProcesarPagoPort,
     ) -> None:
         self._consultar_cartelera = consultar_cartelera
         self._crear_reserva = crear_reserva
+        self._procesar_pago = procesar_pago
         self.router = self._construir_router()
 
     def _construir_router(self) -> APIRouter:
@@ -100,6 +105,49 @@ class AdaptadorWebComprador:
                 ],
             },
         )
+        router.add_api_route(
+            "/reservas/{reserva_id}/pagos",
+            self.procesar_pago,
+            methods=["POST"],
+            response_model=ResultadoProcesoPagoRespuesta,
+            status_code=status.HTTP_200_OK,
+            summary="Procesar o reintentar pago de una reserva (o confirmar reserva de 0 COP)",
+            description=(
+                "Procesa el pago de una reserva vigente, reintenta tras pagos rechazados o "
+                "confirma directamente una reserva gratuita de 0 COP sin invocar la pasarela. "
+                "Bloquea nuevos intentos si existe un pago pendiente o aprobado."
+            ),
+            responses={
+                status.HTTP_400_BAD_REQUEST: RESPUESTAS_ERROR_HTTP[status.HTTP_400_BAD_REQUEST],
+                status.HTTP_404_NOT_FOUND: RESPUESTAS_ERROR_HTTP[status.HTTP_404_NOT_FOUND],
+                status.HTTP_409_CONFLICT: RESPUESTAS_ERROR_HTTP[status.HTTP_409_CONFLICT],
+                status.HTTP_422_UNPROCESSABLE_CONTENT: RESPUESTAS_ERROR_HTTP[
+                    status.HTTP_422_UNPROCESSABLE_CONTENT
+                ],
+                status.HTTP_502_BAD_GATEWAY: RESPUESTAS_ERROR_HTTP[status.HTTP_502_BAD_GATEWAY],
+            },
+        )
+        router.add_api_route(
+            "/reservas/{reserva_id}/pagos/consultar",
+            self.consultar_estado_pago,
+            methods=["POST"],
+            response_model=ResultadoProcesoPagoRespuesta,
+            status_code=status.HTTP_200_OK,
+            summary="Consultar y actualizar el estado de un pago pendiente",
+            description=(
+                "Consulta en la pasarela configurada el estado de un pago pendiente mientras la "
+                "reserva continúe vigente y el evento no haya iniciado."
+            ),
+            responses={
+                status.HTTP_400_BAD_REQUEST: RESPUESTAS_ERROR_HTTP[status.HTTP_400_BAD_REQUEST],
+                status.HTTP_404_NOT_FOUND: RESPUESTAS_ERROR_HTTP[status.HTTP_404_NOT_FOUND],
+                status.HTTP_409_CONFLICT: RESPUESTAS_ERROR_HTTP[status.HTTP_409_CONFLICT],
+                status.HTTP_422_UNPROCESSABLE_CONTENT: RESPUESTAS_ERROR_HTTP[
+                    status.HTTP_422_UNPROCESSABLE_CONTENT
+                ],
+                status.HTTP_502_BAD_GATEWAY: RESPUESTAS_ERROR_HTTP[status.HTTP_502_BAD_GATEWAY],
+            },
+        )
         return router
 
     def listar_cartelera(
@@ -130,13 +178,25 @@ class AdaptadorWebComprador:
         reserva = self._crear_reserva.crear_reserva(peticion.a_comando())
         return ReservaCreadaRespuesta.desde_proyeccion(reserva)
 
+    def procesar_pago(self, reserva_id: ReservaIdRuta) -> ResultadoProcesoPagoRespuesta:
+        """Procesa o reintenta el pago de una reserva vigente (o confirma una de 0 COP)."""
+        resultado = self._procesar_pago.procesar_pago(construir_comando_procesar_pago(reserva_id))
+        return ResultadoProcesoPagoRespuesta.desde_proyeccion(resultado)
+
+    def consultar_estado_pago(self, reserva_id: ReservaIdRuta) -> ResultadoProcesoPagoRespuesta:
+        """Consulta y refresca el estado de un pago pendiente mientras la reserva siga vigente."""
+        resultado = self._procesar_pago.consultar_estado_pago(reserva_id)
+        return ResultadoProcesoPagoRespuesta.desde_proyeccion(resultado)
+
 
 def crear_router_comprador(
     consultar_cartelera: ConsultarCarteleraPort,
     crear_reserva: CrearReservaPort,
+    procesar_pago: ProcesarPagoPort,
 ) -> APIRouter:
     """Construye y retorna el APIRouter FastAPI para el módulo Comprador."""
     return AdaptadorWebComprador(
         consultar_cartelera=consultar_cartelera,
         crear_reserva=crear_reserva,
+        procesar_pago=procesar_pago,
     ).router

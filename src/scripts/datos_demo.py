@@ -1,4 +1,4 @@
-"""Carga idempotente de datos semilla de demostración en PostgreSQL y perfiles SIA (CU-01 a CU-05)."""
+"""Carga idempotente de datos semilla de demostración en PostgreSQL y perfiles SIA (CU-01 a CU-06)."""
 
 import sys
 from dataclasses import dataclass
@@ -577,6 +577,44 @@ _EVENTOS_SEMILLA: Final[tuple[EventoSemilla, ...]] = (
             ),
         ),
     ),
+    EventoSemilla(
+        clave="evento:cu06-jornada-pagos",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Jornada Cultural de Pagos UCaldas",
+        fecha_hora_bogota=(2026, 12, 20, 19, 0),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:cu06-jornada-pagos:platea",
+                nombre="Platea",
+                aforo=100,
+                precio_cop=Decimal("45000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:cu06-jornada-pagos:entrada-libre",
+                nombre="Entrada libre",
+                aforo=100,
+                precio_cop=Decimal("0"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:cu06-cierre-inminente",
+        correo_organizador="bienestar@ucaldas.edu.co",
+        nombre="Concierto Cierre Inminente CU-06",
+        fecha_hora_bogota=(2026, 12, 15, 19, 0),
+        lugar="Sala Carlos Náder",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:cu06-cierre-inminente:platea",
+                nombre="Platea",
+                aforo=80,
+                precio_cop=Decimal("45000"),
+            ),
+        ),
+    ),
 )
 
 _COMPRADORES_SEMILLA: Final[tuple[CompradorSemilla, ...]] = (
@@ -1047,6 +1085,137 @@ _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
         aplico_descuento_sia=True,
         porcentaje_descuento_sia=Decimal("30"),
     ),
+    # Jornada Cultural de Pagos UCaldas y escenarios dedicados de CU-06
+    ReservaSemilla(
+        clave="reserva:cu06:vigente-pagable",
+        clave_evento="evento:cu06-jornada-pagos",
+        clave_localidad="localidad:cu06-jornada-pagos:platea",
+        comprador_documento="1053800001",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:vigente-gratuita",
+        clave_evento="evento:cu06-jornada-pagos",
+        clave_localidad="localidad:cu06-jornada-pagos:entrada-libre",
+        comprador_documento="1053800001",
+        cantidad=2,
+        monto_total_cop=Decimal("0"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:vigente-descuento-sia",
+        clave_evento="evento:cu06-jornada-pagos",
+        clave_localidad="localidad:cu06-jornada-pagos:platea",
+        comprador_documento="1053800101",
+        cantidad=2,
+        monto_total_cop=Decimal("67500"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+        aplico_descuento_sia=True,
+        porcentaje_descuento_sia=Decimal("50"),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:vigente-rechazada",
+        clave_evento="evento:cu06-jornada-pagos",
+        clave_localidad="localidad:cu06-jornada-pagos:platea",
+        comprador_documento="1053800001",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+        estado_pago="rechazado",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:vigente-pendiente",
+        clave_evento="evento:cu06-jornada-pagos",
+        clave_localidad="localidad:cu06-jornada-pagos:platea",
+        comprador_documento="1053800001",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+        estado_pago="pendiente",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:confirmada-aprobada",
+        clave_evento="evento:cu06-jornada-pagos",
+        clave_localidad="localidad:cu06-jornada-pagos:platea",
+        comprador_documento="1053800102",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 10, 13, 0),
+        expira_en_bogota=(2026, 12, 10, 13, 10),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("45000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:anulada",
+        clave_evento="evento:cu06-jornada-pagos",
+        clave_localidad="localidad:cu06-jornada-pagos:platea",
+        comprador_documento="1053800103",
+        cantidad=1,
+        monto_total_cop=Decimal("45000"),
+        estado="anulada",
+        creada_en_bogota=(2026, 12, 10, 13, 30),
+        expira_en_bogota=(2026, 12, 10, 13, 40),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:reembolsada",
+        clave_evento="evento:cu06-jornada-pagos",
+        clave_localidad="localidad:cu06-jornada-pagos:platea",
+        comprador_documento="1053800103",
+        cantidad=1,
+        monto_total_cop=Decimal("45000"),
+        estado="vencida",
+        creada_en_bogota=(2026, 12, 10, 13, 40),
+        expira_en_bogota=(2026, 12, 10, 13, 50),
+        estado_pago="reembolsado",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:proxima-inicio",
+        clave_evento="evento:cu06-cierre-inminente",
+        clave_localidad="localidad:cu06-cierre-inminente:platea",
+        comprador_documento="1053800001",
+        cantidad=1,
+        monto_total_cop=Decimal("45000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 15, 18, 54),
+        expira_en_bogota=(2026, 12, 15, 19, 4),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:proxima-inicio-pendiente",
+        clave_evento="evento:cu06-cierre-inminente",
+        clave_localidad="localidad:cu06-cierre-inminente:platea",
+        comprador_documento="1053800101",
+        cantidad=1,
+        monto_total_cop=Decimal("45000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 15, 18, 54),
+        expira_en_bogota=(2026, 12, 15, 19, 4),
+        estado_pago="pendiente",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu06:evento-cancelado",
+        clave_evento="evento:obra-teatro-clasico",
+        clave_localidad="localidad:obra-teatro-clasico:general",
+        comprador_documento="1053800001",
+        cantidad=1,
+        monto_total_cop=Decimal("25000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+    ),
 )
 
 _PERFILES_SIA_DEMO: Final[dict[str, EstadoVinculacionSIA]] = dict(VINCULACIONES_SIA_DEMO)
@@ -1317,6 +1486,26 @@ def main() -> None:
         f"total={resultado.perfiles_sia_disponibles} "
         "(1053800101=estudiante 50%, 1053800102=egresado 30%, 1053800103=estudiante+egresado 50%)."
     )
+    print("Reservas semilla de prueba para pagos (CU-06):")
+    for clave_cu06 in (
+        "reserva:cu06:vigente-pagable",
+        "reserva:cu06:vigente-gratuita",
+        "reserva:cu06:vigente-descuento-sia",
+        "reserva:cu06:vigente-rechazada",
+        "reserva:cu06:vigente-pendiente",
+        "reserva:cu06:confirmada-aprobada",
+        "reserva:cu06:anulada",
+        "reserva:cu06:reembolsada",
+        "reserva:cu06:proxima-inicio",
+        "reserva:cu06:proxima-inicio-pendiente",
+        "reserva:cu06:evento-cancelado",
+    ):
+        rid = _uuid_demo(clave_cu06)
+        extra = ""
+        if "pendiente" in clave_cu06:
+            pid = _uuid_demo(f"{clave_cu06}:pago")
+            extra = f" (ref=DEMO-REF-{pid.hex[:12].upper()})"
+        print(f"  - {clave_cu06}: id={rid}{extra}")
 
 
 if __name__ == "__main__":

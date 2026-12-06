@@ -43,13 +43,14 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 ├── src/scripts/
 │   ├── __init__.py                         Paquete de utilidades y carga de demostración
 │   ├── datos_demo.py                       Carga idempotente de organizadores, eventos, compradores, reservas, pagos y boletas semilla en PostgreSQL
+│   ├── validar_concurrencia_pagos.py       Demostración HTTP concurrente de 0% doble cobro y bloqueo de pagos pendientes (EAC-04)
 │   └── validar_concurrencia_reservas.py    Demostración HTTP concurrente de cero sobreventa y tope por comprador (EAC-01)
 ├── src/backend/
 │   ├── pyproject.toml                      Dependencias Python, import-linter, ruff y mypy
-│   ├── db/migrations/                      Migraciones SQL explícitas (001_esquema_inicial.sql a 003_cu04_compradores_indices.sql)
+│   ├── db/migrations/                      Migraciones SQL explícitas (001_esquema_inicial.sql a 005_cu07_bitacora_compensaciones.sql)
 │   └── src/
 │       ├── core/               Núcleo hexagonal puro (domain, ports, application — 0 dependencias externas)
-│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL, Reloj y SIASimulado; pasarelas/mensajería/QR en Iteración 2)
+│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL, Reloj, SIASimulado y pasarelas simuladas; mensajería/QR en Iteración 2)
 │       └── config/             Composition Root (bootstrap.py)
 └── src/frontend/                   Aplicación web Vue 3 + TypeScript + Vite (módulos Organizador, Comprador y reloj demo)
 ```
@@ -86,23 +87,27 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    - `CORS_ORIGINS` *(defecto `http://localhost:5173,http://127.0.0.1:5173`)*: orígenes permitidos para el frontend.
    - `RELOJ_MODO` *(defecto `sistema`)*: selecciona `RelojSistema` (`sistema`) o `RelojControlable` (`controlable`, habilitando `/api/demo/reloj` para pruebas temporales de `EAC-03`).
    - `SIA_PROVEEDOR` *(defecto `simulado`)* y `SIA_SIMULAR_FALLA` *(defecto `false`)*: seleccionan el adaptador `SIASimulado` (`ADR-004`, `CU-05`) y permiten simular indisponibilidad técnica del SIA con respaldo a tarifa general y advertencia explícita.
+   - `PASARELA_PAGO` *(defecto `simulada_a`)*: selecciona entre `PasarelaSimuladaA` (`simulada_a`) y `PasarelaSimuladaB` (`simulada_b`) sin editar el núcleo (`RT-02`, `EAC-02`, `ADR-004`).
+   - `PASARELA_ESTADO_DEFECTO` *(defecto `aprobado`)*, `PASARELA_SIMULAR_FALLA` *(defecto `false`)*, `PASARELA_ESTADO_CONSULTA`, `PASARELA_SECUENCIA_ESTADOS`, `PASARELA_REGLAS_DOCUMENTO` y `PASARELA_REGLAS_REFERENCIA`: controlan los resultados simulados (`aprobado`, `rechazado`, `pendiente`, `falla`) de la pasarela activa en pruebas funcionales.
    - `ENV_FILE` *(opcional)*: ruta explícita a un archivo `.env` alternativo.
 3. Levantar PostgreSQL 16 con Docker Compose (en el primer arranque aplica las migraciones de `src/backend/db/migrations/`):
    ```bash
    docker compose up -d postgres
    ```
-   Si el volumen ya existía, reaplicar las migraciones idempotentes (`001_esquema_inicial.sql`, `002_reservas_pagos_boletas.sql` y `003_cu04_compradores_indices.sql`):
+   Si el volumen ya existía, reaplicar las migraciones idempotentes (`001_esquema_inicial.sql` a `004_cu06_pagos_indices.sql`, y `005_cu07_bitacora_compensaciones.sql` si aplica):
    - Bash:
      ```bash
      docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < src/backend/db/migrations/001_esquema_inicial.sql
      docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < src/backend/db/migrations/002_reservas_pagos_boletas.sql
      docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < src/backend/db/migrations/003_cu04_compradores_indices.sql
+     docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas < src/backend/db/migrations/004_cu06_pagos_indices.sql
      ```
    - PowerShell:
      ```powershell
      Get-Content src\backend\db\migrations\001_esquema_inicial.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
      Get-Content src\backend\db\migrations\002_reservas_pagos_boletas.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
      Get-Content src\backend\db\migrations\003_cu04_compradores_indices.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
+     Get-Content src\backend\db\migrations\004_cu06_pagos_indices.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
      ```
 4. Crear el entorno virtual en `src/backend/`, activarlo e instalar las dependencias y herramientas estáticas (`fastapi`, `uvicorn`, `pydantic`, `psycopg`, `import-linter`, `ruff`, `mypy`) manteniendo el entorno activo para los pasos siguientes:
    ```bash
@@ -118,7 +123,7 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    python src/scripts/datos_demo.py
    ```
    *(También puede ejecutarse como módulo desde la raíz: `python -m scripts.datos_demo`.)*
-6. Iniciar el servidor backend FastAPI + Uvicorn (OpenAPI disponible en `http://localhost:8000/docs`, incluyendo la cartelera pública `/api/comprador/cartelera`, la creación de reservas temporales `POST /api/comprador/reservas` y, cuando `RELOJ_MODO=controlable`, el panel API `/api/demo/reloj`):
+6. Iniciar el servidor backend FastAPI + Uvicorn (OpenAPI disponible en `http://localhost:8000/docs`, incluyendo la cartelera pública `/api/comprador/cartelera`, creación de reservas temporales `POST /api/comprador/reservas`, procesamiento y consulta de pagos `POST /api/comprador/reservas/{reserva_id}/pagos` y `POST /api/comprador/reservas/{reserva_id}/pagos/consultar` y, cuando `RELOJ_MODO=controlable`, el panel API `/api/demo/reloj`):
    ```bash
    cd src/backend
    uvicorn src.config.bootstrap:crear_aplicacion --factory --host 0.0.0.0 --port 8000 --reload
@@ -130,11 +135,17 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    npm install
    npm run dev
    ```
-8. Ejecutar la validación HTTP concurrente de reservas temporales y descuento SIA (`EAC-01`, `ADR-002`) desde la raíz del repositorio (con PostgreSQL, el servidor backend en ejecución y el entorno virtual de `src/backend/` activo; dispara simultáneamente 10 solicitudes sobre los últimos 2 cupos disponibles verificando `0%` de sobreventa, 2 solicitudes concurrentes del mismo comprador verificando el tope acumulado de 4 boletas por evento y solicitudes concurrentes comprobando la unicidad del descuento institucional SIA):
-   ```bash
-   python src/scripts/validar_concurrencia_reservas.py
-   ```
-   *(Admite opciones como `--base-url http://127.0.0.1:8000`, `--solicitudes 10` y `--timeout 10.0`, o ejecución como módulo con `python -m scripts.validar_concurrencia_reservas`.)*
+8. Ejecutar las validaciones HTTP concurrentes (`EAC-01` y `EAC-04`, `ADR-002`, `ADR-005`) desde la raíz del repositorio (con PostgreSQL, el servidor backend en ejecución y el entorno virtual de `src/backend/` activo):
+   - Concurrencia de reservas temporales y unicidad SIA (`EAC-01`):
+     ```bash
+     python src/scripts/validar_concurrencia_reservas.py
+     ```
+     *(Dispara 10 solicitudes simultáneas sobre los últimos 2 cupos, 2 solicitudes concurrentes del mismo comprador para verificar el tope de 4 boletas y concurrencia SIA; admite `--base-url`, `--solicitudes` y `--timeout`, o `python -m src.scripts.validar_concurrencia_reservas`.)*
+   - Concurrencia de pagos, prevención de doble cobro y bloqueo de estado `pendiente` (`EAC-04`):
+     ```bash
+     python src/scripts/validar_concurrencia_pagos.py
+     ```
+     *(Dispara solicitudes paralelas sobre la misma reserva pagable, reserva con pago `pendiente` y reserva gratuita de `0 COP`; admite `--base-url`, `--solicitudes` y `--timeout`, o `python -m src.scripts.validar_concurrencia_pagos`.)*
 9. Verificar la regla de dependencia hexagonal y el análisis estático (`ADR-001`, `ADR-003`, `ADR-007`):
    - **Backend** (desde `src/backend/` con el entorno virtual activo):
      ```bash
