@@ -51,3 +51,14 @@ class RepositorioReservas(Protocol):
     def guardar_reserva(self, reserva: Reserva) -> None:
         """Persiste una nueva reserva dentro de la transacción activa."""
         ...
+
+    def obtener_reserva_para_actualizacion(
+        self,
+        reserva_id: UUID,
+    ) -> tuple[Reserva, Comprador] | None:
+        """Obtiene y bloquea pesimistamente la reserva y su comprador en la transacción activa."""
+        ...
+
+    def actualizar_reserva(self, reserva: Reserva) -> None:
+        """Persiste los cambios de estado de una reserva dentro de la transacción activa."""
+        ...
