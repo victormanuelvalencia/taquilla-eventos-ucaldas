@@ -59,34 +59,34 @@ Las 30 tareas corresponden 1:1 en orden secuencial con el `tasks.md` de cada esp
 |---|---|---|---|---:|
 | `[CU-06-T01]` Implementar máquina de estados de `Pago`, confirmación en `Reserva` y excepciones de pago en el dominio | `#61` | `006` T01 | `@Kippie01PW` | 1.00 h |
 | `[CU-06-T02]` Definir puertos puros de pago/pasarela/emisión e implementar caso de uso `ProcesarPago` con emisión post-*commit* | `#62` | `006` T02 | `@Kippie01PW` | 1.00 h |
-| `[CU-06-T03]` Crear migración de índices de pagos e implementar `RepositorioPagosPostgres` y actualización transaccional de reservas | `#63` | `006` T03 | `@JuaanJoH` | 1.00 h |
+| `[CU-06-T03]` Crear migración de índices de pagos e implementar `RepositorioPagosPostgres` y actualización transaccional de reservas | `#63` | `006` T03 | `@Kippie01PW` | 1.00 h |
 | `[CU-06-T04]` Implementar dos adaptadores intercambiables de `PasarelaPago` (`PasarelaSimuladaA` y `PasarelaSimuladaB`) | `#64` | `006` T04 | `@MaritaCostilla` | 1.00 h |
-| `[CU-06-T05]` Exponer endpoints de pago en `AdaptadorWebComprador`, ensamblar `bootstrap.py` y ampliar datos demo | `#65` | `006` T05 | `@JuaanJoH` | 1.00 h |
-| `[CU-06-T06]` Implementar flujo de pago, confirmación gratuita, reintento y consulta de estado en el `Módulo Web Comprador` | `#66` | `006` T06 | `@MaritaCostilla` | 1.00 h |
-| `[CU-06-T07]` Ejecutar validación funcional, de concurrencia (`EAC-04`), modificabilidad (`EAC-02`) y temporal (`EAC-03`) de `CU-06` | `#67` | `006` T07 | `@victormanuelvalencia` | 1.00 h |
+| `[CU-06-T05]` Exponer endpoints de pago en `AdaptadorWebComprador`, ensamblar `bootstrap.py` y ampliar datos demo | `#65` | `006` T05 | `@MaritaCostilla` | 1.00 h |
+| `[CU-06-T06]` Implementar flujo de pago, confirmación gratuita, reintento y consulta de estado en el `Módulo Web Comprador` | `#66` | `006` T06 | `@JuaanJoH` | 1.00 h |
+| `[CU-06-T07]` Ejecutar validación funcional, de concurrencia (`EAC-04`), modificabilidad (`EAC-02`) y temporal (`EAC-03`) de `CU-06` | `#67` | `006` T07 | `@uaanJoH` | 1.00 h |
 | `[CU-07-T01]` Reutilizar transiciones de `Reserva`, verificar `Pago` y agregar excepciones para confirmación tardía en el dominio | `Padre #24` | `007` T01 | `@Kippie01PW` | 1.00 h |
 | `[CU-07-T02]` Definir puertos e implementar caso de uso `ProcesarConfirmacionTardia` con idempotencia y compensación | `Padre #24` | `007` T02 | `@Kippie01PW` | 1.30 h |
-| `[CU-07-T03]` Crear migración `005_cu07_bitacora_compensaciones.sql` e implementar bloqueos deterministas y persistencia tardía | `Padre #24` | `007` T03 | `@JuaanJoH` | 1.30 h |
-| `[CU-07-T04]` Implementar `ReceptorConfirmacionPago`, reembolso idempotente en pasarelas simuladas, composición y scripts demo | `Padre #24` | `007` T04 | `@victormanuelvalencia` | 1.40 h |
+| `[CU-07-T03]` Crear migración `005_cu07_bitacora_compensaciones.sql` e implementar bloqueos deterministas y persistencia tardía | `Padre #24` | `007` T03 | `@Kippie01PW` | 1.30 h |
+| `[CU-07-T04]` Implementar `ReceptorConfirmacionPago`, reembolso idempotente en pasarelas simuladas, composición y scripts demo | `Padre #24` | `007` T04 | `@MaritaCostilla` | 1.40 h |
 | `[CU-07-T05]` Integrar reflejo de estado tardío y panel de demostración de compensación en el `Módulo Web Comprador` | `Padre #24` | `007` T05 | `@MaritaCostilla` | 1.30 h |
-| `[CU-07-T06]` Ejecutar validación funcional, de concurrencia (`EAC-01`), idempotencia/compensación (`EAC-04`) y temporal (`EAC-03`) de `CU-07` | `Padre #24` | `007` T06 | `@victormanuelvalencia` | 1.20 h |
-| `[CU-08-T01]` Implementar entidad `Boleta`, objeto de valor `CodigoQR` y excepciones de emisión en el dominio | `Padre #31` | `008` T01 | `@Kippie01PW` | 0.50 h |
-| `[CU-08-T02]` Definir puertos de seguridad/QR/mensajería e implementar caso de uso `EmitirYEntregarBoletas` | `Padre #31` | `008` T02 | `@Kippie01PW` | 1.00 h |
-| `[CU-08-T03]` Implementar `GeneradorCodigoCSPRNG`, `GeneradorQRLibreria` y persistencia de emisión en `RepositorioBoletasPostgres` | `Padre #31` | `008` T03 | `@JuaanJoH` | 0.50 h |
-| `[CU-08-T04]` Implementar `MensajeriaConsola` y `MensajeriaArchivo` intercambiables por `.env` y reemplazar puente en `bootstrap.py` | `Padre #31` | `008` T04 | `@MaritaCostilla` | 1.30 h |
-| `[CU-08-T05]` Implementar visualización y descarga inmediata de boletas con código QR en el `Módulo Web Comprador` | `Padre #31` | `008` T05 | `@MaritaCostilla` | 1.30 h |
-| `[CU-08-T06]` Ejecutar validación funcional, de seguridad QR (`EAC-05`), modificabilidad (`EAC-02`) y desempeño (`EAC-06`) de `CU-08` | `Padre #31` | `008` T06 | `@victormanuelvalencia` | 0.50 h |
-| `[CU-09-T01]` Actualizar firma de `Reserva.marcar_vencida(ahora: datetime)` y consolidar cierre de ventas en el dominio | `Padre #26` | `009` T01 | `@Kippie01PW` | 0.50 h |
-| `[CU-09-T02]` Definir `LiberarReservasYCerrarVentasPort`, extender `RepositorioReservas` e implementar caso de uso `LiberarReservasYCerrarVentas` | `Padre #26` | `009` T02 | `@JuaanJoH` | 1.00 h |
+| `[CU-07-T06]` Ejecutar validación funcional, de concurrencia (`EAC-01`), idempotencia/compensación (`EAC-04`) y temporal (`EAC-03`) de `CU-07` | `Padre #24` | `007` T06 | `@JuaanJoH` | 1.20 h |
+| `[CU-08-T01]` Implementar entidad `Boleta`, objeto de valor `CodigoQR` y excepciones de emisión en el dominio | `Padre #31` | `008` T01 | `@JuaanJoH` | 0.50 h |
+| `[CU-08-T02]` Definir puertos de seguridad/QR/mensajería e implementar caso de uso `EmitirYEntregarBoletas` | `Padre #31` | `008` T02 | `@victormanuelvalencia` | 1.00 h |
+| `[CU-08-T03]` Implementar `GeneradorCodigoCSPRNG`, `GeneradorQRLibreria` y persistencia de emisión en `RepositorioBoletasPostgres` | `Padre #31` | `008` T03 | `@victormanuelvalencia` | 0.50 h |
+| `[CU-08-T04]` Implementar `MensajeriaConsola` y `MensajeriaArchivo` intercambiables por `.env` y reemplazar puente en `bootstrap.py` | `Padre #31` | `008` T04 | `@Kippie01PW` | 1.30 h |
+| `[CU-08-T05]` Implementar visualización y descarga inmediata de boletas con código QR en el `Módulo Web Comprador` | `Padre #31` | `008` T05 | `@Kippie01PW` | 1.30 h |
+| `[CU-08-T06]` Ejecutar validación funcional, de seguridad QR (`EAC-05`), modificabilidad (`EAC-02`) y desempeño (`EAC-06`) de `CU-08` | `Padre #31` | `008` T06 | `@Kippie01PW` | 0.50 h |
+| `[CU-09-T01]` Actualizar firma de `Reserva.marcar_vencida(ahora: datetime)` y consolidar cierre de ventas en el dominio | `Padre #26` | `009` T01 | `@MaritaCostilla` | 0.50 h |
+| `[CU-09-T02]` Definir `LiberarReservasYCerrarVentasPort`, extender `RepositorioReservas` e implementar caso de uso `LiberarReservasYCerrarVentas` | `Padre #26` | `009` T02 | `@MaritaCostilla` | 1.00 h |
 | `[CU-09-T03]` Implementar expiración atómica con `FOR UPDATE SKIP LOCKED` en `RepositorioReservasPostgres` | `Padre #26` | `009` T03 | `@JuaanJoH` | 1.00 h |
-| `[CU-09-T04]` Implementar `PlanificadorExpiracion`, enlazar `al_cambiar_tiempo` en `bootstrap.py` y sincronizar `DemoRelojBar` / datos demo | `Padre #26` | `009` T04 | `@victormanuelvalencia` | 0.50 h |
+| `[CU-09-T04]` Implementar `PlanificadorExpiracion`, enlazar `al_cambiar_tiempo` en `bootstrap.py` y sincronizar `DemoRelojBar` / datos demo | `Padre #26` | `009` T04 | `@JuaanJoH` | 0.50 h |
 | `[CU-09-T05]` Ejecutar validación funcional y temporal determinista (`EAC-03`) de `CU-09` | `Padre #26` | `009` T05 | `@victormanuelvalencia` | 1.00 h |
-| `[CU-10-T01]` Implementar `Evento.cancelar()`, reutilizar `Reserva.anular()` y agregar excepciones de cancelación en el dominio | `Padre #27` | `010` T01 | `@Kippie01PW` | 1.00 h |
+| `[CU-10-T01]` Implementar `Evento.cancelar()`, reutilizar `Reserva.anular()` y agregar excepciones de cancelación en el dominio | `Padre #27` | `010` T01 | `@victormanuelvalencia` | 1.00 h |
 | `[CU-10-T02]` Definir `CancelarEventoPort`, extender puertos de salida e implementar caso de uso `CancelarEvento` | `Padre #27` | `010` T02 | `@JuaanJoH` | 1.00 h |
 | `[CU-10-T03]` Implementar persistencia transaccional de cancelación, anulación masiva y registro de compensación en PostgreSQL | `Padre #27` | `010` T03 | `@JuaanJoH` | 1.00 h |
-| `[CU-10-T04]` Exponer `POST /api/organizador/eventos/{evento_id}/cancelar` en `AdaptadorWebOrganizador`, ensamblar `bootstrap.py` y ampliar datos demo | `Padre #27` | `010` T04 | `@victormanuelvalencia` | 1.30 h |
+| `[CU-10-T04]` Exponer `POST /api/organizador/eventos/{evento_id}/cancelar` en `AdaptadorWebOrganizador`, ensamblar `bootstrap.py` y ampliar datos demo | `Padre #27` | `010` T04 | `@MaritaCostilla` | 1.30 h |
 | `[CU-10-T05]` Integrar acción de cancelación y resumen de compensaciones en el `Módulo Web Organizador` | `Padre #27` | `010` T05 | `@MaritaCostilla` | 1.00 h |
-| `[CU-10-T06]` Ejecutar validación funcional, de compensación (`EAC-04`) y modificabilidad (`EAC-02`) de `CU-10` | `Padre #27` | `010` T06 | `@victormanuelvalencia` | 1.00 h |
+| `[CU-10-T06]` Ejecutar validación funcional, de compensación (`EAC-04`) y modificabilidad (`EAC-02`) de `CU-10` | `Padre #27` | `010` T06 | `@JuaanJoH` | 1.00 h |
 
 ## Riesgos identificados
 
