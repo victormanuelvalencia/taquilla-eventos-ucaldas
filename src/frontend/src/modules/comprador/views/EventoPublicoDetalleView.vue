@@ -92,7 +92,14 @@ watch(
       v-if="reservaDelEvento"
       :reserva="reservaDelEvento"
       :instante-reloj-iso="store.relojDemo?.fecha_hora_utc ?? null"
+      :evento-fecha-hora-inicio="store.eventoActual?.fecha_hora_inicio ?? null"
+      :resultado-pago="store.resultadoPagoActual"
+      :procesando-pago="store.procesandoPago"
+      :consultando-estado-pago="store.consultandoEstadoPago"
+      :error-pago="store.errorPago"
       @cerrar="store.limpiarReservaActual()"
+      @pagar="store.procesarPagoReserva(reservaDelEvento.id)"
+      @consultar-estado-pago="store.consultarEstadoPagoReserva(reservaDelEvento.id)"
     />
 
     <section v-if="store.cargandoDetalle" class="tarjeta estado-mensaje">

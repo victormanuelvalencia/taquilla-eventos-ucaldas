@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import type { ReservaCreadaDto } from "../../../api/comprador";
+import type {
+  ReservaCreadaDto,
+  ResultadoProcesoPagoDto,
+} from "../../../api/comprador";
+import PagoReservaPanel from "./PagoReservaPanel.vue";
 import {
   etiquetaEstadoReserva,
   formatearDetalleDescuentoSia,
@@ -17,14 +21,26 @@ const props = withDefaults(
   defineProps<{
     reserva: ReservaCreadaDto;
     instanteRelojIso?: string | null;
+    eventoFechaHoraInicio?: string | null;
+    resultadoPago?: ResultadoProcesoPagoDto | null;
+    procesandoPago?: boolean;
+    consultandoEstadoPago?: boolean;
+    errorPago?: string | null;
   }>(),
   {
     instanteRelojIso: null,
+    eventoFechaHoraInicio: null,
+    resultadoPago: null,
+    procesandoPago: false,
+    consultandoEstadoPago: false,
+    errorPago: null,
   },
 );
 
 const emit = defineEmits<{
   cerrar: [];
+  pagar: [];
+  consultarEstadoPago: [];
 }>();
 
 const sigueVigenteSegunReloj = computed<boolean>(
@@ -169,6 +185,18 @@ const detalleDescuentoSia = computed<string>(() => formatearDetalleDescuentoSia(
         del evento ya refleja este apartado.
       </template>
     </p>
+
+    <PagoReservaPanel
+      :reserva="reserva"
+      :resultado-pago="resultadoPago"
+      :procesando-pago="procesandoPago"
+      :consultando-estado="consultandoEstadoPago"
+      :error-pago="errorPago"
+      :instante-reloj-iso="instanteRelojIso"
+      :evento-fecha-hora-inicio="eventoFechaHoraInicio"
+      @pagar="emit('pagar')"
+      @consultar-estado="emit('consultarEstadoPago')"
+    />
   </section>
 </template>
 
