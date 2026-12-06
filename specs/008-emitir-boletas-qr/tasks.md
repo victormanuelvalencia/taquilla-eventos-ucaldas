@@ -16,7 +16,7 @@
       Depende de: CU-08-T01, CU-06-T02
       Alcance y calidad: Reutiliza sin cambios el contrato `EmitirYEntregarBoletasPort.emitir_y_entregar(...) -> list[BoletaEmitida]` declarado en `specs/006-procesar-pago/plan.md` (sin modificar `ProcesarPago`), define `GeneradorCodigoSeguro`, `GeneradorQR`, `ServicioMensajeria` (`enviar_boletas`, `notificar_reembolso`, `notificar_cancelacion_evento`, `ServicioMensajeriaError`) y extiende `RepositorioBoletas`. Implementa `EmitirYEntregarBoletas` como nodo sumidero del DAG (`03-desarrollo.puml`): idempotencia por `reserva_id`, reparto del descuento SIA en `1` boleta, bucle `1..reserva.cantidad` (máx. `4`) con reintento ante colisión de unicidad, soporte `pago_id = None` para `0 COP` y manejo resiliente post-*commit* ante `ServicioMensajeriaError` sin revertir persistencia, propagando excepción controlada con las `boletas_emitidas` persistidas y el detalle de `advertencia_emision` (`DT-03`).
 
-- [ ] CU-08-T03 Implementar `GeneradorCodigoCSPRNG`, `GeneradorQRLibreria` y persistencia de emisión en `RepositorioBoletasPostgres`
+- [X] CU-08-T03 Implementar `GeneradorCodigoCSPRNG`, `GeneradorQRLibreria` y persistencia de emisión en `RepositorioBoletasPostgres`
       Issue padre: #31
       Archivos: `src/backend/pyproject.toml`, `src/backend/src/adapters/out/qr/__init__.py`, `src/backend/src/adapters/out/qr/generador_codigo_csprng.py`, `src/backend/src/adapters/out/qr/generador_qr_libreria.py`, `src/backend/src/adapters/out/persistence/repositorio_boletas_postgres.py`
       Escenarios: 1, 2, 3, 6, 7, 10, 12
