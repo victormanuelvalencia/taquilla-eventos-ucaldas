@@ -250,3 +250,26 @@ class PasarelaPagoError(ErrorDominio):
         ),
     ) -> None:
         super().__init__(mensaje)
+
+
+class PagoNoEncontradoError(RecursoNoEncontradoError):
+    """Se lanza cuando no existe un pago para el identificador o par proveedor/referencia dado."""
+
+    def __init__(
+        self,
+        mensaje: str = "El pago solicitado no existe.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class ErrorCompensacionReembolso(ErrorDominio):
+    """Se lanza cuando falla el reembolso automático y el error queda registrado para reintento."""
+
+    def __init__(
+        self,
+        mensaje: str = (
+            "No fue posible completar el reembolso automático en la pasarela de pago; "
+            "el intento fue registrado en la bitácora de compensación para reintento controlado."
+        ),
+    ) -> None:
+        super().__init__(mensaje)
