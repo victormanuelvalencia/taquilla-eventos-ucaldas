@@ -8,9 +8,14 @@ from typing import Final
 from uuid import UUID
 
 from .comprador import Comprador
-from .evento import Evento
+from .evento import EstadoEvento, Evento
 from .excepciones import (
     CantidadReservaInvalidaError,
+    EventoCanceladoError,
+    PagosCerradosEventoError,
+    ReservaAnuladaError,
+    ReservaVencidaError,
+    ReservaYaConfirmadaError,
     TransicionEstadoReservaInvalidaError,
     ValidacionDominioError,
 )
@@ -194,18 +199,39 @@ class Reserva:
         )
         return self.estado is EstadoReserva.vigente and self.expira_en > ahora_utc
 
+    def es_gratuita(self) -> bool:
+        """Indica si el monto total fijado en la reserva es exactamente 0 COP."""
+        return self.monto_total_cop == Decimal("0")
+
     def puede_iniciar_pago(self, ahora: datetime, evento: Evento) -> bool:
         """Indica si la reserva sigue vigente y el evento asociado permanece abierto para ventas."""
+        ahora_utc = self._validar_contexto_pago(ahora, evento)
+        return self.esta_vigente(ahora_utc) and evento.esta_abierto_para_ventas(ahora_utc)
+
+    def validar_para_pago(self, ahora: datetime, evento: Evento) -> None:
+        """Valida que la reserva y el evento permitan iniciar o reintentar un pago en este instante."""
+        ahora_utc = self._validar_contexto_pago(ahora, evento)
+        if evento.estado is EstadoEvento.cancelado:
+            raise EventoCanceladoError()
+        if self.estado is EstadoReserva.confirmada:
+            raise ReservaYaConfirmadaError()
+        if self.estado is EstadoReserva.anulada:
+            raise ReservaAnuladaError()
+        if self.estado is EstadoReserva.vencida or ahora_utc >= self.expira_en:
+            raise ReservaVencidaError()
+        if not evento.esta_abierto_para_ventas(ahora_utc):
+            raise PagosCerradosEventoError()
+
+    def _validar_contexto_pago(self, ahora: datetime, evento: Evento) -> datetime:
         evento_obj: object = evento
         if not isinstance(evento_obj, Evento):
             raise ValidacionDominioError("El evento proporcionado para validar la reserva no es válido.")
         if evento.id != self.evento_id:
             raise ValidacionDominioError("El evento proporcionado no corresponde a la reserva.")
-        ahora_utc = _validar_fecha_hora_utc(
+        return _validar_fecha_hora_utc(
             ahora,
             "La fecha y hora actual debe incluir zona horaria (UTC).",
         )
-        return self.esta_vigente(ahora_utc) and evento.esta_abierto_para_ventas(ahora_utc)
 
     def confirmar(self) -> None:
         """Transiciona la reserva de vigente a confirmada conservando intacta su expiración."""

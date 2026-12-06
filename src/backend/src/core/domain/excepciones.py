@@ -140,3 +140,113 @@ class LimiteBoletasCompradorError(ConflictoDominioError):
 
 class TransicionEstadoReservaInvalidaError(ConflictoDominioError):
     """Se lanza cuando se intenta una transición no permitida sobre el estado de una reserva."""
+
+
+class ReservaNoEncontradaError(RecursoNoEncontradoError):
+    """Se lanza cuando la reserva solicitada no existe."""
+
+    def __init__(
+        self,
+        mensaje: str = "La reserva solicitada no existe.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class ReservaVencidaError(ConflictoDominioError):
+    """Se lanza cuando se intenta pagar una reserva cuyo plazo de 10 minutos ya venció."""
+
+    def __init__(
+        self,
+        mensaje: str = "La reserva expiró al cumplirse su plazo de 10 minutos y no puede pagarse.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class ReservaAnuladaError(ConflictoDominioError):
+    """Se lanza cuando se intenta pagar una reserva que se encuentra en estado anulada."""
+
+    def __init__(
+        self,
+        mensaje: str = "La reserva está anulada y no admite pagos.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class ReservaYaConfirmadaError(ConflictoDominioError):
+    """Se lanza cuando se intenta pagar una reserva que ya fue pagada y confirmada."""
+
+    def __init__(
+        self,
+        mensaje: str = "La reserva ya fue pagada y confirmada.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class PagoPendienteEnCursoError(ConflictoDominioError):
+    """Se lanza al reintentar un cobro cuando la reserva ya tiene un pago pendiente."""
+
+    def __init__(
+        self,
+        mensaje: str = (
+            "La reserva ya tiene un pago en estado pendiente en curso y no permite nuevos intentos."
+        ),
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class PagoYaAprobadoError(ConflictoDominioError):
+    """Se lanza al intentar cobrar una reserva que ya posee un pago aprobado."""
+
+    def __init__(
+        self,
+        mensaje: str = "La reserva ya cuenta con un pago aprobado y no admite cobros adicionales.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class PagoReembolsadoError(ConflictoDominioError):
+    """Se lanza cuando se intenta pagar una reserva cuyo pago previo fue reembolsado."""
+
+    def __init__(
+        self,
+        mensaje: str = (
+            "La reserva no se encuentra vigente y su pago previo ya fue reembolsado."
+        ),
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class TransicionEstadoPagoInvalidaError(ConflictoDominioError):
+    """Se lanza cuando se intenta una transición no permitida en la máquina de estados de Pago."""
+
+
+class EventoCanceladoError(ConflictoDominioError):
+    """Se lanza cuando se intenta procesar un pago para un evento en estado cancelado."""
+
+    def __init__(
+        self,
+        mensaje: str = "El evento fue cancelado y no admite pagos.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class PagosCerradosEventoError(VentasCerradasEventoError):
+    """Se lanza cuando los pagos y ventas cerraron al alcanzar la hora de inicio del evento."""
+
+    def __init__(
+        self,
+        mensaje: str = "Los pagos y las ventas cerraron al iniciar el evento.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class PasarelaPagoError(ErrorDominio):
+    """Error técnico ante indisponibilidad, falla de comunicación o timeout de la pasarela."""
+
+    def __init__(
+        self,
+        mensaje: str = (
+            "No fue posible comunicarse con la pasarela de pago. Intenta nuevamente."
+        ),
+    ) -> None:
+        super().__init__(mensaje)
