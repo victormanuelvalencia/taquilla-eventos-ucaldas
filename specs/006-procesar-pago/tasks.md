@@ -38,7 +38,7 @@
       Depende de: CU-06-T05 *(requiere flujo de reserva de `CU-04-T05`)*
       Alcance y calidad: Agrega los clientes tipados en `comprador.ts` y extiende `store.ts` y `EventoPublicoDetalleView.vue` integrando `PagoReservaPanel.vue` desde `ReservaConfirmadaPanel.vue` sin contraseña ni controles de simulación acoplados al comando del núcleo: cobra exactamente `monto_total_cop`, ofrece confirmación directa sin pasarela para `0 COP`, permite pagar y reintentar tras `rechazado` conservando la expiración original, bloquea nuevos cobros en `pendiente` habilitando el botón de consulta/refresco de estado, muestra error controlado con reintento inmediato ante falla de pasarela, despliega confirmación/boletas o `advertencia_emision` si falla la entrega post-*commit*, y actualiza el estado ante avances en `DemoRelojBar.vue`.
 
-- [ ] CU-06-T07 Ejecutar validación funcional, de concurrencia (`EAC-04`), modificabilidad (`EAC-02`) y temporal (`EAC-03`) de `CU-06`
+- [X] CU-06-T07 Ejecutar validación funcional, de concurrencia (`EAC-04`), modificabilidad (`EAC-02`) y temporal (`EAC-03`) de `CU-06`
       Archivos: `specs/006-procesar-pago/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
       Depende de: CU-06-T06
