@@ -6,7 +6,7 @@ Sistema de boletería en línea para los eventos culturales de la Universidad de
 - **Curso:** Arquitectura de Soluciones de Software
 - **Docente:** Johnny Alexander Salazar Cardona
 - **Repositorio:** [victormanuelvalencia/taquilla-eventos-ucaldas](https://github.com/victormanuelvalencia/taquilla-eventos-ucaldas)
-- **Estado del proyecto:** Iteración 1 en curso — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`, con trazabilidad a vistas), contexto C4-1 (`docs/contexto.md`), vistas 4+1 completas (`docs/vistas/01-logica.md` a `04-fisica.md`), diagramas PlantUML y los 6 escenarios `+1` (`docs/diagramas/` y `docs/diagramas/secuencias/`), `docs/arquitectura.md`, `docs/USO_IA.md` y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentran implementados y validados de principio a fin `CU-01`, `CU-02` y `CU-03` (núcleo hexagonal, adaptadores HTTP/PostgreSQL/Reloj, módulos web de Organizador y Comprador en `src/frontend/`, migraciones `001`–`003`, `docker-compose.yml` y `src/scripts/datos_demo.py`), y `CU-04` está en curso (dominio, puertos, caso de uso `CrearReserva`, persistencia transaccional, endpoint `POST /api/comprador/reservas` en `AdaptadorWebComprador` y `src/scripts/validar_concurrencia_reservas.py`); el cierre de `CU-04` y la implementación/especificación de `CU-05` a `CU-10` avanzan conforme al plan de iteraciones.
+- **Estado del proyecto:** Cierre de Iteración 1 (`v0.1`) — Visión, drivers arquitectónicos, normas/roles TSPi, 7 ADRs (`Aceptado`, con trazabilidad a vistas), contexto C4-1 (`docs/contexto.md`), vistas 4+1 completas (`docs/vistas/01-logica.md` a `04-fisica.md`), diagramas PlantUML y los 6 escenarios `+1` (`docs/diagramas/` y `docs/diagramas/secuencias/`), `docs/arquitectura.md`, `docs/USO_IA.md`, actas de cierre de Iteración 1 (`docs/ceremonias/iteracion-01/`) y artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) de `CU-01` a `CU-06` documentados. En código fuente se encuentran implementados y validados de principio a fin `CU-01` a `CU-05` (núcleo hexagonal, adaptadores HTTP/PostgreSQL/Reloj/`SIASimulado`, módulos web de Organizador y Comprador en `src/frontend/`, migraciones `001`–`003`, `docker-compose.yml`, `src/scripts/datos_demo.py` y `src/scripts/validar_concurrencia_reservas.py`); la implementación de `CU-06` y la especificación/implementación de `CU-07` a `CU-10` se ejecutan en la Iteración 2.
 
 ## Propósito
 
@@ -49,7 +49,7 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 │   ├── db/migrations/                      Migraciones SQL explícitas (001_esquema_inicial.sql a 003_cu04_compradores_indices.sql)
 │   └── src/
 │       ├── core/               Núcleo hexagonal puro (domain, ports, application — 0 dependencias externas)
-│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL, Reloj; pasarelas/SIA/mensajería/QR en curso)
+│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL, Reloj y SIASimulado; pasarelas/mensajería/QR en Iteración 2)
 │       └── config/             Composition Root (bootstrap.py)
 └── src/frontend/                   Aplicación web Vue 3 + TypeScript + Vite (módulos Organizador, Comprador y reloj demo)
 ```
@@ -85,6 +85,7 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    - `BACKEND_HOST` *(defecto `0.0.0.0`)* y `BACKEND_PORT` *(defecto `8000`)*.
    - `CORS_ORIGINS` *(defecto `http://localhost:5173,http://127.0.0.1:5173`)*: orígenes permitidos para el frontend.
    - `RELOJ_MODO` *(defecto `sistema`)*: selecciona `RelojSistema` (`sistema`) o `RelojControlable` (`controlable`, habilitando `/api/demo/reloj` para pruebas temporales de `EAC-03`).
+   - `SIA_PROVEEDOR` *(defecto `simulado`)* y `SIA_SIMULAR_FALLA` *(defecto `false`)*: seleccionan el adaptador `SIASimulado` (`ADR-004`, `CU-05`) y permiten simular indisponibilidad técnica del SIA con respaldo a tarifa general y advertencia explícita.
    - `ENV_FILE` *(opcional)*: ruta explícita a un archivo `.env` alternativo.
 3. Levantar PostgreSQL 16 con Docker Compose (en el primer arranque aplica las migraciones de `src/backend/db/migrations/`):
    ```bash
@@ -129,7 +130,7 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    npm install
    npm run dev
    ```
-8. Ejecutar la validación HTTP concurrente de reservas temporales (`EAC-01`, `ADR-002`) desde la raíz del repositorio (con PostgreSQL, el servidor backend en ejecución y el entorno virtual de `src/backend/` activo; dispara simultáneamente 10 solicitudes sobre los últimos 2 cupos disponibles verificando `0%` de sobreventa y 2 solicitudes concurrentes del mismo comprador verificando el tope acumulado de 4 boletas por evento):
+8. Ejecutar la validación HTTP concurrente de reservas temporales y descuento SIA (`EAC-01`, `ADR-002`) desde la raíz del repositorio (con PostgreSQL, el servidor backend en ejecución y el entorno virtual de `src/backend/` activo; dispara simultáneamente 10 solicitudes sobre los últimos 2 cupos disponibles verificando `0%` de sobreventa, 2 solicitudes concurrentes del mismo comprador verificando el tope acumulado de 4 boletas por evento y solicitudes concurrentes comprobando la unicidad del descuento institucional SIA):
    ```bash
    python src/scripts/validar_concurrencia_reservas.py
    ```
@@ -148,7 +149,7 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
      npm run typecheck
      npm run build
      ```
-   En esta etapa están implementados y validados `CU-01` a `CU-03` (`bootstrap.py`, `src/scripts/datos_demo.py`, módulos web de Organizador y Comprador, y `Reloj`), y `CU-04` cuenta con dominio, puertos, caso de uso `CrearReserva`, persistencia transaccional, endpoint `POST /api/comprador/reservas` y validación concurrente (`src/scripts/validar_concurrencia_reservas.py`), restando el formulario de reserva en `src/frontend/` (`CU-04-T05`) y su validación integral (`CU-04-T06`); los adaptadores configurables restantes (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR`, `SIA_PROVEEDOR`) llegan a partir de `CU-05`–`CU-06`.
+   Al cierre de la Iteración 1 (`v0.1`) se encuentran implementados y validados de extremo a extremo `CU-01` a `CU-05` (`bootstrap.py`, `src/scripts/datos_demo.py`, módulos web de Organizador y Comprador, puerto `Reloj`, `SIASimulado` y validación concurrente en `src/scripts/validar_concurrencia_reservas.py`); los adaptadores configurables restantes (`PASARELA_PAGO`, `MENSAJERIA_PROVEEDOR` y generación QR) se incorporan en `CU-06` a `CU-10` durante la Iteración 2.
 
 > El gerente de soporte mantiene esta sección al día cada vez que cambia el entorno.
 
