@@ -1,10 +1,12 @@
-"""Adaptador PostgreSQL del puerto de salida RepositorioReservas."""
+"""Adaptador PostgreSQL de los puertos RepositorioReservas y RepositorioReservasPago."""
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final, LiteralString
 from uuid import UUID
 
 from psycopg import errors as pg_errors
+from psycopg.rows import DictRow
 
 from ....core.domain import (
     CantidadReservaInvalidaError,
@@ -12,15 +14,17 @@ from ....core.domain import (
     ConflictoDominioError,
     DatosCompradorInvalidosError,
     ErrorDominio,
+    EstadoReserva,
     EventoNoDisponibleParaReservaError,
     LocalidadNoPerteneceAEventoError,
     Reserva,
+    ReservaNoEncontradaError,
     ValidacionDominioError,
 )
 from .conexion import ConexionPostgres
 
 if TYPE_CHECKING:
-    from ....core.ports.out import RepositorioReservas
+    from ....core.ports.out import RepositorioReservas, RepositorioReservasPago
 
 _SQL_CONTAR_CUPOS_VIGENTES_POR_LOCALIDAD: Final[LiteralString] = """
     SELECT
@@ -92,6 +96,34 @@ _SQL_INSERTAR_RESERVA: Final[LiteralString] = """
         expira_en
     )
     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+"""
+
+_SQL_BLOQUEAR_RESERVA_CON_COMPRADOR: Final[LiteralString] = """
+    SELECT
+        r.id AS reserva_id,
+        r.evento_id,
+        r.localidad_id,
+        r.comprador_documento,
+        r.cantidad,
+        r.monto_total_cop,
+        r.aplico_descuento_sia,
+        r.porcentaje_descuento_sia,
+        r.estado AS reserva_estado,
+        r.creada_en,
+        r.expira_en,
+        c.documento AS comprador_doc,
+        c.correo AS comprador_correo,
+        c.celular AS comprador_celular
+    FROM reservas AS r
+    INNER JOIN compradores AS c ON c.documento = r.comprador_documento
+    WHERE r.id = %s
+    FOR UPDATE OF r
+"""
+
+_SQL_ACTUALIZAR_ESTADO_RESERVA: Final[LiteralString] = """
+    UPDATE reservas
+    SET estado = %s
+    WHERE id = %s
 """
 
 _ERRORES_POR_RESTRICCION: Final[dict[str, tuple[type[ErrorDominio], str]]] = {
@@ -310,6 +342,43 @@ class RepositorioReservasPostgres:
                 "Los datos de la reserva tienen un formato o rango no soportado."
             ) from exc
 
+    def obtener_reserva_para_actualizacion(
+        self,
+        reserva_id: UUID,
+    ) -> tuple[Reserva, Comprador] | None:
+        """Obtiene y bloquea pesimistamente la reserva junto con su comprador en la transacción activa."""
+        _validar_uuid(reserva_id, "la reserva")
+        conn = self._conexion.requerir_transaccion_activa()
+        fila = conn.execute(_SQL_BLOQUEAR_RESERVA_CON_COMPRADOR, (reserva_id,)).fetchone()
+        if fila is None:
+            return None
+        return _mapear_reserva_y_comprador(fila)
+
+    def actualizar_reserva(self, reserva: Reserva) -> None:
+        """Persiste los cambios de estado de una reserva dentro de la transacción activa."""
+        candidato: object = reserva
+        if not isinstance(candidato, Reserva):
+            raise ValidacionDominioError("La reserva proporcionada no es válida.")
+
+        conn = self._conexion.requerir_transaccion_activa()
+        try:
+            resultado = conn.execute(
+                _SQL_ACTUALIZAR_ESTADO_RESERVA,
+                (
+                    reserva.estado.value,
+                    reserva.id,
+                ),
+            )
+        except pg_errors.IntegrityError as exc:
+            raise _traducir_error_integridad(exc) from exc
+        except pg_errors.DataError as exc:
+            raise ValidacionDominioError(
+                "Los datos de la reserva tienen un formato o rango no soportado."
+            ) from exc
+
+        if resultado.rowcount != 1:
+            raise ReservaNoEncontradaError()
+
 
 def _validar_uuid(valor: UUID, nombre_campo: str) -> None:
     candidato: object = valor
@@ -326,12 +395,90 @@ def _asegurar_utc_estricto(
     return instante.astimezone(timezone.utc)
 
 
-def _mapear_comprador(fila: dict[str, Any]) -> Comprador:
+def _mapear_comprador(fila: DictRow) -> Comprador:
     return Comprador(
         documento=str(fila["documento"]),
         correo=str(fila["correo"]),
         celular=str(fila["celular"]),
     )
+
+
+def _asegurar_utc_almacenado(valor: Any, mensaje_error: str) -> datetime:
+    if not isinstance(valor, datetime):
+        raise ValidacionDominioError(mensaje_error)
+    if valor.tzinfo is None or valor.utcoffset() is None:
+        return valor.replace(tzinfo=timezone.utc)
+    return valor.astimezone(timezone.utc)
+
+
+def _a_uuid(valor: Any) -> UUID:
+    if isinstance(valor, UUID):
+        return valor
+    return UUID(str(valor))
+
+
+def _a_entero(valor: Any) -> int:
+    if isinstance(valor, bool):
+        raise ValidacionDominioError("El valor numérico entero recuperado no es válido.")
+    if isinstance(valor, int):
+        return valor
+    return int(valor)
+
+
+def _a_booleano(valor: Any) -> bool:
+    if isinstance(valor, bool):
+        return valor
+    raise ValidacionDominioError("El valor booleano recuperado de la reserva no es válido.")
+
+
+def _a_decimal(valor: Any) -> Decimal:
+    if isinstance(valor, Decimal):
+        return valor
+    return Decimal(str(valor))
+
+
+def _a_porcentaje_decimal(valor: Any) -> Decimal:
+    dec = _a_decimal(valor)
+    if dec == 0:
+        return Decimal("0")
+    if dec == dec.to_integral_value():
+        return dec.quantize(Decimal("1"))
+    return dec
+
+
+def _a_estado_reserva(valor: Any) -> EstadoReserva:
+    try:
+        return EstadoReserva(str(valor))
+    except ValueError as exc:
+        raise ValidacionDominioError("El estado de la reserva almacenada no es válido.") from exc
+
+
+def _mapear_reserva_y_comprador(fila: DictRow) -> tuple[Reserva, Comprador]:
+    reserva = Reserva(
+        id=_a_uuid(fila["reserva_id"]),
+        evento_id=_a_uuid(fila["evento_id"]),
+        localidad_id=_a_uuid(fila["localidad_id"]),
+        comprador_documento=str(fila["comprador_documento"]),
+        cantidad=_a_entero(fila["cantidad"]),
+        monto_total_cop=_a_decimal(fila["monto_total_cop"]),
+        aplico_descuento_sia=_a_booleano(fila["aplico_descuento_sia"]),
+        porcentaje_descuento_sia=_a_porcentaje_decimal(fila["porcentaje_descuento_sia"]),
+        estado=_a_estado_reserva(fila["reserva_estado"]),
+        creada_en=_asegurar_utc_almacenado(
+            fila["creada_en"],
+            "La fecha de creación de la reserva almacenada no es válida.",
+        ),
+        expira_en=_asegurar_utc_almacenado(
+            fila["expira_en"],
+            "La fecha de expiración de la reserva almacenada no es válida.",
+        ),
+    )
+    comprador = Comprador(
+        documento=str(fila["comprador_doc"]),
+        correo=str(fila["comprador_correo"]),
+        celular=str(fila["comprador_celular"]),
+    )
+    return reserva, comprador
 
 
 def _traducir_error_integridad(exc: pg_errors.IntegrityError) -> ErrorDominio:
@@ -353,4 +500,7 @@ def _traducir_error_integridad(exc: pg_errors.IntegrityError) -> ErrorDominio:
 if TYPE_CHECKING:
 
     def _verificar_puerto(repo: RepositorioReservasPostgres) -> RepositorioReservas:
+        return repo
+
+    def _verificar_puerto_pago(repo: RepositorioReservasPostgres) -> RepositorioReservasPago:
         return repo
