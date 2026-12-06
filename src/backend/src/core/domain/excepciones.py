@@ -273,3 +273,49 @@ class ErrorCompensacionReembolso(ErrorDominio):
         ),
     ) -> None:
         super().__init__(mensaje)
+
+
+class ReservaNoConfirmadaParaEmisionError(ConflictoDominioError):
+    """Se lanza al intentar emitir boletas para una reserva cuyo estado no es confirmada."""
+
+    def __init__(
+        self,
+        mensaje: str = "Solo se pueden emitir boletas para una reserva en estado 'confirmada'.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class PagoNoAprobadoParaEmisionError(ConflictoDominioError):
+    """Se lanza al emitir boletas de una reserva con monto > 0 COP sin pago aprobado."""
+
+    def __init__(
+        self,
+        mensaje: str = (
+            "La reserva confirmada con monto mayor a 0 COP requiere un pago aprobado "
+            "para emitir boletas."
+        ),
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class ColisionCodigoBoletaError(ConflictoDominioError):
+    """Se lanza cuando el código único generado para una boleta ya existe en persistencia."""
+
+    def __init__(
+        self,
+        mensaje: str = "El código único generado para la boleta ya se encuentra registrado.",
+    ) -> None:
+        super().__init__(mensaje)
+
+
+class ReintentosCodigoBoletaAgotadosError(ErrorDominio):
+    """Se lanza cuando se agotan los reintentos de generación de código único tras colisiones."""
+
+    def __init__(
+        self,
+        mensaje: str = (
+            "No fue posible generar un código único para la boleta tras agotar los reintentos "
+            "permitidos."
+        ),
+    ) -> None:
+        super().__init__(mensaje)

@@ -1,5 +1,7 @@
 """Entidades, enumeraciones y excepciones del dominio de Taquilla Eventos UCaldas."""
 
+from .boleta import MAX_LONGITUD_CODIGO_BOLETA, Boleta
+from .codigo_qr import FORMATOS_QR_PERMITIDOS, CodigoQR
 from .comprador import Comprador
 from .estado_vinculacion_sia import (
     PORCENTAJE_DESCUENTO_EGRESADO,
@@ -10,6 +12,7 @@ from .estado_vinculacion_sia import (
 from .evento import EstadoEvento, Evento
 from .excepciones import (
     CantidadReservaInvalidaError,
+    ColisionCodigoBoletaError,
     ConflictoDominioError,
     CupoInsuficienteError,
     DatosCompradorInvalidosError,
@@ -29,6 +32,7 @@ from .excepciones import (
     LocalidadNoPerteneceAEventoError,
     NombreLocalidadDuplicadoError,
     OrganizadorNoEncontradoError,
+    PagoNoAprobadoParaEmisionError,
     PagoNoEncontradoError,
     PagoPendienteEnCursoError,
     PagoReembolsadoError,
@@ -36,7 +40,9 @@ from .excepciones import (
     PagoYaAprobadoError,
     PasarelaPagoError,
     RecursoNoEncontradoError,
+    ReintentosCodigoBoletaAgotadosError,
     ReservaAnuladaError,
+    ReservaNoConfirmadaParaEmisionError,
     ReservaNoEncontradaError,
     ReservaVencidaError,
     ReservaYaConfirmadaError,
@@ -59,15 +65,20 @@ from .reserva import (
 )
 
 __all__ = [
+    "FORMATOS_QR_PERMITIDOS",
     "MAX_BOLETAS_COMPRADOR_EVENTO",
     "MAX_BOLETAS_POR_RESERVA",
+    "MAX_LONGITUD_CODIGO_BOLETA",
     "MIN_BOLETAS_POR_RESERVA",
     "MINUTOS_VIGENCIA_RESERVA",
     "PLAZO_VIGENCIA_RESERVA",
     "PORCENTAJE_DESCUENTO_EGRESADO",
     "PORCENTAJE_DESCUENTO_ESTUDIANTE",
     "PORCENTAJE_DESCUENTO_PUBLICO_GENERAL",
+    "Boleta",
     "CantidadReservaInvalidaError",
+    "CodigoQR",
+    "ColisionCodigoBoletaError",
     "Comprador",
     "ConflictoDominioError",
     "CupoInsuficienteError",
@@ -96,6 +107,7 @@ __all__ = [
     "Organizador",
     "OrganizadorNoEncontradoError",
     "Pago",
+    "PagoNoAprobadoParaEmisionError",
     "PagoNoEncontradoError",
     "PagoPendienteEnCursoError",
     "PagoReembolsadoError",
@@ -103,8 +115,10 @@ __all__ = [
     "PagosCerradosEventoError",
     "PasarelaPagoError",
     "RecursoNoEncontradoError",
+    "ReintentosCodigoBoletaAgotadosError",
     "Reserva",
     "ReservaAnuladaError",
+    "ReservaNoConfirmadaParaEmisionError",
     "ReservaNoEncontradaError",
     "ReservaVencidaError",
     "ReservaYaConfirmadaError",

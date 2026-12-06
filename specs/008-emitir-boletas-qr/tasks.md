@@ -2,7 +2,7 @@
 
 > **Referencia:** Descomposición de [`specs/008-emitir-boletas-qr/spec.md`](spec.md) y [`specs/008-emitir-boletas-qr/plan.md`](plan.md) para el issue padre **`#31` (`[CU-08] Emitir y entregar boletas con código QR`)**. Organizada en **6 tareas** (≤ 4 h cada una, sin responsable asignado), ordenadas de adentro hacia afuera.
 
-- [ ] CU-08-T01 Implementar entidad `Boleta`, objeto de valor `CodigoQR` y excepciones de emisión en el dominio
+- [X] CU-08-T01 Implementar entidad `Boleta`, objeto de valor `CodigoQR` y excepciones de emisión en el dominio
       Issue padre: #31
       Archivos: `src/backend/src/core/domain/__init__.py`, `src/backend/src/core/domain/boleta.py`, `src/backend/src/core/domain/codigo_qr.py`, `src/backend/src/core/domain/excepciones.py`
       Escenarios: 1, 2, 3, 4, 5, 10
