@@ -9,7 +9,7 @@
       Depende de: CU-06-T01
       Alcance y calidad: Reutiliza explícitamente los métodos ya existentes en `Reserva` (`src/backend/src/core/domain/reserva.py`: `reactivar_y_confirmar()`, junto con `marcar_vencida()` sin parámetro `ahora` y `anular()`), verifica en `Pago` las transiciones `pendiente -> aprobado` y `pendiente -> reembolsado` (`ADR-005`) e incorpora las excepciones puras `PagoNoEncontradoError` y `ErrorCompensacionReembolso` en Python 3.12+ stdlib pura sin reloj físico (`import-linter`, `ruff TID251`, `mypy --strict`).
 
-- [ ] CU-07-T02 Definir puertos e implementar caso de uso `ProcesarConfirmacionTardia` con idempotencia y compensación
+- [X] CU-07-T02 Definir puertos e implementar caso de uso `ProcesarConfirmacionTardia` con idempotencia y compensación
       Issue padre: #24
       Archivos: `src/backend/src/core/ports/in_/__init__.py`, `src/backend/src/core/ports/in_/procesar_confirmacion_tardia_port.py`, `src/backend/src/core/ports/out/__init__.py`, `src/backend/src/core/ports/out/repositorio_pagos.py`, `src/backend/src/core/ports/out/pasarela_pago.py`, `src/backend/src/core/ports/out/servicio_mensajeria.py`, `src/backend/src/core/application/__init__.py`, `src/backend/src/core/application/procesar_confirmacion_tardia.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17

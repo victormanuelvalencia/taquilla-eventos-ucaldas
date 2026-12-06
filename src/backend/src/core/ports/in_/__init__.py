@@ -20,6 +20,12 @@ from .emitir_y_entregar_boletas_port import (
     EmisionBoletasParcialError,
     EmitirYEntregarBoletasPort,
 )
+from .procesar_confirmacion_tardia_port import (
+    AccionConfirmacionTardia,
+    ConfirmacionTardiaComando,
+    ProcesarConfirmacionTardiaPort,
+    ResultadoConfirmacionTardia,
+)
 from .procesar_pago_port import (
     ProcesarPagoComando,
     ProcesarPagoPort,
@@ -40,9 +46,11 @@ from .registrar_evento_port import (
 )
 
 __all__ = [
+    "AccionConfirmacionTardia",
     "ActualizarLocalidadComando",
     "AgregarLocalidadComando",
     "BoletaEmitida",
+    "ConfirmacionTardiaComando",
     "ConsultarCarteleraPort",
     "ConsultarDescuentoSIAComando",
     "ConsultarDescuentoSIAPort",
@@ -55,6 +63,7 @@ __all__ = [
     "EventoCartelera",
     "LocalidadDisponibilidad",
     "LocalidadEntrada",
+    "ProcesarConfirmacionTardiaPort",
     "ProcesarPagoComando",
     "ProcesarPagoPort",
     "PublicarEventoComando",
@@ -62,6 +71,7 @@ __all__ = [
     "RegistrarEventoComando",
     "RegistrarEventoPort",
     "ReservaCreada",
+    "ResultadoConfirmacionTardia",
     "ResultadoDescuentoSIA",
     "ResultadoProcesoPago",
 ]
