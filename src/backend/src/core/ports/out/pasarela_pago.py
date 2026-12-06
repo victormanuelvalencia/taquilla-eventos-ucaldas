@@ -54,9 +54,18 @@ class PasarelaPago(Protocol):
         ...
 
 
+class RegistroPasarelasPago(Protocol):
+    """Puerto de salida para resolver la pasarela original por proveedor registrado (ADR-004)."""
+
+    def obtener_pasarela(self, proveedor_pasarela: str) -> PasarelaPago:
+        """Retorna la pasarela correspondiente al identificador del proveedor o lanza PasarelaPagoError."""
+        ...
+
+
 __all__ = [
     "PasarelaPago",
     "PasarelaPagoError",
+    "RegistroPasarelasPago",
     "ResultadoPago",
     "SolicitudCobro",
 ]
