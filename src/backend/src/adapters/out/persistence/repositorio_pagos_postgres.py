@@ -1,9 +1,9 @@
-"""Adaptador PostgreSQL del puerto de salida RepositorioPagos."""
+"""Adaptadores PostgreSQL de pagos y bitácora de compensaciones (CU-06 / CU-07 / CU-10)."""
 
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final, LiteralString
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from psycopg import errors as pg_errors
 from psycopg.rows import DictRow
@@ -12,16 +12,23 @@ from ....core.domain import (
     ConflictoDominioError,
     ErrorDominio,
     EstadoPago,
+    EventoNoEncontradoError,
     Pago,
+    PagoNoEncontradoError,
     PagoPendienteEnCursoError,
     PagoYaAprobadoError,
     ReservaNoEncontradaError,
     ValidacionDominioError,
 )
+from ....core.ports.out import FallaCompensacion
 from .conexion import ConexionPostgres
 
 if TYPE_CHECKING:
-    from ....core.ports.out import RepositorioPagos
+    from ....core.ports.out import (
+        RegistroBitacoraCompensacion,
+        RepositorioPagos,
+        RepositorioPagosConfirmacionTardia,
+    )
 
 _COLUMNAS_PAGO: Final[LiteralString] = """
     id,
@@ -91,6 +98,41 @@ _SQL_ACTUALIZAR_PAGO: Final[LiteralString] = """
       AND reserva_id = %s
 """
 
+_SQL_OBTENER_PAGO_POR_PROVEEDOR_Y_REFERENCIA: Final[LiteralString] = (
+    "SELECT "
+    + _COLUMNAS_PAGO
+    + """
+    FROM pagos
+    WHERE proveedor_pasarela = %s
+      AND referencia_externa = %s
+"""
+)
+
+_SQL_BLOQUEAR_PAGO_POR_PROVEEDOR_Y_REFERENCIA: Final[LiteralString] = (
+    "SELECT "
+    + _COLUMNAS_PAGO
+    + """
+    FROM pagos
+    WHERE proveedor_pasarela = %s
+      AND referencia_externa = %s
+    FOR UPDATE
+"""
+)
+
+_SQL_INSERTAR_BITACORA_COMPENSACION: Final[LiteralString] = """
+    INSERT INTO bitacora_compensaciones (
+        id,
+        tipo_evento,
+        pago_id,
+        evento_id,
+        proveedor_pasarela,
+        referencia_externa,
+        detalle_error,
+        registrado_en
+    )
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+"""
+
 _ERRORES_POR_RESTRICCION: Final[dict[str, tuple[type[ErrorDominio], str]]] = {
     "uq_pago_pendiente_reserva": (
         PagoPendienteEnCursoError,
@@ -127,6 +169,30 @@ _ERRORES_POR_RESTRICCION: Final[dict[str, tuple[type[ErrorDominio], str]]] = {
     "chk_pagos_estado_valido": (
         ValidacionDominioError,
         "El estado del pago no es válido.",
+    ),
+    "bitacora_compensaciones_pago_id_fkey": (
+        PagoNoEncontradoError,
+        "El pago referenciado en la bitácora de compensaciones no existe.",
+    ),
+    "bitacora_compensaciones_evento_id_fkey": (
+        EventoNoEncontradoError,
+        "El evento referenciado en la bitácora de compensaciones no existe.",
+    ),
+    "chk_bitacora_comp_tipo_evento_no_vacio": (
+        ValidacionDominioError,
+        "El campo 'tipo_evento' de la bitácora de compensaciones no puede estar vacío.",
+    ),
+    "chk_bitacora_comp_detalle_error_no_vacio": (
+        ValidacionDominioError,
+        "El campo 'detalle_error' de la bitácora de compensaciones no puede estar vacío.",
+    ),
+    "chk_bitacora_comp_proveedor_no_vacio": (
+        ValidacionDominioError,
+        "El campo 'proveedor_pasarela' de la bitácora de compensaciones no puede estar vacío.",
+    ),
+    "chk_bitacora_comp_referencia_no_vacia": (
+        ValidacionDominioError,
+        "El campo 'referencia_externa' de la bitácora de compensaciones no puede estar vacío.",
     ),
 }
 
@@ -235,6 +301,88 @@ class RepositorioPagosPostgres:
                 "El pago que se intenta actualizar no existe o no pertenece a la reserva."
             )
 
+    def obtener_por_proveedor_y_referencia(
+        self,
+        proveedor_pasarela: str,
+        referencia_externa: str,
+    ) -> Pago | None:
+        """Retorna el pago registrado para el par (proveedor_pasarela, referencia_externa) o None."""
+        proveedor = _validar_texto_obligatorio(proveedor_pasarela, "proveedor_pasarela")
+        referencia = _validar_texto_obligatorio(referencia_externa, "referencia_externa")
+        with self._conexion.sesion_lectura() as conn:
+            fila = conn.execute(
+                _SQL_OBTENER_PAGO_POR_PROVEEDOR_Y_REFERENCIA,
+                (proveedor, referencia),
+            ).fetchone()
+        if fila is None:
+            return None
+        return _mapear_pago(fila)
+
+    def obtener_por_proveedor_y_referencia_para_actualizacion(
+        self,
+        proveedor_pasarela: str,
+        referencia_externa: str,
+    ) -> Pago | None:
+        """Obtiene y bloquea pesimistamente (FOR UPDATE) el pago por clave externa en la transacción."""
+        proveedor = _validar_texto_obligatorio(proveedor_pasarela, "proveedor_pasarela")
+        referencia = _validar_texto_obligatorio(referencia_externa, "referencia_externa")
+        conn = self._conexion.requerir_transaccion_activa()
+        fila = conn.execute(
+            _SQL_BLOQUEAR_PAGO_POR_PROVEEDOR_Y_REFERENCIA,
+            (proveedor, referencia),
+        ).fetchone()
+        if fila is None:
+            return None
+        return _mapear_pago(fila)
+
+
+class RegistroBitacoraCompensacionPostgres:
+    """Adaptador PostgreSQL segregado para persistir fallas en bitacora_compensaciones."""
+
+    def __init__(self, conexion: ConexionPostgres) -> None:
+        self._conexion = conexion
+
+    def registrar_falla_compensacion(self, falla: FallaCompensacion) -> None:
+        """Persiste un registro en bitácora de compensaciones dentro de la transacción activa."""
+        candidato: object = falla
+        if not isinstance(candidato, FallaCompensacion):
+            raise ValidacionDominioError("El registro de falla de compensación no es válido.")
+
+        tipo_evento = _validar_texto_obligatorio(falla.tipo_evento, "tipo_evento")
+        detalle_error = _validar_texto_obligatorio(falla.detalle_error, "detalle_error")
+        if falla.pago_id is not None:
+            _validar_uuid(falla.pago_id, "el pago")
+        if falla.evento_id is not None:
+            _validar_uuid(falla.evento_id, "el evento")
+        proveedor = _validar_texto_opcional(falla.proveedor_pasarela, "proveedor_pasarela")
+        referencia = _validar_texto_opcional(falla.referencia_externa, "referencia_externa")
+        registrado_utc = _asegurar_utc_estricto(
+            falla.registrado_en,
+            "La fecha y hora de registro en bitácora debe incluir zona horaria (UTC).",
+        )
+
+        conn = self._conexion.requerir_transaccion_activa()
+        try:
+            conn.execute(
+                _SQL_INSERTAR_BITACORA_COMPENSACION,
+                (
+                    uuid4(),
+                    tipo_evento,
+                    falla.pago_id,
+                    falla.evento_id,
+                    proveedor,
+                    referencia,
+                    detalle_error,
+                    registrado_utc,
+                ),
+            )
+        except pg_errors.IntegrityError as exc:
+            raise _traducir_error_integridad(exc) from exc
+        except pg_errors.DataError as exc:
+            raise ValidacionDominioError(
+                "Los datos de la bitácora de compensaciones tienen un formato o rango no soportado."
+            ) from exc
+
 
 def _validar_uuid(valor: UUID, nombre_campo: str) -> None:
     candidato: object = valor
@@ -242,6 +390,19 @@ def _validar_uuid(valor: UUID, nombre_campo: str) -> None:
         raise ValidacionDominioError(
             f"El identificador de {nombre_campo} debe ser un UUID válido."
         )
+
+
+def _validar_texto_obligatorio(valor: str, nombre_campo: str) -> str:
+    candidato: object = valor
+    if not isinstance(candidato, str) or not candidato.strip():
+        raise ValidacionDominioError(f"El campo '{nombre_campo}' no puede estar vacío.")
+    return candidato.strip()
+
+
+def _validar_texto_opcional(valor: str | None, nombre_campo: str) -> str | None:
+    if valor is None:
+        return None
+    return _validar_texto_obligatorio(valor, nombre_campo)
 
 
 def _asegurar_utc_estricto(valor: Any, mensaje_error: str) -> datetime:
@@ -334,3 +495,13 @@ if TYPE_CHECKING:
 
     def _verificar_puerto(repo: RepositorioPagosPostgres) -> RepositorioPagos:
         return repo
+
+    def _verificar_puerto_confirmacion_tardia(
+        repo: RepositorioPagosPostgres,
+    ) -> RepositorioPagosConfirmacionTardia:
+        return repo
+
+    def _verificar_puerto_bitacora(
+        registro: RegistroBitacoraCompensacionPostgres,
+    ) -> RegistroBitacoraCompensacion:
+        return registro

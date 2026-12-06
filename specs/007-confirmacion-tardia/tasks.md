@@ -16,7 +16,7 @@
       Depende de: CU-07-T01, CU-06-T02, CU-08-T02
       Alcance y calidad: Define `ProcesarConfirmacionTardiaPort` (`ConfirmacionTardiaComando`, `ResultadoConfirmacionTardia`), extiende puertos de salida para búsqueda por `(proveedor_pasarela, referencia_externa)`, resolución de pasarela por proveedor, reembolso idempotente y bitácora de compensación. Implementa `ProcesarConfirmacionTardia` siguiendo `cu07-confirmacion-tardia.puml`: idempotencia inicial y post-bloqueo (anti-TOCTOU), revalidación atómica `(a)–(e)`, emisión post-*commit* vía `EmitirYEntregarBoletasPort` (`CU-08`), o `ROLLBACK` + reembolso automático por la misma pasarela + `reembolsado` + notificación vía `ServicioMensajeria` (o bitácora ante `PasarelaPagoError`).
 
-- [ ] CU-07-T03 Crear migración `005_cu07_bitacora_compensaciones.sql` e implementar bloqueos deterministas y persistencia tardía
+- [X] CU-07-T03 Crear migración `005_cu07_bitacora_compensaciones.sql` e implementar bloqueos deterministas y persistencia tardía
       Issue padre: #24
       Archivos: `src/backend/db/migrations/005_cu07_bitacora_compensaciones.sql`, `src/backend/src/adapters/out/persistence/__init__.py`, `src/backend/src/adapters/out/persistence/repositorio_pagos_postgres.py`, `src/backend/src/adapters/out/persistence/repositorio_reservas_postgres.py`, `src/backend/src/adapters/out/persistence/repositorio_boletas_postgres.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15
