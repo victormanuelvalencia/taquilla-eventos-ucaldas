@@ -15,7 +15,6 @@ from ._reglas_simulacion import (
     ConfiguracionSimulacionPasarela,
     EntradaReglaSimulacion,
     MotorReglasSimulacion,
-    parsear_booleano_entorno,
     validar_booleano,
     validar_estado_pago,
     validar_monto_cop,
@@ -116,15 +115,6 @@ class PasarelaSimuladaA:
         """Construye `PasarelaSimuladaA` leyendo la configuración externa desde variables de entorno."""
         fuente: Mapping[str, str] = os.environ if entorno is None else entorno
         config = ConfiguracionSimulacionPasarela.desde_entorno(fuente)
-        simular_falla_reembolso = parsear_booleano_entorno(
-            fuente.get("PASARELA_SIMULAR_FALLA_REEMBOLSO", "false"),
-            "PASARELA_SIMULAR_FALLA_REEMBOLSO",
-            defecto=False,
-        )
-        refs_raw = fuente.get("PASARELA_REEMBOLSO_FALLA_REFERENCIAS", "")
-        referencias_falla_reembolso = tuple(
-            item.strip() for item in refs_raw.replace(";", ",").split(",") if item.strip()
-        )
         return cls(
             estado_defecto=config.estado_defecto,
             simular_falla=config.simular_falla,
@@ -132,8 +122,8 @@ class PasarelaSimuladaA:
             secuencia_estados=config.secuencia_estados,
             reglas_documento=config.reglas_documento,
             reglas_referencia=config.reglas_referencia,
-            simular_falla_reembolso=simular_falla_reembolso,
-            referencias_falla_reembolso=referencias_falla_reembolso,
+            simular_falla_reembolso=config.simular_falla_reembolso,
+            referencias_falla_reembolso=config.referencias_falla_reembolso,
         )
 
     @property

@@ -251,6 +251,8 @@ class ConfiguracionSimulacionPasarela:
     secuencia_estados: tuple[EstadoPago | str, ...]
     reglas_documento: dict[str, tuple[EstadoPago | str, ...]]
     reglas_referencia: dict[str, tuple[EstadoPago | str, ...]]
+    simular_falla_reembolso: bool = False
+    referencias_falla_reembolso: tuple[str, ...] = ()
 
     @classmethod
     def desde_entorno(
@@ -281,6 +283,15 @@ class ConfiguracionSimulacionPasarela:
             fuente.get("PASARELA_REGLAS_REFERENCIA", ""),
             "PASARELA_REGLAS_REFERENCIA",
         )
+        simular_falla_reembolso = parsear_booleano_entorno(
+            fuente.get("PASARELA_SIMULAR_FALLA_REEMBOLSO", "false"),
+            "PASARELA_SIMULAR_FALLA_REEMBOLSO",
+            defecto=False,
+        )
+        refs_raw = fuente.get("PASARELA_REEMBOLSO_FALLA_REFERENCIAS", "")
+        referencias_falla_reembolso = tuple(
+            item.strip() for item in refs_raw.replace(";", ",").split(",") if item.strip()
+        )
         return cls(
             estado_defecto=normalizar_estado_inicial(
                 estado_defecto_raw,
@@ -291,6 +302,8 @@ class ConfiguracionSimulacionPasarela:
             secuencia_estados=secuencia,
             reglas_documento=reglas_doc,
             reglas_referencia=reglas_ref,
+            simular_falla_reembolso=simular_falla_reembolso,
+            referencias_falla_reembolso=referencias_falla_reembolso,
         )
 
 

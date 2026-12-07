@@ -668,6 +668,21 @@ _COMPRADORES_SEMILLA: Final[tuple[CompradorSemilla, ...]] = (
         correo="carlos@correo.com",
         celular="3001234567",
     ),
+    CompradorSemilla(
+        documento="1053800002",
+        correo="laura@correo.com",
+        celular="3001234568",
+    ),
+    CompradorSemilla(
+        documento="1053800003",
+        correo="mateo@correo.com",
+        celular="3001234569",
+    ),
+    CompradorSemilla(
+        documento="1053800004",
+        correo="sofia@correo.com",
+        celular="3001234570",
+    ),
 )
 
 _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
@@ -1251,7 +1266,7 @@ _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
         clave="reserva:cu07:tardia-con-cupo",
         clave_evento="evento:cu07-confirmacion-tardia",
         clave_localidad="localidad:cu07-confirmacion-tardia:platea-con-cupo",
-        comprador_documento="1053800001",
+        comprador_documento="1053800002",
         cantidad=2,
         monto_total_cop=Decimal("90000"),
         estado="vencida",
@@ -1265,7 +1280,7 @@ _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
         clave="reserva:cu07:tardia-sia-ok",
         clave_evento="evento:cu07-confirmacion-tardia",
         clave_localidad="localidad:cu07-confirmacion-tardia:platea-con-cupo",
-        comprador_documento="1053800101",
+        comprador_documento="1053800103",
         cantidad=2,
         monto_total_cop=Decimal("67500"),
         estado="vencida",
@@ -1295,7 +1310,7 @@ _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
         clave="reserva:cu07:tardia-sin-cupo",
         clave_evento="evento:cu07-confirmacion-tardia",
         clave_localidad="localidad:cu07-confirmacion-tardia:platea-sin-cupo",
-        comprador_documento="1053800001",
+        comprador_documento="1053800003",
         cantidad=2,
         monto_total_cop=Decimal("90000"),
         estado="vencida",
@@ -1309,7 +1324,7 @@ _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
         clave="reserva:cu07:tardia-sin-cupo-b",
         clave_evento="evento:cu07-confirmacion-tardia",
         clave_localidad="localidad:cu07-confirmacion-tardia:platea-sin-cupo",
-        comprador_documento="1053800103",
+        comprador_documento="1053800004",
         cantidad=2,
         monto_total_cop=Decimal("90000"),
         estado="vencida",
