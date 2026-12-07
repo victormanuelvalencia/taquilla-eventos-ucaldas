@@ -8,7 +8,11 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from ..adapters.in_.http import crear_router_organizador, registrar_manejadores_error
+from ..adapters.in_.http import (
+    crear_router_confirmacion_pago,
+    crear_router_organizador,
+    registrar_manejadores_error,
+)
 from ..adapters.in_.http.adaptador_demo_reloj import crear_router_demo_reloj
 from ..adapters.in_.http.adaptador_web_comprador import crear_router_comprador
 from ..adapters.in_.http.control_tiempo_demo import ControlTiempoDemo
@@ -29,6 +33,7 @@ from ..adapters.out.payments import (
 from ..adapters.out.persistence import (
     ConexionPostgres,
     GestorTransaccionesPostgres,
+    RegistroBitacoraCompensacionPostgres,
     RepositorioEventosPostgres,
     RepositorioPagosPostgres,
 )
@@ -41,6 +46,7 @@ from ..core.application import (
     ConsultarDescuentoSIA,
     CrearReserva,
     EmitirYEntregarBoletas,
+    ProcesarConfirmacionTardia,
     ProcesarPago,
     PublicarEvento,
     RegistrarEvento,
@@ -363,6 +369,7 @@ class ContenedorAplicacion:
     repositorio_reservas: RepositorioReservasPostgres
     repositorio_boletas: RepositorioBoletasPostgres
     repositorio_pagos: RepositorioPagosPostgres
+    registro_bitacora: RegistroBitacoraCompensacionPostgres
     emitir_y_entregar_boletas: EmitirYEntregarBoletasPort
     registrar_evento: RegistrarEvento
     publicar_evento: PublicarEvento
@@ -370,6 +377,7 @@ class ContenedorAplicacion:
     consultar_descuento_sia: ConsultarDescuentoSIA
     crear_reserva: CrearReserva
     procesar_pago: ProcesarPago
+    procesar_confirmacion_tardia: ProcesarConfirmacionTardia
     control_tiempo_demo: ControlTiempoDemo | None = None
 
 
@@ -402,6 +410,7 @@ def construir_dependencias(
     repositorio_reservas = RepositorioReservasPostgres(conexion=conexion)
     repositorio_boletas = RepositorioBoletasPostgres(conexion=conexion)
     repositorio_pagos = RepositorioPagosPostgres(conexion=conexion)
+    registro_bitacora = RegistroBitacoraCompensacionPostgres(conexion=conexion)
     emitir_y_entregar_boletas: EmitirYEntregarBoletasPort = EmitirYEntregarBoletas(
         repositorio_eventos=repositorio_eventos,
         repositorio_boletas=repositorio_boletas,
@@ -437,6 +446,20 @@ def construir_dependencias(
         reloj=reloj,
         emitir_y_entregar_boletas=emitir_y_entregar_boletas,
     )
+    procesar_confirmacion_tardia = ProcesarConfirmacionTardia(
+        gestor_transacciones=gestor_transacciones,
+        repositorio_eventos=repositorio_eventos,
+        repositorio_reservas=repositorio_reservas,
+        repositorio_reservas_pago=repositorio_reservas,
+        repositorio_pagos=repositorio_pagos,
+        repositorio_boletas=repositorio_boletas,
+        consultor_boletas_reserva=repositorio_boletas,
+        registro_bitacora=registro_bitacora,
+        registro_pasarelas=registro_pasarelas,
+        servicio_mensajeria=servicio_mensajeria,
+        reloj=reloj,
+        emitir_y_entregar_boletas=emitir_y_entregar_boletas,
+    )
     return ContenedorAplicacion(
         conexion=conexion,
         reloj=reloj,
@@ -451,6 +474,7 @@ def construir_dependencias(
         repositorio_reservas=repositorio_reservas,
         repositorio_boletas=repositorio_boletas,
         repositorio_pagos=repositorio_pagos,
+        registro_bitacora=registro_bitacora,
         emitir_y_entregar_boletas=emitir_y_entregar_boletas,
         registrar_evento=registrar_evento,
         publicar_evento=publicar_evento,
@@ -458,6 +482,7 @@ def construir_dependencias(
         consultar_descuento_sia=consultar_descuento_sia,
         crear_reserva=crear_reserva,
         procesar_pago=procesar_pago,
+        procesar_confirmacion_tardia=procesar_confirmacion_tardia,
         control_tiempo_demo=control_tiempo_demo,
     )
 
@@ -497,6 +522,11 @@ def crear_aplicacion(config: ConfiguracionAplicacion | None = None) -> FastAPI:
             consultar_cartelera=contenedor.consultar_cartelera,
             crear_reserva=contenedor.crear_reserva,
             procesar_pago=contenedor.procesar_pago,
+        )
+    )
+    aplicacion.include_router(
+        crear_router_confirmacion_pago(
+            procesar_confirmacion_tardia=contenedor.procesar_confirmacion_tardia,
         )
     )
     if contenedor.control_tiempo_demo is not None:

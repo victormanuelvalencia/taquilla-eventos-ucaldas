@@ -1,5 +1,6 @@
 """Adaptador de salida PasarelaSimuladaA (estilo WompiMock) para PasarelaPago (ADR-004, CU-06)."""
 
+import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -14,6 +15,8 @@ from ._reglas_simulacion import (
     ConfiguracionSimulacionPasarela,
     EntradaReglaSimulacion,
     MotorReglasSimulacion,
+    parsear_booleano_entorno,
+    validar_booleano,
     validar_estado_pago,
     validar_monto_cop,
     validar_solicitud_cobro,
@@ -85,6 +88,8 @@ class PasarelaSimuladaA:
         secuencia_estados: Sequence[EstadoPago | str] = (),
         reglas_documento: Mapping[str, EntradaReglaSimulacion] | None = None,
         reglas_referencia: Mapping[str, EntradaReglaSimulacion] | None = None,
+        simular_falla_reembolso: bool = False,
+        referencias_falla_reembolso: Sequence[str] = (),
     ) -> None:
         self._lock = Lock()
         self._motor = MotorReglasSimulacion(
@@ -95,6 +100,13 @@ class PasarelaSimuladaA:
             reglas_documento=reglas_documento,
             reglas_referencia=reglas_referencia,
         )
+        self._simular_falla_reembolso: bool = validar_booleano(
+            simular_falla_reembolso,
+            "simular_falla_reembolso",
+        )
+        self._referencias_falla_reembolso: set[str] = {
+            item.strip() for item in referencias_falla_reembolso if item.strip()
+        }
         self._consecutivo: int = 0
         self._transacciones: dict[str, _RegistroTransaccionWompi] = {}
         self._reembolsos_idempotentes: dict[str, ResultadoPago] = {}
@@ -102,7 +114,17 @@ class PasarelaSimuladaA:
     @classmethod
     def desde_entorno(cls, entorno: Mapping[str, str] | None = None) -> "PasarelaSimuladaA":
         """Construye `PasarelaSimuladaA` leyendo la configuración externa desde variables de entorno."""
-        config = ConfiguracionSimulacionPasarela.desde_entorno(entorno)
+        fuente: Mapping[str, str] = os.environ if entorno is None else entorno
+        config = ConfiguracionSimulacionPasarela.desde_entorno(fuente)
+        simular_falla_reembolso = parsear_booleano_entorno(
+            fuente.get("PASARELA_SIMULAR_FALLA_REEMBOLSO", "false"),
+            "PASARELA_SIMULAR_FALLA_REEMBOLSO",
+            defecto=False,
+        )
+        refs_raw = fuente.get("PASARELA_REEMBOLSO_FALLA_REFERENCIAS", "")
+        referencias_falla_reembolso = tuple(
+            item.strip() for item in refs_raw.replace(";", ",").split(",") if item.strip()
+        )
         return cls(
             estado_defecto=config.estado_defecto,
             simular_falla=config.simular_falla,
@@ -110,6 +132,8 @@ class PasarelaSimuladaA:
             secuencia_estados=config.secuencia_estados,
             reglas_documento=config.reglas_documento,
             reglas_referencia=config.reglas_referencia,
+            simular_falla_reembolso=simular_falla_reembolso,
+            referencias_falla_reembolso=referencias_falla_reembolso,
         )
 
     @property
@@ -122,6 +146,28 @@ class PasarelaSimuladaA:
         """Activa o desactiva la simulación global de indisponibilidad o timeout."""
         with self._lock:
             self._motor.establecer_falla(activar)
+
+    def establecer_falla_reembolso(self, activar: bool) -> None:
+        """Activa o desactiva la simulación de falla técnica exclusiva para reembolsos."""
+        with self._lock:
+            self._simular_falla_reembolso = validar_booleano(activar, "activar")
+
+    def configurar_falla_reembolso_referencia(
+        self,
+        referencia_externa: str,
+        activar: bool = True,
+    ) -> None:
+        """Activa o desactiva falla simulada de reembolso para una referencia puntual."""
+        referencia = validar_texto_no_vacio(
+            referencia_externa,
+            "La referencia externa para simular falla de reembolso no puede estar vacía.",
+        )
+        flag = validar_booleano(activar, "activar")
+        with self._lock:
+            if flag:
+                self._referencias_falla_reembolso.add(referencia)
+            else:
+                self._referencias_falla_reembolso.discard(referencia)
 
     def establecer_estado_defecto(self, estado: EstadoPago | str) -> None:
         """Actualiza el estado inicial por defecto retornado en `iniciar_pago`."""
@@ -198,6 +244,8 @@ class PasarelaSimuladaA:
         """Restablece las reglas dinámicas y cursores de simulación conservando las transacciones."""
         with self._lock:
             self._motor.limpiar_reglas()
+            self._simular_falla_reembolso = False
+            self._referencias_falla_reembolso.clear()
 
     def nombre_proveedor(self) -> str:
         """Retorna el identificador estable de la primera pasarela simulada (`simulada_a`)."""
@@ -302,7 +350,11 @@ class PasarelaSimuladaA:
         monto_centavos = int(monto_entero) * 100
 
         with self._lock:
-            if self._motor.simular_falla:
+            if (
+                self._motor.simular_falla
+                or self._simular_falla_reembolso
+                or referencia in self._referencias_falla_reembolso
+            ):
                 raise PasarelaPagoError(
                     "Falla técnica simulada al procesar reembolso en PasarelaSimuladaA."
                 )

@@ -23,7 +23,7 @@
       Depende de: CU-07-T02, CU-06-T03
       Alcance y calidad: Crea `005_cu07_bitacora_compensaciones.sql` (`TIMESTAMPTZ` en UTC) e implementa en `psycopg` v3 SQL parametrizado para consulta por `(proveedor_pasarela, referencia_externa)`, bloqueo en orden determinista (`pg_advisory_xact_lock` → `localidades FOR UPDATE` → `reservas`/`pagos FOR UPDATE`), cálculo atómico de cupo/tope/beneficio SIA excluyendo la reserva vencida en revalidación y persistencia en `bitacora_compensaciones` garantizando `0%` sobreventa (`EAC-01`) y `0%` duplicados (`EAC-04`).
 
-- [ ] CU-07-T04 Implementar `ReceptorConfirmacionPago`, reembolso idempotente en pasarelas simuladas, composición y scripts demo
+- [X] CU-07-T04 Implementar `ReceptorConfirmacionPago`, reembolso idempotente en pasarelas simuladas, composición y scripts demo
       Issue padre: #24
       Archivos: `src/backend/src/adapters/in_/http/__init__.py`, `src/backend/src/adapters/in_/http/esquemas_pagos.py`, `src/backend/src/adapters/in_/http/receptor_confirmacion_pago.py`, `src/backend/src/adapters/in_/http/errores_http.py`, `src/backend/src/adapters/out/payments/pasarela_simulada_a.py`, `src/backend/src/adapters/out/payments/pasarela_simulada_b.py`, `src/backend/src/config/bootstrap.py`, `src/scripts/datos_demo.py`, `src/scripts/validar_concurrencia_confirmacion_tardia.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17

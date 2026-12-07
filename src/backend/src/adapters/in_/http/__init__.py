@@ -19,9 +19,16 @@ from .esquemas_organizador import (
     OrganizadorRespuesta,
     RegistrarEventoPeticion,
 )
+from .esquemas_pagos import ConfirmacionTardiaPeticion, ConfirmacionTardiaRespuesta
+from .receptor_confirmacion_pago import (
+    ReceptorConfirmacionPago,
+    crear_router_confirmacion_pago,
+)
 
 __all__ = [
     "AdaptadorWebOrganizador",
+    "ConfirmacionTardiaPeticion",
+    "ConfirmacionTardiaRespuesta",
     "DetalleCampoErrorHTTP",
     "EditarEventoBorradorPeticion",
     "ErrorHTTP",
@@ -30,10 +37,12 @@ __all__ = [
     "LocalidadRespuesta",
     "OrganizadorRespuesta",
     "RESPUESTAS_ERROR_HTTP",
+    "ReceptorConfirmacionPago",
     "RegistrarEventoPeticion",
     "RutaConMapeoErrores",
     "construir_respuesta_error_dominio",
     "construir_respuesta_error_validacion",
+    "crear_router_confirmacion_pago",
     "crear_router_organizador",
     "mapear_error_dominio",
     "registrar_manejadores_error",
