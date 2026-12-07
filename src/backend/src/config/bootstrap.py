@@ -13,6 +13,13 @@ from ..adapters.in_.http.adaptador_demo_reloj import crear_router_demo_reloj
 from ..adapters.in_.http.adaptador_web_comprador import crear_router_comprador
 from ..adapters.in_.http.control_tiempo_demo import ControlTiempoDemo
 from ..adapters.out.clock import RelojControlable, RelojSistema
+from ..adapters.out.messaging import (
+    PROVEEDOR_MENSAJERIA_ARCHIVO,
+    PROVEEDOR_MENSAJERIA_CONSOLA,
+    RUTA_ARCHIVO_MENSAJERIA_DEFECTO,
+    MensajeriaArchivo,
+    MensajeriaConsola,
+)
 from ..adapters.out.payments import (
     PROVEEDOR_PASARELA_A,
     PROVEEDOR_PASARELA_B,
@@ -27,18 +34,28 @@ from ..adapters.out.persistence import (
 )
 from ..adapters.out.persistence.repositorio_boletas_postgres import RepositorioBoletasPostgres
 from ..adapters.out.persistence.repositorio_reservas_postgres import RepositorioReservasPostgres
+from ..adapters.out.qr import GeneradorCodigoCSPRNG, GeneradorQRLibreria
 from ..adapters.out.sia import SIASimulado
 from ..core.application import (
     ConsultarCartelera,
     ConsultarDescuentoSIA,
     CrearReserva,
+    EmitirYEntregarBoletas,
     ProcesarPago,
     PublicarEvento,
     RegistrarEvento,
 )
-from ..core.domain import Comprador, Pago, PasarelaPagoError, Reserva
-from ..core.ports.in_ import BoletaEmitida, EmitirYEntregarBoletasPort
-from ..core.ports.out import PasarelaPago, RegistroPasarelasPago, Reloj, ServicioSIA
+from ..core.domain import PasarelaPagoError
+from ..core.ports.in_ import EmitirYEntregarBoletasPort
+from ..core.ports.out import (
+    GeneradorCodigoSeguro,
+    GeneradorQR,
+    PasarelaPago,
+    RegistroPasarelasPago,
+    Reloj,
+    ServicioMensajeria,
+    ServicioSIA,
+)
 
 _RAIZ_REPOSITORIO = Path(__file__).resolve().parents[4]
 _HOST_DEFECTO = "0.0.0.0"
@@ -49,6 +66,11 @@ _SIA_PROVEEDOR_DEFECTO = "simulado"
 _PROVEEDORES_SIA_VALIDOS: tuple[str, ...] = ("simulado",)
 _PASARELA_PAGO_DEFECTO = PROVEEDOR_PASARELA_A
 _PROVEEDORES_PASARELA_VALIDOS: tuple[str, ...] = (PROVEEDOR_PASARELA_A, PROVEEDOR_PASARELA_B)
+_MENSAJERIA_PROVEEDOR_DEFECTO = PROVEEDOR_MENSAJERIA_CONSOLA
+_PROVEEDORES_MENSAJERIA_VALIDOS: tuple[str, ...] = (
+    PROVEEDOR_MENSAJERIA_CONSOLA,
+    PROVEEDOR_MENSAJERIA_ARCHIVO,
+)
 _VALORES_BOOL_VERDADERO: frozenset[str] = frozenset({"1", "true", "si", "sí", "yes", "on"})
 _VALORES_BOOL_FALSO: frozenset[str] = frozenset({"0", "false", "no", "off", ""})
 _ORIGENES_CORS_DEFECTO: tuple[str, ...] = (
@@ -195,6 +217,69 @@ def _leer_pasarela_pago() -> str:
     return _validar_pasarela_pago(valor_crudo)
 
 
+def _validar_mensajeria_proveedor(proveedor: str) -> str:
+    proveedor_limpio = proveedor.strip().lower()
+    if not proveedor_limpio:
+        return _MENSAJERIA_PROVEEDOR_DEFECTO
+    if proveedor_limpio not in _PROVEEDORES_MENSAJERIA_VALIDOS:
+        raise ValueError(
+            "La variable de entorno MENSAJERIA_PROVEEDOR debe ser 'consola' o 'archivo'."
+        )
+    return proveedor_limpio
+
+
+def _leer_mensajeria_proveedor() -> str:
+    valor_crudo = os.environ.get("MENSAJERIA_PROVEEDOR", _MENSAJERIA_PROVEEDOR_DEFECTO)
+    return _validar_mensajeria_proveedor(valor_crudo)
+
+
+def _validar_mensajeria_archivo_ruta(ruta: Path | str) -> str:
+    candidato: object = ruta
+    if isinstance(candidato, Path):
+        texto = str(candidato).strip()
+        return texto or RUTA_ARCHIVO_MENSAJERIA_DEFECTO
+    if isinstance(candidato, str):
+        texto = candidato.strip()
+        return texto or RUTA_ARCHIVO_MENSAJERIA_DEFECTO
+    raise ValueError(
+        "La configuración mensajeria_archivo_ruta debe ser una cadena o instancia de Path."
+    )
+
+
+def _leer_mensajeria_archivo_ruta() -> str:
+    valor_crudo = os.environ.get("MENSAJERIA_ARCHIVO_RUTA", RUTA_ARCHIVO_MENSAJERIA_DEFECTO)
+    return _validar_mensajeria_archivo_ruta(valor_crudo)
+
+
+def _leer_mensajeria_simular_falla() -> bool:
+    valor_crudo = os.environ.get("MENSAJERIA_SIMULAR_FALLA", "false")
+    return _parsear_booleano_entorno(valor_crudo, "MENSAJERIA_SIMULAR_FALLA", defecto=False)
+
+
+def _resolver_ruta_archivo_mensajeria(ruta_configurada: Path | str) -> Path:
+    texto_ruta = _validar_mensajeria_archivo_ruta(ruta_configurada)
+    ruta = Path(texto_ruta).expanduser()
+    if not ruta.is_absolute():
+        return (_RAIZ_REPOSITORIO / ruta).resolve()
+    return ruta
+
+
+def _construir_servicio_mensajeria(config: "ConfiguracionAplicacion") -> ServicioMensajeria:
+    proveedor = _validar_mensajeria_proveedor(config.mensajeria_proveedor)
+    candidato_falla: object = config.mensajeria_simular_falla
+    if not isinstance(candidato_falla, bool):
+        raise ValueError("La configuración mensajeria_simular_falla debe ser un valor booleano.")
+    ruta_resuelta = _resolver_ruta_archivo_mensajeria(config.mensajeria_archivo_ruta)
+    if proveedor == PROVEEDOR_MENSAJERIA_CONSOLA:
+        return MensajeriaConsola(simular_falla=config.mensajeria_simular_falla)
+    if proveedor == PROVEEDOR_MENSAJERIA_ARCHIVO:
+        return MensajeriaArchivo(
+            ruta_archivo=ruta_resuelta,
+            simular_falla=config.mensajeria_simular_falla,
+        )
+    raise ValueError(f"Proveedor de mensajería no soportado: '{proveedor}'.")
+
+
 class _RegistroPasarelasPagoEnMemoria:
     """Registro de adaptadores de pasarela disponibles por identificador de proveedor (ADR-004)."""
 
@@ -210,20 +295,6 @@ class _RegistroPasarelasPagoEnMemoria:
                 f"El proveedor de pasarela '{proveedor_pasarela}' no está registrado."
             )
         return pasarela
-
-
-class _PuenteEmisionBoletasTemporal:
-    """Adaptador puente temporal de EmitirYEntregarBoletasPort fuera de core/ hasta integrar CU-08."""
-
-    def emitir_y_entregar(
-        self,
-        reserva: Reserva,
-        pago: Pago | None,
-        comprador: Comprador,
-    ) -> list[BoletaEmitida]:
-        """Retorna lista vacía sin revertir el cobro hasta conectar EmitirYEntregarBoletas (CU-08)."""
-        _ = (reserva, pago, comprador)
-        return []
 
 
 def _construir_registro_pasarelas() -> RegistroPasarelasPago:
@@ -246,6 +317,9 @@ class ConfiguracionAplicacion:
     sia_proveedor: str = _SIA_PROVEEDOR_DEFECTO
     sia_simular_falla: bool = False
     pasarela_pago: str = _PASARELA_PAGO_DEFECTO
+    mensajeria_proveedor: str = _MENSAJERIA_PROVEEDOR_DEFECTO
+    mensajeria_archivo_ruta: str = RUTA_ARCHIVO_MENSAJERIA_DEFECTO
+    mensajeria_simular_falla: bool = False
 
     @classmethod
     def desde_entorno(cls, ruta_env: Path | None = None) -> "ConfiguracionAplicacion":
@@ -266,6 +340,9 @@ class ConfiguracionAplicacion:
             sia_proveedor=_leer_sia_proveedor(),
             sia_simular_falla=_leer_sia_simular_falla(),
             pasarela_pago=_leer_pasarela_pago(),
+            mensajeria_proveedor=_leer_mensajeria_proveedor(),
+            mensajeria_archivo_ruta=_leer_mensajeria_archivo_ruta(),
+            mensajeria_simular_falla=_leer_mensajeria_simular_falla(),
         )
 
 
@@ -278,6 +355,9 @@ class ContenedorAplicacion:
     servicio_sia: ServicioSIA
     pasarela_pago: PasarelaPago
     registro_pasarelas: RegistroPasarelasPago
+    servicio_mensajeria: ServicioMensajeria
+    generador_codigo_seguro: GeneradorCodigoSeguro
+    generador_qr: GeneradorQR
     gestor_transacciones: GestorTransaccionesPostgres
     repositorio_eventos: RepositorioEventosPostgres
     repositorio_reservas: RepositorioReservasPostgres
@@ -312,6 +392,9 @@ def construir_dependencias(
     pasarela_activa_nombre = _validar_pasarela_pago(config_activa.pasarela_pago)
     registro_pasarelas = _construir_registro_pasarelas()
     pasarela_pago = registro_pasarelas.obtener_pasarela(pasarela_activa_nombre)
+    servicio_mensajeria = _construir_servicio_mensajeria(config_activa)
+    generador_codigo_seguro: GeneradorCodigoSeguro = GeneradorCodigoCSPRNG()
+    generador_qr: GeneradorQR = GeneradorQRLibreria()
 
     conexion = ConexionPostgres(database_url=config_activa.database_url)
     gestor_transacciones = GestorTransaccionesPostgres(conexion=conexion)
@@ -319,7 +402,14 @@ def construir_dependencias(
     repositorio_reservas = RepositorioReservasPostgres(conexion=conexion)
     repositorio_boletas = RepositorioBoletasPostgres(conexion=conexion)
     repositorio_pagos = RepositorioPagosPostgres(conexion=conexion)
-    emitir_y_entregar_boletas: EmitirYEntregarBoletasPort = _PuenteEmisionBoletasTemporal()
+    emitir_y_entregar_boletas: EmitirYEntregarBoletasPort = EmitirYEntregarBoletas(
+        repositorio_eventos=repositorio_eventos,
+        repositorio_boletas=repositorio_boletas,
+        generador_codigo_seguro=generador_codigo_seguro,
+        generador_qr=generador_qr,
+        servicio_mensajeria=servicio_mensajeria,
+        reloj=reloj,
+    )
 
     registrar_evento = RegistrarEvento(repositorio_eventos=repositorio_eventos)
     publicar_evento = PublicarEvento(repositorio_eventos=repositorio_eventos)
@@ -353,6 +443,9 @@ def construir_dependencias(
         servicio_sia=servicio_sia,
         pasarela_pago=pasarela_pago,
         registro_pasarelas=registro_pasarelas,
+        servicio_mensajeria=servicio_mensajeria,
+        generador_codigo_seguro=generador_codigo_seguro,
+        generador_qr=generador_qr,
         gestor_transacciones=gestor_transacciones,
         repositorio_eventos=repositorio_eventos,
         repositorio_reservas=repositorio_reservas,

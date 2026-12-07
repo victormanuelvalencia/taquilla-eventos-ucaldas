@@ -23,7 +23,7 @@
       Depende de: CU-08-T02
       Alcance y calidad: Añade `qrcode>=8.0,<9.0` puro (sin Pillow / sin `qrcode[pil]`) en `src/backend/pyproject.toml` (`ADR-007`), implementa `GeneradorCodigoCSPRNG` (`secrets`, ≥ 128 bits no consecutivo, `EAC-05`) y `GeneradorQRLibreria` (`SVG` en Base64 vía `SvgPathImage`, `ADR-006`) exclusivamente en `src/backend/src/adapters/out/qr/`, y extiende `RepositorioBoletasPostgres` con `listar_boletas_reserva` y `guardar_boleta` manejando `UNIQUE (codigo)` y `pago_id NULL` sobre `002_reservas_pagos_boletas.sql`.
 
-- [ ] CU-08-T04 Implementar `MensajeriaConsola` y `MensajeriaArchivo` intercambiables por `.env` y reemplazar puente en `bootstrap.py`
+- [X] CU-08-T04 Implementar `MensajeriaConsola` y `MensajeriaArchivo` intercambiables por `.env` y reemplazar puente en `bootstrap.py`
       Issue padre: #31
       Archivos: `src/backend/src/adapters/out/messaging/__init__.py`, `src/backend/src/adapters/out/messaging/mensajeria_consola.py`, `src/backend/src/adapters/out/messaging/mensajeria_archivo.py`, `src/backend/src/config/bootstrap.py`, `.env.example`, `README.md`
       Escenarios: 1, 3, 8, 9, 11
