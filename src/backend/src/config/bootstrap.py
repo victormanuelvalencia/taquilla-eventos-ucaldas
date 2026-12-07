@@ -418,6 +418,7 @@ def construir_dependencias(
         generador_qr=generador_qr,
         servicio_mensajeria=servicio_mensajeria,
         reloj=reloj,
+        gestor_transacciones=gestor_transacciones,
     )
 
     registrar_evento = RegistrarEvento(repositorio_eventos=repositorio_eventos)
