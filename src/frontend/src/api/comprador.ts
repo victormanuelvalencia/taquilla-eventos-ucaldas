@@ -24,6 +24,14 @@ export type EstadoReserva = "vigente" | "confirmada" | "vencida" | "anulada";
 
 export type EstadoPago = "pendiente" | "rechazado" | "aprobado" | "reembolsado";
 
+export type FormatoCodigoQr = "SVG" | "PNG";
+
+export interface DescriptorFormatoCodigoQr {
+  readonly formato: FormatoCodigoQr;
+  readonly mimeType: "image/svg+xml" | "image/png";
+  readonly extensionArchivo: "svg" | "png";
+}
+
 export interface BoletaEmitidaDto {
   id: string;
   codigo: string;
@@ -36,8 +44,26 @@ export interface BoletaEmitidaDto {
   tiene_descuento_sia: boolean;
   codigo_qr_contenido: string;
   codigo_qr_imagen_base64: string;
-  codigo_qr_formato: string;
+  codigo_qr_formato: FormatoCodigoQr | (string & {});
   emitida_en: string;
+}
+
+export function resolverFormatoCodigoQr(
+  formatoCrudo?: string | null,
+): DescriptorFormatoCodigoQr {
+  const normalizado = formatoCrudo?.trim().toUpperCase();
+  if (normalizado === "PNG") {
+    return {
+      formato: "PNG",
+      mimeType: "image/png",
+      extensionArchivo: "png",
+    };
+  }
+  return {
+    formato: "SVG",
+    mimeType: "image/svg+xml",
+    extensionArchivo: "svg",
+  };
 }
 
 export interface ResultadoProcesoPagoDto {

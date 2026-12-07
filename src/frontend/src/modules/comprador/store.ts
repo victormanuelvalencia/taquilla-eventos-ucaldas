@@ -4,6 +4,8 @@ import { computed, ref } from "vue";
 import {
   clienteComprador,
   esErrorApiComprador,
+  resolverFormatoCodigoQr,
+  type BoletaEmitidaDto,
   type CrearReservaPeticion,
   type DetalleCampoErrorComprador,
   type EstadoReserva,
@@ -42,6 +44,88 @@ export function formatearPrecioCop(precioCop: number): string {
 export function normalizarAdvertenciaSia(advertencia?: string | null): string | null {
   const texto = advertencia?.trim();
   return texto ? texto : null;
+}
+
+export function normalizarAdvertenciaEmision(advertencia?: string | null): string | null {
+  const texto = advertencia?.trim();
+  return texto ? texto : null;
+}
+
+export function construirDataUrlCodigoQr(
+  boleta: Pick<BoletaEmitidaDto, "codigo_qr_imagen_base64" | "codigo_qr_formato">,
+): string | null {
+  const base64Limpio = boleta.codigo_qr_imagen_base64?.trim() ?? "";
+  if (!base64Limpio) {
+    return null;
+  }
+  const { mimeType } = resolverFormatoCodigoQr(boleta.codigo_qr_formato);
+  return `data:${mimeType};base64,${base64Limpio}`;
+}
+
+export function obtenerExtensionCodigoQr(
+  boleta: Pick<BoletaEmitidaDto, "codigo_qr_formato">,
+): "svg" | "png" {
+  return resolverFormatoCodigoQr(boleta.codigo_qr_formato).extensionArchivo;
+}
+
+export function construirNombreArchivoBoletaQr(
+  boleta: Pick<BoletaEmitidaDto, "codigo" | "codigo_qr_formato">,
+): string {
+  const { extensionArchivo } = resolverFormatoCodigoQr(boleta.codigo_qr_formato);
+  const codigoSeguro = boleta.codigo
+    .trim()
+    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const sufijo = codigoSeguro || "qr";
+  return `boleta-${sufijo}.${extensionArchivo}`;
+}
+
+export function descargarArchivoCodigoQr(
+  boleta: Pick<BoletaEmitidaDto, "codigo" | "codigo_qr_imagen_base64" | "codigo_qr_formato">,
+): boolean {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  const base64Limpio = boleta.codigo_qr_imagen_base64?.trim() ?? "";
+  if (!base64Limpio) {
+    return false;
+  }
+
+  const { mimeType } = resolverFormatoCodigoQr(boleta.codigo_qr_formato);
+  const nombreArchivo = construirNombreArchivoBoletaQr(boleta);
+
+  let urlDescarga: string;
+  let revocarObjetoUrl = false;
+
+  try {
+    const binario = atob(base64Limpio);
+    const bytes = new Uint8Array(binario.length);
+    for (let indice = 0; indice < binario.length; indice += 1) {
+      bytes[indice] = binario.charCodeAt(indice);
+    }
+    const blob = new Blob([bytes], { type: mimeType });
+    urlDescarga = URL.createObjectURL(blob);
+    revocarObjetoUrl = true;
+  } catch {
+    urlDescarga = `data:${mimeType};base64,${base64Limpio}`;
+  }
+
+  const enlace = document.createElement("a");
+  enlace.href = urlDescarga;
+  enlace.download = nombreArchivo;
+  enlace.rel = "noopener";
+  enlace.style.display = "none";
+  document.body.appendChild(enlace);
+  enlace.click();
+  document.body.removeChild(enlace);
+
+  if (revocarObjetoUrl) {
+    const urlParaRevocar = urlDescarga;
+    window.setTimeout(() => {
+      URL.revokeObjectURL(urlParaRevocar);
+    }, 1000);
+  }
+  return true;
 }
 
 export function tieneDescuentoSiaAplicado(
@@ -194,6 +278,12 @@ export const useCompradorStore = defineStore("comprador", () => {
   );
   const tieneDescuentoSiaReservaActual = computed<boolean>(() =>
     reservaActual.value ? tieneDescuentoSiaAplicado(reservaActual.value) : false,
+  );
+  const boletasEmitidasActuales = computed<BoletaEmitidaDto[]>(
+    () => resultadoPagoActual.value?.boletas_emitidas ?? [],
+  );
+  const advertenciaEmisionActual = computed<string | null>(() =>
+    normalizarAdvertenciaEmision(resultadoPagoActual.value?.advertencia_emision),
   );
 
   function limpiarMensajesReserva(): void {
@@ -452,6 +542,8 @@ export const useCompradorStore = defineStore("comprador", () => {
     errorReserva,
     erroresCamposReserva,
     resultadoPagoActual,
+    boletasEmitidasActuales,
+    advertenciaEmisionActual,
     procesandoPago,
     consultandoEstadoPago,
     errorPago,
