@@ -50,7 +50,7 @@ Este repositorio organiza el trabajo en equipo bajo TSPi y SDD: normas, roles y 
 │   ├── db/migrations/                      Migraciones SQL explícitas (001_esquema_inicial.sql a 005_cu07_bitacora_compensaciones.sql)
 │   └── src/
 │       ├── core/               Núcleo hexagonal puro (domain, ports, application — 0 dependencias externas)
-│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL, Reloj, SIASimulado y pasarelas simuladas; mensajería/QR en Iteración 2)
+│       ├── adapters/           Adaptadores de entrada HTTP y salida (PostgreSQL, Reloj, SIASimulado, pasarelas simuladas, mensajería y QR)
 │       └── config/             Composition Root (bootstrap.py)
 └── src/frontend/                   Aplicación web Vue 3 + TypeScript + Vite (módulos Organizador, Comprador y reloj demo)
 ```
@@ -89,6 +89,8 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
    - `SIA_PROVEEDOR` *(defecto `simulado`)* y `SIA_SIMULAR_FALLA` *(defecto `false`)*: seleccionan el adaptador `SIASimulado` (`ADR-004`, `CU-05`) y permiten simular indisponibilidad técnica del SIA con respaldo a tarifa general y advertencia explícita.
    - `PASARELA_PAGO` *(defecto `simulada_a`)*: selecciona entre `PasarelaSimuladaA` (`simulada_a`) y `PasarelaSimuladaB` (`simulada_b`) sin editar el núcleo (`RT-02`, `EAC-02`, `ADR-004`).
    - `PASARELA_ESTADO_DEFECTO` *(defecto `aprobado`)*, `PASARELA_SIMULAR_FALLA` *(defecto `false`)*, `PASARELA_ESTADO_CONSULTA`, `PASARELA_SECUENCIA_ESTADOS`, `PASARELA_REGLAS_DOCUMENTO` y `PASARELA_REGLAS_REFERENCIA`: controlan los resultados simulados (`aprobado`, `rechazado`, `pendiente`, `falla`) de la pasarela activa en pruebas funcionales.
+   - `MENSAJERIA_PROVEEDOR` *(defecto `consola`)*: selecciona entre `MensajeriaConsola` (`consola`, salida estándar) y `MensajeriaArchivo` (`archivo`, registro JSONL verificable en disco) sin editar el núcleo (`RT-02`, `EAC-02`, `ADR-004`, `CU-08`).
+   - `MENSAJERIA_ARCHIVO_RUTA` *(defecto `logs/mensajeria.log`)* y `MENSAJERIA_SIMULAR_FALLA` *(defecto `false`)*: definen la ruta del archivo de salida cuando `MENSAJERIA_PROVEEDOR=archivo` (relativa a la raíz del repositorio o absoluta) y permiten simular fallas técnicas del servicio de mensajería (`ServicioMensajeriaError`) para validar la resiliencia post-*commit* (`DT-03`).
    - `ENV_FILE` *(opcional)*: ruta explícita a un archivo `.env` alternativo.
 3. Levantar PostgreSQL 16 con Docker Compose (en el primer arranque aplica las migraciones de `src/backend/db/migrations/`):
    ```bash
@@ -109,7 +111,7 @@ Requisitos previos: **Python 3.12+**, **Node.js (LTS) y `npm`**, **Docker** y **
      Get-Content src\backend\db\migrations\003_cu04_compradores_indices.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
      Get-Content src\backend\db\migrations\004_cu06_pagos_indices.sql -Raw | docker compose exec -T postgres psql -U taquilla -d taquilla_ucaldas
      ```
-4. Crear el entorno virtual en `src/backend/`, activarlo e instalar las dependencias y herramientas estáticas (`fastapi`, `uvicorn`, `pydantic`, `psycopg`, `import-linter`, `ruff`, `mypy`) manteniendo el entorno activo para los pasos siguientes:
+4. Crear el entorno virtual en `src/backend/`, activarlo e instalar las dependencias y herramientas estáticas (`fastapi`, `uvicorn`, `pydantic`, `psycopg`, `qrcode`, `import-linter`, `ruff`, `mypy`) manteniendo el entorno activo para los pasos siguientes:
    ```bash
    cd src/backend
    python -m venv .venv
