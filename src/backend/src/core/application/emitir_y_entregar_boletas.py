@@ -25,6 +25,7 @@ from ..ports.in_ import BoletaEmitida, EmisionBoletasParcialError
 from ..ports.out import (
     GeneradorCodigoSeguro,
     GeneradorQR,
+    GestorTransacciones,
     Reloj,
     RepositorioBoletasEmision,
     RepositorioEventos,
@@ -116,6 +117,7 @@ class EmitirYEntregarBoletas:
         servicio_mensajeria: ServicioMensajeria,
         reloj: Reloj,
         max_reintentos_codigo: int = DEFAULT_MAX_REINTENTOS_CODIGO,
+        gestor_transacciones: GestorTransacciones | None = None,
     ) -> None:
         self._repositorio_eventos = repositorio_eventos
         self._repositorio_boletas = repositorio_boletas
@@ -124,6 +126,7 @@ class EmitirYEntregarBoletas:
         self._servicio_mensajeria = servicio_mensajeria
         self._reloj = reloj
         self._max_reintentos_codigo = _validar_max_reintentos(max_reintentos_codigo)
+        self._gestor_transacciones = gestor_transacciones
 
     def emitir_y_entregar(
         self,
@@ -134,40 +137,53 @@ class EmitirYEntregarBoletas:
         """Emite boletas individuales con código CSPRNG y QR, las persiste y las envía al comprador."""
         self._validar_precondiciones(reserva=reserva, pago=pago, comprador=comprador)
 
-        boletas_existentes = list(self._repositorio_boletas.listar_boletas_reserva(reserva.id))
-        if len(boletas_existentes) >= reserva.cantidad:
-            return [_mapear_a_boleta_emitida(boleta) for boleta in boletas_existentes]
+        def _emitir_en_transaccion() -> tuple[list[Boleta], Evento | None, Localidad | None, bool]:
+            if self._gestor_transacciones is not None:
+                self._gestor_transacciones.bloquear_reserva(reserva.id)
 
-        evento, localidad = self._cargar_evento_y_localidad(reserva)
-        emitida_en = self._obtener_ahora_utc()
-        asignaciones = self._calcular_asignaciones_pendientes(
-            reserva=reserva,
-            localidad=localidad,
-            boletas_existentes=boletas_existentes,
-        )
-        pago_id = None if reserva.es_gratuita() else (pago.id if pago is not None else None)
+            boletas_existentes = list(self._repositorio_boletas.listar_boletas_reserva(reserva.id))
+            if len(boletas_existentes) >= reserva.cantidad:
+                return boletas_existentes, None, None, False
 
-        boletas_nuevas: list[Boleta] = []
-        for asignacion in asignaciones:
-            boleta = self._generar_y_persistir_boleta(
+            evento, localidad = self._cargar_evento_y_localidad(reserva)
+            emitida_en = self._obtener_ahora_utc()
+            asignaciones = self._calcular_asignaciones_pendientes(
                 reserva=reserva,
+                localidad=localidad,
+                boletas_existentes=boletas_existentes,
+            )
+            pago_id = None if reserva.es_gratuita() else (pago.id if pago is not None else None)
+
+            boletas_nuevas: list[Boleta] = []
+            for asignacion in asignaciones:
+                boleta = self._generar_y_persistir_boleta(
+                    reserva=reserva,
+                    evento=evento,
+                    localidad=localidad,
+                    pago_id=pago_id,
+                    asignacion=asignacion,
+                    emitida_en=emitida_en,
+                )
+                boletas_nuevas.append(boleta)
+
+            return [*boletas_existentes, *boletas_nuevas], evento, localidad, True
+
+        if self._gestor_transacciones is not None:
+            boletas_completas, evento, localidad, hubo_emision = (
+                self._gestor_transacciones.ejecutar_en_transaccion(_emitir_en_transaccion)
+            )
+        else:
+            boletas_completas, evento, localidad, hubo_emision = _emitir_en_transaccion()
+
+        boletas_emitidas = [_mapear_a_boleta_emitida(boleta) for boleta in boletas_completas]
+        if hubo_emision and evento is not None and localidad is not None:
+            self._entregar_por_mensajeria(
+                comprador=comprador,
                 evento=evento,
                 localidad=localidad,
-                pago_id=pago_id,
-                asignacion=asignacion,
-                emitida_en=emitida_en,
+                boletas=boletas_completas,
+                boletas_emitidas=boletas_emitidas,
             )
-            boletas_nuevas.append(boleta)
-
-        boletas_completas = [*boletas_existentes, *boletas_nuevas]
-        boletas_emitidas = [_mapear_a_boleta_emitida(boleta) for boleta in boletas_completas]
-        self._entregar_por_mensajeria(
-            comprador=comprador,
-            evento=evento,
-            localidad=localidad,
-            boletas=boletas_completas,
-            boletas_emitidas=boletas_emitidas,
-        )
         return boletas_emitidas
 
     def _validar_precondiciones(

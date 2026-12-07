@@ -17,3 +17,7 @@ class GestorTransacciones(Protocol):
     def bloquear_comprador_evento(self, evento_id: UUID, documento: str) -> None:
         """Adquiere el bloqueo lógico transaccional para (evento_id, documento) en la transacción activa."""
         ...
+
+    def bloquear_reserva(self, reserva_id: UUID) -> None:
+        """Adquiere el bloqueo lógico transaccional para `reserva_id` en la transacción activa."""
+        ...

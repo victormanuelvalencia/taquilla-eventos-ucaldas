@@ -14,6 +14,7 @@ from ....core.domain import (
     ConflictoDominioError,
     CupoInsuficienteError,
     DatosCompradorInvalidosError,
+    ErrorCompensacionReembolso,
     ErrorDominio,
     EventoCanceladoError,
     EventoNoDisponibleEnCarteleraError,
@@ -179,6 +180,10 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
         status.HTTP_502_BAD_GATEWAY,
         "pasarela_pago_error",
     ),
+    ErrorCompensacionReembolso: (
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "error_compensacion_reembolso",
+    ),
     DatosCompradorInvalidosError: (
         status.HTTP_400_BAD_REQUEST,
         "datos_comprador_invalidos",
@@ -229,6 +234,13 @@ RESPUESTAS_ERROR_HTTP: Final[dict[int | str, dict[str, Any]]] = {
         "model": ErrorHTTP,
         "description": (
             "Falla técnica o tiempo de espera agotado al comunicarse con la pasarela de pago."
+        ),
+    },
+    status.HTTP_503_SERVICE_UNAVAILABLE: {
+        "model": ErrorHTTP,
+        "description": (
+            "Falla técnica al ejecutar el reembolso automático en la pasarela de pago; "
+            "el intento fue registrado en bitácora de compensación."
         ),
     },
 }

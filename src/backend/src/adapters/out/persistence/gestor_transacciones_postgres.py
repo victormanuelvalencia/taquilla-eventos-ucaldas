@@ -23,6 +23,13 @@ def _clave_bloqueo_comprador_evento(evento_id: UUID, documento: str) -> int:
     return int.from_bytes(resumen, byteorder="big", signed=True)
 
 
+def _clave_bloqueo_reserva(reserva_id: UUID) -> int:
+    """Genera una clave entera de 64 bits con signo y determinista para serializar emisión por reserva."""
+    carga = f"cu08:emision:{reserva_id}".encode()
+    resumen = hashlib.sha256(carga).digest()[:8]
+    return int.from_bytes(resumen, byteorder="big", signed=True)
+
+
 class GestorTransaccionesPostgres:
     """Implementación en PostgreSQL del puerto GestorTransacciones con psycopg v3."""
 
@@ -45,6 +52,16 @@ class GestorTransaccionesPostgres:
 
         conn = self._conexion.requerir_transaccion_activa()
         clave_bloqueo = _clave_bloqueo_comprador_evento(evento_id, documento_limpio)
+        conn.execute(_SQL_BLOQUEAR_COMPRADOR_EVENTO, (clave_bloqueo,))
+
+    def bloquear_reserva(self, reserva_id: UUID) -> None:
+        """Adquiere el bloqueo lógico transaccional para `reserva_id` en la transacción activa."""
+        candidato_reserva: object = reserva_id
+        if not isinstance(candidato_reserva, UUID):
+            raise ValidacionDominioError("El identificador de la reserva debe ser un UUID válido.")
+
+        conn = self._conexion.requerir_transaccion_activa()
+        clave_bloqueo = _clave_bloqueo_reserva(reserva_id)
         conn.execute(_SQL_BLOQUEAR_COMPRADOR_EVENTO, (clave_bloqueo,))
 
 

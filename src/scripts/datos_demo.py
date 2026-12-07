@@ -1,4 +1,4 @@
-"""Carga idempotente de datos semilla de demostración en PostgreSQL y perfiles SIA (CU-01 a CU-06)."""
+"""Carga idempotente de datos semilla de demostración en PostgreSQL y perfiles SIA (CU-01 a CU-07)."""
 
 import sys
 from dataclasses import dataclass
@@ -171,6 +171,8 @@ class ReservaSemilla:
     aplico_descuento_sia: bool = False
     porcentaje_descuento_sia: Decimal = Decimal("0")
     estado_pago: str | None = None
+    proveedor_pasarela: str = "simulada_a"
+    referencia_externa: str | None = None
     emitir_boletas: bool = False
     precio_boleta_cop: Decimal | None = None
     precio_boleta_descuento_cop: Decimal | None = None
@@ -615,6 +617,34 @@ _EVENTOS_SEMILLA: Final[tuple[EventoSemilla, ...]] = (
             ),
         ),
     ),
+    EventoSemilla(
+        clave="evento:cu07-confirmacion-tardia",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Gala Sinfónica Confirmación Tardía CU-07",
+        fecha_hora_bogota=(2026, 12, 15, 19, 0),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:cu07-confirmacion-tardia:platea-con-cupo",
+                nombre="Platea Con Cupo",
+                aforo=10,
+                precio_cop=Decimal("45000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:cu07-confirmacion-tardia:platea-sin-cupo",
+                nombre="Platea Sin Cupo",
+                aforo=3,
+                precio_cop=Decimal("45000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:cu07-confirmacion-tardia:balcon-tope-sia",
+                nombre="Balcón Tope y SIA",
+                aforo=20,
+                precio_cop=Decimal("25000"),
+            ),
+        ),
+    ),
 )
 
 _COMPRADORES_SEMILLA: Final[tuple[CompradorSemilla, ...]] = (
@@ -637,6 +667,21 @@ _COMPRADORES_SEMILLA: Final[tuple[CompradorSemilla, ...]] = (
         documento="1053800001",
         correo="carlos@correo.com",
         celular="3001234567",
+    ),
+    CompradorSemilla(
+        documento="1053800002",
+        correo="laura@correo.com",
+        celular="3001234568",
+    ),
+    CompradorSemilla(
+        documento="1053800003",
+        correo="mateo@correo.com",
+        celular="3001234569",
+    ),
+    CompradorSemilla(
+        documento="1053800004",
+        correo="sofia@correo.com",
+        celular="3001234570",
     ),
 )
 
@@ -1216,6 +1261,155 @@ _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
         creada_en_bogota=(2026, 12, 10, 14, 0),
         expira_en_bogota=(2026, 12, 10, 14, 10),
     ),
+    # Escenarios semilla CU-07 (confirmación tardía con cupo, sin cupo, tope, SIA y evento cancelado)
+    ReservaSemilla(
+        clave="reserva:cu07:tardia-con-cupo",
+        clave_evento="evento:cu07-confirmacion-tardia",
+        clave_localidad="localidad:cu07-confirmacion-tardia:platea-con-cupo",
+        comprador_documento="1053800002",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="vencida",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+        estado_pago="pendiente",
+        proveedor_pasarela="simulada_a",
+        referencia_externa="REF-A-DEMO-701",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu07:tardia-sia-ok",
+        clave_evento="evento:cu07-confirmacion-tardia",
+        clave_localidad="localidad:cu07-confirmacion-tardia:platea-con-cupo",
+        comprador_documento="1053800103",
+        cantidad=2,
+        monto_total_cop=Decimal("67500"),
+        estado="vencida",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+        aplico_descuento_sia=True,
+        porcentaje_descuento_sia=Decimal("50"),
+        estado_pago="pendiente",
+        proveedor_pasarela="simulada_a",
+        referencia_externa="REF-A-DEMO-702",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu07:ocupacion-previa-sin-cupo",
+        clave_evento="evento:cu07-confirmacion-tardia",
+        clave_localidad="localidad:cu07-confirmacion-tardia:platea-sin-cupo",
+        comprador_documento="1053800102",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 10, 14, 11),
+        expira_en_bogota=(2026, 12, 10, 14, 21),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("45000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu07:tardia-sin-cupo",
+        clave_evento="evento:cu07-confirmacion-tardia",
+        clave_localidad="localidad:cu07-confirmacion-tardia:platea-sin-cupo",
+        comprador_documento="1053800003",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="vencida",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+        estado_pago="pendiente",
+        proveedor_pasarela="simulada_a",
+        referencia_externa="REF-A-DEMO-703",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu07:tardia-sin-cupo-b",
+        clave_evento="evento:cu07-confirmacion-tardia",
+        clave_localidad="localidad:cu07-confirmacion-tardia:platea-sin-cupo",
+        comprador_documento="1053800004",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="vencida",
+        creada_en_bogota=(2026, 12, 10, 14, 1),
+        expira_en_bogota=(2026, 12, 10, 14, 11),
+        estado_pago="pendiente",
+        proveedor_pasarela="simulada_b",
+        referencia_externa="REF-B-DEMO-714",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu07:previa-tope-3",
+        clave_evento="evento:cu07-confirmacion-tardia",
+        clave_localidad="localidad:cu07-confirmacion-tardia:balcon-tope-sia",
+        comprador_documento="1053800001",
+        cantidad=3,
+        monto_total_cop=Decimal("75000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 10, 14, 12),
+        expira_en_bogota=(2026, 12, 10, 14, 22),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("25000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu07:tardia-excede-tope",
+        clave_evento="evento:cu07-confirmacion-tardia",
+        clave_localidad="localidad:cu07-confirmacion-tardia:balcon-tope-sia",
+        comprador_documento="1053800001",
+        cantidad=2,
+        monto_total_cop=Decimal("50000"),
+        estado="vencida",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+        estado_pago="pendiente",
+        proveedor_pasarela="simulada_a",
+        referencia_externa="REF-A-DEMO-706",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu07:previa-sia-ocupado",
+        clave_evento="evento:cu07-confirmacion-tardia",
+        clave_localidad="localidad:cu07-confirmacion-tardia:balcon-tope-sia",
+        comprador_documento="1053800101",
+        cantidad=1,
+        monto_total_cop=Decimal("12500"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 10, 14, 12),
+        expira_en_bogota=(2026, 12, 10, 14, 22),
+        aplico_descuento_sia=True,
+        porcentaje_descuento_sia=Decimal("50"),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("25000"),
+        precio_boleta_descuento_cop=Decimal("12500"),
+        boleta_con_descuento_sia=True,
+    ),
+    ReservaSemilla(
+        clave="reserva:cu07:tardia-conflicto-sia",
+        clave_evento="evento:cu07-confirmacion-tardia",
+        clave_localidad="localidad:cu07-confirmacion-tardia:balcon-tope-sia",
+        comprador_documento="1053800101",
+        cantidad=1,
+        monto_total_cop=Decimal("12500"),
+        estado="vencida",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+        aplico_descuento_sia=True,
+        porcentaje_descuento_sia=Decimal("50"),
+        estado_pago="pendiente",
+        proveedor_pasarela="simulada_b",
+        referencia_externa="REF-B-DEMO-707",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu07:tardia-evento-cancelado",
+        clave_evento="evento:obra-teatro-clasico",
+        clave_localidad="localidad:obra-teatro-clasico:general",
+        comprador_documento="1053800001",
+        cantidad=2,
+        monto_total_cop=Decimal("50000"),
+        estado="vencida",
+        creada_en_bogota=(2026, 12, 10, 14, 0),
+        expira_en_bogota=(2026, 12, 10, 14, 10),
+        estado_pago="pendiente",
+        proveedor_pasarela="simulada_b",
+        referencia_externa="REF-B-DEMO-705",
+    ),
 )
 
 _PERFILES_SIA_DEMO: Final[dict[str, EstadoVinculacionSIA]] = dict(VINCULACIONES_SIA_DEMO)
@@ -1355,13 +1549,15 @@ def _insertar_reserva_y_derivados(
     pagos_creados = 0
     if semilla.estado_pago is not None:
         pago_id = _uuid_demo(f"{semilla.clave}:pago")
-        referencia_externa = f"DEMO-REF-{pago_id.hex[:12].upper()}"
+        referencia_externa = (
+            semilla.referencia_externa or f"DEMO-REF-{pago_id.hex[:12].upper()}"
+        )
         fila_pago = conn.execute(
             _SQL_INSERTAR_PAGO_IDEMPOTENTE,
             (
                 pago_id,
                 reserva_id,
-                "simulada_a",
+                semilla.proveedor_pasarela,
                 referencia_externa,
                 semilla.monto_total_cop,
                 semilla.estado_pago,
@@ -1506,6 +1702,21 @@ def main() -> None:
             pid = _uuid_demo(f"{clave_cu06}:pago")
             extra = f" (ref=DEMO-REF-{pid.hex[:12].upper()})"
         print(f"  - {clave_cu06}: id={rid}{extra}")
+    print("Pagos semilla pendientes para confirmación tardía (CU-07):")
+    for clave_cu07 in (
+        "reserva:cu07:tardia-con-cupo",
+        "reserva:cu07:tardia-sia-ok",
+        "reserva:cu07:tardia-sin-cupo",
+        "reserva:cu07:tardia-sin-cupo-b",
+        "reserva:cu07:tardia-excede-tope",
+        "reserva:cu07:tardia-conflicto-sia",
+        "reserva:cu07:tardia-evento-cancelado",
+    ):
+        semilla_cu07 = next(r for r in _RESERVAS_SEMILLA if r.clave == clave_cu07)
+        print(
+            f"  - {clave_cu07}: id={_uuid_demo(clave_cu07)} "
+            f"({semilla_cu07.proveedor_pasarela}, {semilla_cu07.referencia_externa})"
+        )
 
 
 if __name__ == "__main__":
