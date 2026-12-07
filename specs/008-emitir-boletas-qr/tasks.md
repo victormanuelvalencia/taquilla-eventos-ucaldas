@@ -37,7 +37,7 @@
       Depende de: CU-08-T04, CU-06-T06
       Alcance y calidad: Crea `BoletasEmitidasPanel.vue` y lo integra en `PagoReservaPanel.vue` para desplegar de inmediato sin contraseña las `1..4` boletas individuales con código único, precio pagado, marca de descuento SIA, imagen `CodigoQR` (`data:image/svg+xml;base64,...`) y botón de descarga (`.svg`), más aviso destacado ante `advertencia_emision` (`EAC-06`), pasando `vue-tsc` y `npm run build`.
 
-- [ ] CU-08-T06 Ejecutar validación funcional, de seguridad QR (`EAC-05`), modificabilidad (`EAC-02`) y desempeño (`EAC-06`) de `CU-08`
+- [X] CU-08-T06 Ejecutar validación funcional, de seguridad QR (`EAC-05`), modificabilidad (`EAC-02`) y desempeño (`EAC-06`) de `CU-08`
       Issue padre: #31
       Archivos: `specs/008-emitir-boletas-qr/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
