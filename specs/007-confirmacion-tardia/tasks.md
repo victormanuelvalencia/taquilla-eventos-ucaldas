@@ -30,7 +30,7 @@
       Depende de: CU-07-T03, CU-06-T04, CU-08-T04
       Alcance y calidad: Expone `POST /api/pagos/confirmacion-tardia` (`200`, `404`, `503`), implementa `solicitar_reembolso(...)` idempotente y falla configurable en `PasarelaSimuladaA`/`B` (`ADR-004`), registra ambas pasarelas en `bootstrap.py`, amplía `src/scripts/datos_demo.py` con escenarios de confirmación tardía y crea `src/scripts/validar_concurrencia_confirmacion_tardia.py` (`EAC-01`, `EAC-04`).
 
-- [ ] CU-07-T05 Integrar reflejo de estado tardío y panel de demostración de compensación en el `Módulo Web Comprador`
+- [X] CU-07-T05 Integrar reflejo de estado tardío y panel de demostración de compensación en el `Módulo Web Comprador`
       Issue padre: #24
       Archivos: `src/frontend/src/api/comprador.ts`, `src/frontend/src/modules/comprador/store.ts`, `src/frontend/src/modules/comprador/components/PagoReservaPanel.vue`, `src/frontend/src/modules/comprador/views/EventoPublicoDetalleView.vue`
       Escenarios: 1, 3, 4, 5, 6, 7, 8, 9, 12, 17
