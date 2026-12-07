@@ -2,12 +2,15 @@
 import { computed } from "vue";
 
 import type {
+  BoletaEmitidaDto,
   ReservaCreadaDto,
   ResultadoProcesoPagoDto,
 } from "../../../api/comprador";
+import BoletasEmitidasPanel from "./BoletasEmitidasPanel.vue";
 import {
   formatearFechaHoraBogota,
   formatearPrecioCop,
+  normalizarAdvertenciaEmision,
   reservaSigueVigenteEnInstante,
 } from "../store";
 
@@ -104,6 +107,14 @@ const puedeConsultarPendiente = computed<boolean>(
   () => pagoPendiente.value && !bloqueadoPorTiempoOEstado.value,
 );
 
+const boletasEmitidas = computed<BoletaEmitidaDto[]>(
+  () => props.resultadoPago?.boletas_emitidas ?? [],
+);
+
+const advertenciaEmision = computed<string | null>(() =>
+  normalizarAdvertenciaEmision(props.resultadoPago?.advertencia_emision),
+);
+
 const textoBotonPago = computed<string>(() => {
   if (props.procesandoPago) {
     return esGratuita.value ? "Confirmando reserva..." : "Procesando pago...";
@@ -140,6 +151,12 @@ const textoBotonPago = computed<string>(() => {
       >
         Pago {{ resultadoPago.pago_estado }}
       </span>
+      <span
+        v-else-if="estaConfirmada && esGratuita"
+        class="panel-pago__estado panel-pago__estado--aprobado"
+      >
+        Entrada libre (0 COP)
+      </span>
     </div>
 
     <div v-if="errorPago" class="panel-pago__alerta panel-pago__alerta--error" role="alert">
@@ -148,12 +165,12 @@ const textoBotonPago = computed<string>(() => {
     </div>
 
     <div
-      v-if="resultadoPago?.advertencia_emision"
+      v-if="!estaConfirmada && advertenciaEmision"
       class="panel-pago__alerta panel-pago__alerta--advertencia"
       role="alert"
     >
       <strong>Compra confirmada con aviso de entrega</strong>
-      <p>{{ resultadoPago.advertencia_emision }}</p>
+      <p>{{ advertenciaEmision }}</p>
     </div>
 
     <div v-if="estaConfirmada" class="panel-pago__confirmacion">
@@ -175,37 +192,13 @@ const textoBotonPago = computed<string>(() => {
         </div>
       </dl>
 
-      <div v-if="resultadoPago && resultadoPago.boletas_emitidas.length > 0" class="lista-boletas">
-        <h4 class="lista-boletas__titulo">
-          Boletas emitidas ({{ resultadoPago.boletas_emitidas.length }})
-        </h4>
-        <div class="lista-boletas__grid">
-          <article
-            v-for="boleta in resultadoPago.boletas_emitidas"
-            :key="boleta.id"
-            class="tarjeta-boleta"
-          >
-            <div class="tarjeta-boleta__info">
-              <p class="tarjeta-boleta__codigo">
-                Código: <code>{{ boleta.codigo }}</code>
-              </p>
-              <p class="tarjeta-boleta__detalle">
-                Valor: {{ formatearPrecioCop(boleta.precio_pagado_cop) }}
-                <span v-if="boleta.tiene_descuento_sia" class="insignia-sia">Descuento SIA</span>
-              </p>
-              <p class="tarjeta-boleta__fecha">
-                Emitida: {{ formatearFechaHoraBogota(boleta.emitida_en) }}
-              </p>
-            </div>
-            <img
-              v-if="boleta.codigo_qr_imagen_base64"
-              class="tarjeta-boleta__qr"
-              :src="`data:image/${boleta.codigo_qr_formato || 'png'};base64,${boleta.codigo_qr_imagen_base64}`"
-              :alt="`Código QR de la boleta ${boleta.codigo}`"
-            />
-          </article>
-        </div>
-      </div>
+      <BoletasEmitidasPanel
+        :boletas="boletasEmitidas"
+        :evento-nombre="reserva.evento_nombre"
+        :localidad-nombre="reserva.localidad_nombre"
+        :porcentaje-descuento-sia="reserva.porcentaje_descuento_sia"
+        :advertencia-emision="advertenciaEmision"
+      />
     </div>
 
     <div v-else-if="bloqueadoPorTiempoOEstado" class="panel-pago__alerta panel-pago__alerta--aviso">
@@ -322,7 +315,7 @@ const textoBotonPago = computed<string>(() => {
 .panel-pago__subtitulo {
   margin: 0.2rem 0 0;
   font-size: 0.9rem;
-  color: var(--color-texto-suave);
+  color: var(--color-texto-secundario);
 }
 
 .panel-pago__estado {
@@ -394,7 +387,7 @@ const textoBotonPago = computed<string>(() => {
 
 .panel-pago__metadatos dt {
   font-size: 0.75rem;
-  color: var(--color-texto-suave);
+  color: var(--color-texto-secundario);
 }
 
 .panel-pago__metadatos dd {
@@ -409,62 +402,49 @@ const textoBotonPago = computed<string>(() => {
   gap: 0.6rem;
 }
 
+.panel-pago__confirmacion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
 .panel-pago__acciones-contenedor {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
 
-.lista-boletas__titulo {
-  margin: 0.75rem 0 0.5rem;
-  font-size: 0.95rem;
+.boton {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.55rem 1rem;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.lista-boletas__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.75rem;
+.boton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-.tarjeta-boleta {
+.boton--primario {
+  background-color: var(--color-primario);
+  color: #ffffff;
+}
+
+.boton--primario:hover:not(:disabled) {
+  background-color: var(--color-primario-claro);
+}
+
+.boton--secundario {
   background-color: var(--color-superficie);
-  border: 1px solid var(--color-borde);
-  border-radius: var(--radio-base);
-  padding: 0.75rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
+  border-color: var(--color-borde);
+  color: var(--color-texto);
 }
 
-.tarjeta-boleta__info {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.85rem;
-}
-
-.tarjeta-boleta__info p {
-  margin: 0;
-}
-
-.tarjeta-boleta__qr {
-  width: 84px;
-  height: 84px;
-  object-fit: contain;
-  border: 1px solid var(--color-borde);
-  border-radius: 4px;
-  background-color: #ffffff;
-}
-
-.insignia-sia {
-  display: inline-block;
-  margin-left: 0.35rem;
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  background-color: #dbeafe;
-  color: #1e40af;
-  font-size: 0.72rem;
-  font-weight: 700;
+.boton--secundario:hover:not(:disabled) {
+  background-color: #e2e8f0;
 }
 </style>

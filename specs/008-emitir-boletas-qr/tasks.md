@@ -30,7 +30,7 @@
       Depende de: CU-08-T03, CU-06-T05
       Alcance y calidad: Implementa los dos adaptadores intercambiables de `ServicioMensajeria` (`MENSAJERIA_PROVEEDOR=consola|archivo`, `MENSAJERIA_ARCHIVO_RUTA`, `MENSAJERIA_SIMULAR_FALLA`) con `0` cambios en `core/` (`EAC-02`, `ADR-004`), reemplaza el adaptador puente temporal de `CU-06` en `bootstrap.py` (`DT-03`) conectando `EmitirYEntregarBoletas`, y documenta las variables en `.env.example` y `README.md`.
 
-- [ ] CU-08-T05 Implementar visualización y descarga inmediata de boletas con código QR en el `Módulo Web Comprador`
+- [X] CU-08-T05 Implementar visualización y descarga inmediata de boletas con código QR en el `Módulo Web Comprador`
       Issue padre: #31
       Archivos: `src/frontend/src/api/comprador.ts`, `src/frontend/src/modules/comprador/store.ts`, `src/frontend/src/modules/comprador/components/BoletasEmitidasPanel.vue`, `src/frontend/src/modules/comprador/components/PagoReservaPanel.vue`
       Escenarios: 1, 2, 3, 8, 10, 12
