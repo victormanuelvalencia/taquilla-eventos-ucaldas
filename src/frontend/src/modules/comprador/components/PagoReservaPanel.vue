@@ -3,15 +3,20 @@ import { computed } from "vue";
 
 import type {
   BoletaEmitidaDto,
+  ConfirmacionTardiaResultadoDto,
   ReservaCreadaDto,
   ResultadoProcesoPagoDto,
 } from "../../../api/comprador";
 import BoletasEmitidasPanel from "./BoletasEmitidasPanel.vue";
 import {
+  etiquetaAccionConfirmacionTardia,
   formatearFechaHoraBogota,
   formatearPrecioCop,
+  instanteAlcanzoInicioEvento,
+  mismaReferenciaPago,
   normalizarAdvertenciaEmision,
   reservaSigueVigenteEnInstante,
+  useCompradorStore,
 } from "../store";
 
 const props = withDefaults(
@@ -39,7 +44,28 @@ const emit = defineEmits<{
   consultarEstado: [];
 }>();
 
+const store = useCompradorStore();
+
 const esGratuita = computed<boolean>(() => props.reserva.monto_total_cop === 0);
+
+const confirmacionTardiaAsociada = computed<ConfirmacionTardiaResultadoDto | null>(() => {
+  const resultadoTardio = store.resultadoConfirmacionTardia;
+  const refTardia = store.referenciaConfirmacionTardia;
+  if (!resultadoTardio || !refTardia) {
+    return null;
+  }
+  if (
+    mismaReferenciaPago(
+      refTardia.proveedor_pasarela,
+      refTardia.referencia_externa,
+      props.resultadoPago?.proveedor_pasarela,
+      props.resultadoPago?.referencia_externa,
+    )
+  ) {
+    return resultadoTardio;
+  }
+  return null;
+});
 
 const sigueVigenteSegunReloj = computed<boolean>(
   () =>
@@ -47,22 +73,15 @@ const sigueVigenteSegunReloj = computed<boolean>(
     reservaSigueVigenteEnInstante(props.reserva.expira_en, props.instanteRelojIso),
 );
 
-const eventoYaInicio = computed<boolean>(() => {
-  if (!props.eventoFechaHoraInicio || !props.instanteRelojIso) {
-    return false;
-  }
-  const inicioMs = Date.parse(props.eventoFechaHoraInicio);
-  const relojMs = Date.parse(props.instanteRelojIso);
-  if (Number.isNaN(inicioMs) || Number.isNaN(relojMs)) {
-    return false;
-  }
-  return relojMs >= inicioMs;
-});
+const eventoYaInicio = computed<boolean>(() =>
+  instanteAlcanzoInicioEvento(props.eventoFechaHoraInicio, props.instanteRelojIso),
+);
 
 const estaConfirmada = computed<boolean>(
   () =>
     props.reserva.estado === "confirmada" ||
-    props.resultadoPago?.reserva_estado === "confirmada",
+    props.resultadoPago?.reserva_estado === "confirmada" ||
+    confirmacionTardiaAsociada.value?.reserva_estado === "confirmada",
 );
 
 const estaAnulada = computed<boolean>(
@@ -72,7 +91,14 @@ const estaAnulada = computed<boolean>(
 );
 
 const estaReembolsada = computed<boolean>(
-  () => props.resultadoPago?.pago_estado === "reembolsado",
+  () =>
+    !estaConfirmada.value &&
+    (props.resultadoPago?.pago_estado === "reembolsado" ||
+      confirmacionTardiaAsociada.value?.pago_estado === "reembolsado"),
+);
+
+const estadoPagoVisible = computed(
+  () => confirmacionTardiaAsociada.value?.pago_estado ?? props.resultadoPago?.pago_estado ?? null,
 );
 
 const plazoVencido = computed<boolean>(
@@ -83,11 +109,11 @@ const plazoVencido = computed<boolean>(
 );
 
 const pagoPendiente = computed<boolean>(
-  () => !estaConfirmada.value && props.resultadoPago?.pago_estado === "pendiente",
+  () => !estaConfirmada.value && !estaReembolsada.value && estadoPagoVisible.value === "pendiente",
 );
 
 const pagoRechazado = computed<boolean>(
-  () => !estaConfirmada.value && props.resultadoPago?.pago_estado === "rechazado",
+  () => !estaConfirmada.value && !estaReembolsada.value && estadoPagoVisible.value === "rechazado",
 );
 
 const bloqueadoPorTiempoOEstado = computed<boolean>(
@@ -107,13 +133,47 @@ const puedeConsultarPendiente = computed<boolean>(
   () => pagoPendiente.value && !bloqueadoPorTiempoOEstado.value,
 );
 
-const boletasEmitidas = computed<BoletaEmitidaDto[]>(
-  () => props.resultadoPago?.boletas_emitidas ?? [],
+const puedeSimularConfirmacionTardia = computed<boolean>(() =>
+  Boolean(
+    store.relojDemoDisponible &&
+      props.resultadoPago?.proveedor_pasarela?.trim() &&
+      props.resultadoPago?.referencia_externa?.trim(),
+  ),
 );
 
+const boletasEmitidas = computed<BoletaEmitidaDto[]>(() => {
+  if ((confirmacionTardiaAsociada.value?.boletas_emitidas.length ?? 0) > 0) {
+    return confirmacionTardiaAsociada.value?.boletas_emitidas ?? [];
+  }
+  return props.resultadoPago?.boletas_emitidas ?? [];
+});
+
 const advertenciaEmision = computed<string | null>(() =>
-  normalizarAdvertenciaEmision(props.resultadoPago?.advertencia_emision),
+  normalizarAdvertenciaEmision(
+    confirmacionTardiaAsociada.value?.advertencia ?? props.resultadoPago?.advertencia_emision,
+  ),
 );
+
+const motivoReembolso = computed<string>(
+  () =>
+    confirmacionTardiaAsociada.value?.motivo?.trim() ||
+    "La confirmación tardía no cumplió todas las reglas de cupo, horario, tope o beneficio SIA; se ejecutó el reembolso automático sin emitir boletas.",
+);
+
+async function ejecutarSimulacionConfirmacionTardia(): Promise<void> {
+  const proveedor = props.resultadoPago?.proveedor_pasarela?.trim() ?? "";
+  const referencia = props.resultadoPago?.referencia_externa?.trim() ?? "";
+  if (!proveedor || !referencia) {
+    return;
+  }
+  await store.procesarConfirmacionTardia(
+    {
+      proveedor_pasarela: proveedor,
+      referencia_externa: referencia,
+    },
+    props.reserva.evento_id,
+  );
+}
 
 const textoBotonPago = computed<string>(() => {
   if (props.procesandoPago) {
@@ -134,7 +194,14 @@ const textoBotonPago = computed<string>(() => {
     <div class="panel-pago__cabecera">
       <div>
         <h3 class="panel-pago__titulo">
-          <template v-if="estaConfirmada">Compra confirmada</template>
+          <template v-if="estaConfirmada">
+            {{
+              confirmacionTardiaAsociada
+                ? "Compra confirmada por confirmación tardía"
+                : "Compra confirmada"
+            }}
+          </template>
+          <template v-else-if="estaReembolsada">Pago reembolsado por compensación</template>
           <template v-else-if="esGratuita">Confirmación de entrada libre (0 COP)</template>
           <template v-else>Pago en línea sin contraseña</template>
         </h3>
@@ -145,11 +212,11 @@ const textoBotonPago = computed<string>(() => {
       </div>
 
       <span
-        v-if="resultadoPago?.pago_estado"
+        v-if="estadoPagoVisible"
         class="panel-pago__estado"
-        :class="`panel-pago__estado--${resultadoPago.pago_estado}`"
+        :class="`panel-pago__estado--${estadoPagoVisible}`"
       >
-        Pago {{ resultadoPago.pago_estado }}
+        Pago {{ estadoPagoVisible }}
       </span>
       <span
         v-else-if="estaConfirmada && esGratuita"
@@ -165,7 +232,16 @@ const textoBotonPago = computed<string>(() => {
     </div>
 
     <div
-      v-if="!estaConfirmada && advertenciaEmision"
+      v-if="store.errorConfirmacionTardia && !estaConfirmada && !estaReembolsada"
+      class="panel-pago__alerta panel-pago__alerta--error"
+      role="alert"
+    >
+      <strong>Incidencia al procesar la confirmación tardía / compensación</strong>
+      <p>{{ store.errorConfirmacionTardia }}</p>
+    </div>
+
+    <div
+      v-if="!estaConfirmada && !estaReembolsada && advertenciaEmision"
       class="panel-pago__alerta panel-pago__alerta--advertencia"
       role="alert"
     >
@@ -174,11 +250,26 @@ const textoBotonPago = computed<string>(() => {
     </div>
 
     <div v-if="estaConfirmada" class="panel-pago__confirmacion">
-      <p class="panel-pago__mensaje">
-        {{
-          resultadoPago?.mensaje ||
-          "Tu reserva fue confirmada exitosamente."
-        }}
+      <div class="panel-pago__fila-estado">
+        <p class="panel-pago__mensaje">
+          {{
+            resultadoPago?.mensaje ||
+            "Tu reserva fue confirmada exitosamente."
+          }}
+        </p>
+        <span
+          v-if="confirmacionTardiaAsociada"
+          class="panel-pago__insignia-tardia"
+        >
+          {{ etiquetaAccionConfirmacionTardia(confirmacionTardiaAsociada.accion) }}
+        </span>
+      </div>
+
+      <p
+        v-if="confirmacionTardiaAsociada?.motivo"
+        class="panel-pago__nota-detalle"
+      >
+        {{ confirmacionTardiaAsociada.motivo }}
       </p>
 
       <dl v-if="resultadoPago?.pago_id" class="panel-pago__metadatos">
@@ -199,36 +290,171 @@ const textoBotonPago = computed<string>(() => {
         :porcentaje-descuento-sia="reserva.porcentaje_descuento_sia"
         :advertencia-emision="advertenciaEmision"
       />
+
+      <p
+        v-if="boletasEmitidas.length === 0 && !advertenciaEmision"
+        class="panel-pago__nota-detalle"
+      >
+        Tu compra quedó confirmada y las boletas con código QR fueron enviadas al canal de
+        mensajería configurado.
+      </p>
+
+      <div
+        v-if="puedeSimularConfirmacionTardia && confirmacionTardiaAsociada"
+        class="panel-pago__demo-tardia"
+      >
+        <span class="panel-pago__demo-etiqueta">
+          Modo demo: reenviar la misma confirmación para comprobar idempotencia (sin duplicar
+          boletas ni cobros)
+        </span>
+        <button
+          type="button"
+          class="boton boton--secundario"
+          :disabled="store.procesandoConfirmacionTardia"
+          @click="ejecutarSimulacionConfirmacionTardia"
+        >
+          {{
+            store.procesandoConfirmacionTardia
+              ? "Reenviando..."
+              : "Reenviar confirmación tardía (idempotencia)"
+          }}
+        </button>
+      </div>
     </div>
 
-    <div v-else-if="bloqueadoPorTiempoOEstado" class="panel-pago__alerta panel-pago__alerta--aviso">
-      <template v-if="eventoYaInicio">
-        <strong>Pagos cerrados por inicio del evento</strong>
-        <p>
-          El evento alcanzó su hora de inicio. Ya no es posible iniciar ni reintentar pagos sobre
-          esta reserva.
-          <template v-if="pagoPendiente">
-            Cualquier aprobación posterior del pago pendiente será atendida por confirmación tardía.
-          </template>
-        </p>
-      </template>
-      <template v-else-if="plazoVencido">
-        <strong>Plazo de 10 minutos vencido</strong>
-        <p>
-          La reserva expiró a las {{ formatearFechaHoraBogota(reserva.expira_en) }}. No es posible
-          procesar nuevos pagos.
-          <template v-if="pagoPendiente">
-            Cualquier aprobación posterior del pago pendiente será atendida por confirmación tardía.
-          </template>
-        </p>
-      </template>
-      <template v-else-if="estaAnulada">
-        <strong>Reserva anulada</strong>
-        <p>La reserva se encuentra anulada y no admite pagos.</p>
-      </template>
-      <template v-else-if="estaReembolsada">
-        <strong>Pago reembolsado</strong>
-        <p>El pago previo quedó en estado reembolsado y la reserva no admite nuevos cobros.</p>
+    <div v-else-if="estaReembolsada" class="panel-pago__reembolso">
+      <div class="panel-pago__alerta panel-pago__alerta--error" role="status">
+        <div class="panel-pago__fila-estado">
+          <strong>Reembolso automático ejecutado — sin emisión de boletas</strong>
+          <span
+            v-if="confirmacionTardiaAsociada"
+            class="panel-pago__insignia-tardia panel-pago__insignia-tardia--reembolso"
+          >
+            {{ etiquetaAccionConfirmacionTardia(confirmacionTardiaAsociada.accion) }}
+          </span>
+        </div>
+        <p>{{ motivoReembolso }}</p>
+      </div>
+
+      <div
+        v-if="advertenciaEmision"
+        class="panel-pago__alerta panel-pago__alerta--advertencia"
+        role="alert"
+      >
+        <strong>Aviso en la notificación del reembolso</strong>
+        <p>{{ advertenciaEmision }}</p>
+      </div>
+
+      <p v-else class="panel-pago__nota-detalle">
+        La notificación del reembolso automático fue enviada por el servicio de mensajería al
+        comprador y la reserva permanece sin confirmar ni consumir cupos.
+      </p>
+
+      <dl class="panel-pago__metadatos">
+        <div>
+          <dt>Pasarela reembolsada</dt>
+          <dd>{{ resultadoPago?.proveedor_pasarela || "Pasarela configurada" }}</dd>
+        </div>
+        <div>
+          <dt>Referencia externa</dt>
+          <dd><code>{{ resultadoPago?.referencia_externa || "N/A" }}</code></dd>
+        </div>
+        <div>
+          <dt>Monto reembolsado</dt>
+          <dd>{{ formatearPrecioCop(reserva.monto_total_cop) }}</dd>
+        </div>
+      </dl>
+
+      <div v-if="puedeSimularConfirmacionTardia" class="panel-pago__demo-tardia">
+        <span class="panel-pago__demo-etiqueta">
+          Modo demo: reenviar la misma confirmación para comprobar idempotencia (sin repetir
+          reembolso ni notificaciones)
+        </span>
+        <button
+          type="button"
+          class="boton boton--secundario"
+          :disabled="store.procesandoConfirmacionTardia"
+          @click="ejecutarSimulacionConfirmacionTardia"
+        >
+          {{
+            store.procesandoConfirmacionTardia
+              ? "Reenviando..."
+              : "Reenviar confirmación tardía (idempotencia)"
+          }}
+        </button>
+      </div>
+    </div>
+
+    <div v-else-if="bloqueadoPorTiempoOEstado" class="panel-pago__bloqueo-contenedor">
+      <div class="panel-pago__alerta panel-pago__alerta--aviso">
+        <template v-if="eventoYaInicio">
+          <strong>Pagos cerrados por inicio del evento</strong>
+          <p>
+            El evento alcanzó su hora de inicio. Ya no es posible iniciar ni reintentar pagos sobre
+            esta reserva.
+            <template v-if="pagoPendiente">
+              Cualquier aprobación posterior del pago pendiente será atendida por confirmación
+              tardía (compensación automática).
+            </template>
+          </p>
+        </template>
+        <template v-else-if="plazoVencido">
+          <strong>Plazo de 10 minutos vencido</strong>
+          <p>
+            La reserva expiró a las {{ formatearFechaHoraBogota(reserva.expira_en) }}. No es posible
+            procesar nuevos pagos.
+            <template v-if="pagoPendiente">
+              Cualquier aprobación posterior del pago pendiente será atendida por confirmación
+              tardía.
+            </template>
+          </p>
+        </template>
+        <template v-else-if="estaAnulada">
+          <strong>Reserva anulada</strong>
+          <p>La reserva se encuentra anulada y no admite pagos.</p>
+        </template>
+      </div>
+
+      <template v-if="pagoPendiente">
+        <dl class="panel-pago__metadatos">
+          <div>
+            <dt>Proveedor</dt>
+            <dd>{{ resultadoPago?.proveedor_pasarela || "Pasarela configurada" }}</dd>
+          </div>
+          <div>
+            <dt>Referencia</dt>
+            <dd><code>{{ resultadoPago?.referencia_externa || "N/A" }}</code></dd>
+          </div>
+          <div>
+            <dt>Vigencia original</dt>
+            <dd>{{ formatearFechaHoraBogota(reserva.expira_en) }} (vencida)</dd>
+          </div>
+        </dl>
+
+        <div class="panel-pago__acciones">
+          <button
+            type="button"
+            class="boton boton--secundario"
+            :disabled="consultandoEstado"
+            @click="emit('consultarEstado')"
+          >
+            {{ consultandoEstado ? "Consultando estado..." : "Refrescar estado del pago" }}
+          </button>
+
+          <button
+            v-if="puedeSimularConfirmacionTardia"
+            type="button"
+            class="boton boton--primario"
+            :disabled="store.procesandoConfirmacionTardia"
+            @click="ejecutarSimulacionConfirmacionTardia"
+          >
+            {{
+              store.procesandoConfirmacionTardia
+                ? "Procesando confirmación tardía..."
+                : "Simular confirmación tardía aprobada (Modo Demo)"
+            }}
+          </button>
+        </div>
       </template>
     </div>
 
@@ -402,10 +628,61 @@ const textoBotonPago = computed<string>(() => {
   gap: 0.6rem;
 }
 
-.panel-pago__confirmacion {
+.panel-pago__confirmacion,
+.panel-pago__reembolso,
+.panel-pago__bloqueo-contenedor {
   display: flex;
   flex-direction: column;
+  gap: 0.7rem;
+}
+
+.panel-pago__fila-estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.panel-pago__insignia-tardia {
+  display: inline-block;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background-color: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #93c5fd;
+}
+
+.panel-pago__insignia-tardia--reembolso {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.panel-pago__nota-detalle {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--color-texto-secundario);
+}
+
+.panel-pago__demo-tardia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radio-base);
+  background-color: #f8fafc;
+  border: 1px dashed #94a3b8;
+}
+
+.panel-pago__demo-etiqueta {
+  font-size: 0.82rem;
+  color: var(--color-texto-secundario);
+  max-width: 60ch;
 }
 
 .panel-pago__acciones-contenedor {

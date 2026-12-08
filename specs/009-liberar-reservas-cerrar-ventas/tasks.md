@@ -2,7 +2,7 @@
 
 > **Referencia:** Descomposición de [`specs/009-liberar-reservas-cerrar-ventas/spec.md`](spec.md) y [`specs/009-liberar-reservas-cerrar-ventas/plan.md`](plan.md) para el issue padre **`#26` (`[CU-09] Liberar reservas vencidas y cerrar ventas`)**. Organizada en **5 tareas** (≤ 4 h cada una, sin responsable asignado), ordenadas de adentro hacia afuera.
 
-- [ ] CU-09-T01 Actualizar firma de `Reserva.marcar_vencida(ahora: datetime)` y consolidar cierre de ventas en el dominio
+- [X] CU-09-T01 Actualizar firma de `Reserva.marcar_vencida(ahora: datetime)` y consolidar cierre de ventas en el dominio
       Issue padre: #26
       Archivos: `src/backend/src/core/domain/reserva.py`, `src/backend/src/core/domain/evento.py`, `src/backend/src/core/domain/excepciones.py`
       Escenarios: 1, 2, 3, 4, 7
