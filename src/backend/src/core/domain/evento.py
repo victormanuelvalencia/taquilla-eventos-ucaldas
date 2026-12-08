@@ -7,12 +7,14 @@ from uuid import UUID
 
 from .excepciones import (
     ConflictoDominioError,
+    EventoNoDisponibleParaReservaError,
     EventoNoEditableError,
     EventoNoPublicableError,
     EventoSinLocalidadesError,
     LocalidadNoEncontradaError,
     NombreLocalidadDuplicadoError,
     ValidacionDominioError,
+    VentasCerradasEventoError,
 )
 from .localidad import Localidad
 
@@ -146,20 +148,39 @@ class Evento:
         self.localidades = localidades_validadas
         self.estado = EstadoEvento.publicado
 
+    def ha_iniciado(self, ahora: datetime) -> bool:
+        """Indica si el evento ya alcanzó o superó exactamente su fecha y hora de inicio en UTC."""
+        ahora_utc = _validar_fecha_hora_utc(
+            ahora,
+            "La fecha y hora actual debe incluir zona horaria (UTC).",
+        )
+        return ahora_utc >= self.fecha_hora_inicio
+
     def esta_en_cartelera(self, ahora: datetime) -> bool:
         """Indica si el evento está publicado y aún no alcanza su hora de inicio."""
         return self._esta_publicado_antes_de_inicio(ahora)
 
     def esta_abierto_para_ventas(self, ahora: datetime) -> bool:
-        """Indica si el evento está publicado y abierto para reservas y pagos."""
+        """Indica si el evento está publicado y abierto para reservas y pagos (ahora < fecha_hora_inicio)."""
         return self._esta_publicado_antes_de_inicio(ahora)
+
+    def validar_abierto_para_ventas(self, ahora: datetime) -> None:
+        """Verifica que el evento esté publicado y no haya alcanzado su hora de inicio."""
+        ahora_utc = _validar_fecha_hora_utc(
+            ahora,
+            "La fecha y hora actual debe incluir zona horaria (UTC).",
+        )
+        if self.estado is not EstadoEvento.publicado:
+            raise EventoNoDisponibleParaReservaError()
+        if ahora_utc >= self.fecha_hora_inicio:
+            raise VentasCerradasEventoError()
 
     def _esta_publicado_antes_de_inicio(self, ahora: datetime) -> bool:
         ahora_utc = _validar_fecha_hora_utc(
             ahora,
             "La fecha y hora actual debe incluir zona horaria (UTC).",
         )
-        return self.estado == EstadoEvento.publicado and ahora_utc < self.fecha_hora_inicio
+        return self.estado is EstadoEvento.publicado and ahora_utc < self.fecha_hora_inicio
 
     def _validar_identificadores_evento(self) -> None:
         id_evento: object = self.id
