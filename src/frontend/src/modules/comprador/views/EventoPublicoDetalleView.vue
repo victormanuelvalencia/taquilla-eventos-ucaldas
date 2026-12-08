@@ -3,11 +3,16 @@ import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
 import type { CrearReservaPeticion, ReservaCreadaDto } from "../../../api/comprador";
+import BoletasEmitidasPanel from "../components/BoletasEmitidasPanel.vue";
 import ReservaConfirmadaPanel from "../components/ReservaConfirmadaPanel.vue";
 import ReservaForm from "../components/ReservaForm.vue";
 import {
+  etiquetaAccionConfirmacionTardia,
+  etiquetaEstadoReserva,
   formatearCupoDisponible,
   formatearPrecioCop,
+  mismaReferenciaPago,
+  normalizarAdvertenciaEmision,
   useCompradorStore,
 } from "../store";
 
@@ -20,6 +25,8 @@ const store = useCompradorStore();
 const localidadPreseleccionadaId = ref("");
 const claveExitoReserva = ref(0);
 const contenedorFormularioRef = ref<HTMLElement | null>(null);
+const proveedorDemo = ref<"simulada_a" | "simulada_b">("simulada_a");
+const referenciaDemo = ref("");
 
 const reservaDelEvento = computed<ReservaCreadaDto | null>(() => {
   if (store.reservaActual && store.reservaActual.evento_id === props.eventoId) {
@@ -27,6 +34,35 @@ const reservaDelEvento = computed<ReservaCreadaDto | null>(() => {
   }
   return null;
 });
+
+const fechaHoraInicioEvento = computed<string | null>(
+  () => store.eventoActual?.fecha_hora_inicio ?? store.ultimoInicioEventoActual,
+);
+
+const pagoActualCoincideConDemo = computed<boolean>(() =>
+  Boolean(
+    reservaDelEvento.value &&
+      store.resultadoPagoActual?.proveedor_pasarela &&
+      store.resultadoPagoActual?.referencia_externa,
+  ),
+);
+
+const resultadoDemoYaReflejadoEnReserva = computed<boolean>(() =>
+  Boolean(
+    reservaDelEvento.value &&
+      store.referenciaConfirmacionTardia &&
+      mismaReferenciaPago(
+        store.referenciaConfirmacionTardia.proveedor_pasarela,
+        store.referenciaConfirmacionTardia.referencia_externa,
+        store.resultadoPagoActual?.proveedor_pasarela,
+        store.resultadoPagoActual?.referencia_externa,
+      ),
+  ),
+);
+
+const advertenciaResultadoDemo = computed<string | null>(() =>
+  normalizarAdvertenciaEmision(store.resultadoConfirmacionTardia?.advertencia),
+);
 
 function sincronizarLocalidadPreseleccionada(): void {
   const lista = store.eventoActual?.localidades ?? [];
@@ -56,15 +92,46 @@ async function manejarCrearReserva(peticion: CrearReservaPeticion): Promise<void
   }
 }
 
+function cargarReferenciaPagoActualEnDemo(): void {
+  const proveedor = store.resultadoPagoActual?.proveedor_pasarela?.trim().toLowerCase();
+  const referencia = store.resultadoPagoActual?.referencia_externa?.trim();
+  if (!proveedor || !referencia) {
+    return;
+  }
+  if (proveedor === "simulada_a" || proveedor === "simulada_b") {
+    proveedorDemo.value = proveedor;
+  }
+  referenciaDemo.value = referencia;
+}
+
+async function manejarConfirmacionTardiaDemo(): Promise<void> {
+  await store.procesarConfirmacionTardia(
+    {
+      proveedor_pasarela: proveedorDemo.value,
+      referencia_externa: referenciaDemo.value,
+    },
+    props.eventoId,
+  );
+  sincronizarLocalidadPreseleccionada();
+}
+
 onMounted(async () => {
   store.prepararContextoEvento(props.eventoId);
   await cargarDetalle();
 });
 
 watch(
+  () => store.eventoActual,
+  () => {
+    sincronizarLocalidadPreseleccionada();
+  },
+);
+
+watch(
   () => props.eventoId,
   async (nuevoEventoId) => {
     localidadPreseleccionadaId.value = "";
+    referenciaDemo.value = "";
     store.prepararContextoEvento(nuevoEventoId);
     await cargarDetalle();
   },
@@ -92,7 +159,7 @@ watch(
       v-if="reservaDelEvento"
       :reserva="reservaDelEvento"
       :instante-reloj-iso="store.relojDemo?.fecha_hora_utc ?? null"
-      :evento-fecha-hora-inicio="store.eventoActual?.fecha_hora_inicio ?? null"
+      :evento-fecha-hora-inicio="fechaHoraInicioEvento"
       :resultado-pago="store.resultadoPagoActual"
       :procesando-pago="store.procesandoPago"
       :consultando-estado-pago="store.consultandoEstadoPago"
@@ -194,6 +261,137 @@ watch(
         />
       </div>
     </template>
+
+    <section
+      v-if="store.relojDemoDisponible"
+      class="tarjeta panel-demo-cu07"
+      aria-label="Panel de demostración de confirmación tardía y compensación"
+    >
+      <div class="panel-demo-cu07__cabecera">
+        <div>
+          <span class="panel-demo-cu07__insignia">Modo Demo ESC-03 (CU-07)</span>
+          <h2 class="panel-demo-cu07__titulo">
+            Demostración de confirmación tardía y compensación automática
+          </h2>
+          <p class="panel-demo-cu07__descripcion">
+            Simula la llegada de una notificación aprobada desde la pasarela para una reserva con
+            pago pendiente (<code>POST /api/pagos/confirmacion-tardia</code>) sin cuentas ni
+            contraseñas.
+          </p>
+        </div>
+
+        <button
+          v-if="pagoActualCoincideConDemo"
+          type="button"
+          class="boton boton--secundario boton--compacto"
+          :disabled="store.procesandoConfirmacionTardia"
+          @click="cargarReferenciaPagoActualEnDemo"
+        >
+          Usar pago de reserva actual
+        </button>
+      </div>
+
+      <form class="panel-demo-cu07__form" @submit.prevent="manejarConfirmacionTardiaDemo">
+        <label class="campo-demo">
+          <span class="campo-demo__etiqueta">Proveedor de pasarela</span>
+          <select
+            v-model="proveedorDemo"
+            class="campo-demo__entrada"
+            :disabled="store.procesandoConfirmacionTardia"
+          >
+            <option value="simulada_a">simulada_a (PasarelaSimuladaA)</option>
+            <option value="simulada_b">simulada_b (PasarelaSimuladaB)</option>
+          </select>
+        </label>
+
+        <label class="campo-demo campo-demo--referencia">
+          <span class="campo-demo__etiqueta">Referencia externa</span>
+          <input
+            v-model="referenciaDemo"
+            type="text"
+            class="campo-demo__entrada"
+            placeholder="Ej. REF-A-DEMO-701 o REF-B-DEMO-707"
+            :disabled="store.procesandoConfirmacionTardia"
+          />
+        </label>
+
+        <div class="panel-demo-cu07__acciones">
+          <button
+            type="submit"
+            class="boton boton--primario"
+            :disabled="store.procesandoConfirmacionTardia || !referenciaDemo.trim()"
+          >
+            {{
+              store.procesandoConfirmacionTardia
+                ? "Procesando..."
+                : "Enviar confirmación tardía"
+            }}
+          </button>
+        </div>
+      </form>
+
+      <div
+        v-if="store.errorConfirmacionTardia"
+        class="alerta-demo alerta-demo--error"
+        role="alert"
+      >
+        <strong>No se pudo completar la confirmación tardía</strong>
+        <p>{{ store.errorConfirmacionTardia }}</p>
+      </div>
+
+      <div
+        v-if="store.resultadoConfirmacionTardia"
+        class="panel-demo-cu07__resultado"
+        :class="
+          store.resultadoConfirmacionTardia.pago_estado === 'reembolsado'
+            ? 'panel-demo-cu07__resultado--reembolso'
+            : 'panel-demo-cu07__resultado--confirmado'
+        "
+      >
+        <div class="panel-demo-cu07__resultado-cabecera">
+          <strong class="panel-demo-cu07__resultado-accion">
+            {{ etiquetaAccionConfirmacionTardia(store.resultadoConfirmacionTardia.accion) }}
+          </strong>
+          <div class="panel-demo-cu07__badges">
+            <span class="badge-demo">
+              Pago: {{ store.resultadoConfirmacionTardia.pago_estado }}
+            </span>
+            <span class="badge-demo">
+              Reserva: {{ etiquetaEstadoReserva(store.resultadoConfirmacionTardia.reserva_estado) }}
+            </span>
+          </div>
+        </div>
+
+        <p
+          v-if="store.resultadoConfirmacionTardia.motivo"
+          class="panel-demo-cu07__resultado-motivo"
+        >
+          {{ store.resultadoConfirmacionTardia.motivo }}
+        </p>
+
+        <div
+          v-if="advertenciaResultadoDemo"
+          class="alerta-demo alerta-demo--advertencia"
+          role="alert"
+        >
+          <strong>Aviso operativo</strong>
+          <p>{{ advertenciaResultadoDemo }}</p>
+        </div>
+
+        <p
+          v-if="resultadoDemoYaReflejadoEnReserva"
+          class="panel-demo-cu07__nota-sync"
+        >
+          Este resultado también quedó reflejado en el panel de pago de la reserva activa arriba.
+        </p>
+
+        <BoletasEmitidasPanel
+          v-else-if="store.resultadoConfirmacionTardia.boletas_emitidas.length > 0"
+          :boletas="store.resultadoConfirmacionTardia.boletas_emitidas"
+          :evento-nombre="store.eventoActual?.nombre ?? ''"
+        />
+      </div>
+    </section>
   </section>
 </template>
 
@@ -363,5 +561,167 @@ watch(
   text-decoration: none;
   display: inline-flex;
   align-items: center;
+}
+
+.panel-demo-cu07 {
+  border-color: #cbd5e1;
+  background-color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.panel-demo-cu07__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.panel-demo-cu07__insignia {
+  display: inline-block;
+  margin-bottom: 0.35rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+.panel-demo-cu07__titulo {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--color-primario);
+}
+
+.panel-demo-cu07__descripcion {
+  margin: 0.25rem 0 0;
+  font-size: 0.88rem;
+  color: var(--color-texto-secundario);
+}
+
+.panel-demo-cu07__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.campo-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 220px;
+}
+
+.campo-demo--referencia {
+  flex: 1 1 260px;
+}
+
+.campo-demo__etiqueta {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-texto);
+}
+
+.campo-demo__entrada {
+  width: 100%;
+  padding: 0.48rem 0.65rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 6px;
+  background-color: var(--color-superficie);
+  color: var(--color-texto);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.panel-demo-cu07__acciones {
+  display: flex;
+  align-items: center;
+}
+
+.alerta-demo {
+  border-radius: var(--radio-base);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.88rem;
+}
+
+.alerta-demo p {
+  margin: 0;
+}
+
+.alerta-demo--error {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.alerta-demo--advertencia {
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.panel-demo-cu07__resultado {
+  border-radius: var(--radio-base);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  border: 1px solid var(--color-borde);
+  background-color: var(--color-superficie);
+}
+
+.panel-demo-cu07__resultado--confirmado {
+  border-color: #86efac;
+  background-color: #f0fdf4;
+}
+
+.panel-demo-cu07__resultado--reembolso {
+  border-color: #fecaca;
+  background-color: #fef2f2;
+}
+
+.panel-demo-cu07__resultado-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.panel-demo-cu07__resultado-accion {
+  color: var(--color-primario);
+  font-size: 0.96rem;
+}
+
+.panel-demo-cu07__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.badge-demo {
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background-color: #ffffff;
+  border: 1px solid var(--color-borde);
+  color: var(--color-texto);
+  text-transform: uppercase;
+}
+
+.panel-demo-cu07__resultado-motivo,
+.panel-demo-cu07__nota-sync {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--color-texto);
 }
 </style>

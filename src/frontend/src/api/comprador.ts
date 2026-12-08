@@ -80,6 +80,22 @@ export interface ResultadoProcesoPagoDto {
   advertencia_emision?: string | null;
 }
 
+export type AccionConfirmacionTardia = "confirmada" | "reembolsada" | "idempotente";
+
+export interface ConfirmacionTardiaPeticion {
+  proveedor_pasarela: string;
+  referencia_externa: string;
+}
+
+export interface ConfirmacionTardiaResultadoDto {
+  accion: AccionConfirmacionTardia;
+  pago_estado: EstadoPago;
+  reserva_estado: EstadoReserva;
+  motivo?: string | null;
+  boletas_emitidas: BoletaEmitidaDto[];
+  advertencia?: string | null;
+}
+
 export interface CrearReservaPeticion {
   evento_id: string;
   localidad_id: string;
@@ -114,12 +130,14 @@ export interface DetalleCampoErrorComprador {
 interface OpcionesPeticionComprador {
   metodo: "GET" | "POST";
   ruta: string;
+  prefijo?: string;
   cuerpo?: unknown;
   forzarMensajeCarteleraEn404?: boolean;
 }
 
 const URL_API_DEFECTO = "http://localhost:8000";
 const PREFIJO_COMPRADOR = "/api/comprador";
+const PREFIJO_PAGOS = "/api/pagos";
 const MENSAJE_EVENTO_NO_DISPONIBLE = "El evento no está disponible en la cartelera pública.";
 
 export class ErrorApiComprador extends Error {
@@ -221,6 +239,13 @@ function respaldoPorEstado(
       mensaje: "El formato o la estructura de los datos enviados no es válido.",
     };
   }
+  if (status === 503) {
+    return {
+      codigo: "error_compensacion_reembolso",
+      mensaje:
+        "No fue posible completar el reembolso automático en la pasarela; el intento quedó registrado en la bitácora de compensación.",
+    };
+  }
   if (status >= 500) {
     return {
       codigo: "error_servidor",
@@ -284,9 +309,10 @@ export function crearClienteComprador(baseUrl: string = obtenerUrlBaseApi()) {
       headers["Content-Type"] = "application/json";
     }
 
+    const prefijo = opciones.prefijo ?? PREFIJO_COMPRADOR;
     let respuesta: Response;
     try {
-      respuesta = await fetch(`${raiz}${PREFIJO_COMPRADOR}${opciones.ruta}`, {
+      respuesta = await fetch(`${raiz}${prefijo}${opciones.ruta}`, {
         method: opciones.metodo,
         headers,
         body: opciones.cuerpo !== undefined ? JSON.stringify(opciones.cuerpo) : undefined,
@@ -365,6 +391,17 @@ export function crearClienteComprador(baseUrl: string = obtenerUrlBaseApi()) {
         ruta: `/reservas/${encodeURIComponent(reservaId)}/pagos/consultar`,
       });
     },
+
+    procesarConfirmacionTardia(
+      peticion: ConfirmacionTardiaPeticion,
+    ): Promise<ConfirmacionTardiaResultadoDto> {
+      return solicitarJson<ConfirmacionTardiaResultadoDto>({
+        metodo: "POST",
+        prefijo: PREFIJO_PAGOS,
+        ruta: "/confirmacion-tardia",
+        cuerpo: peticion,
+      });
+    },
   };
 }
 
@@ -376,4 +413,5 @@ export const {
   crearReserva,
   procesarPagoReserva,
   consultarEstadoPagoReserva,
+  procesarConfirmacionTardia,
 } = clienteComprador;

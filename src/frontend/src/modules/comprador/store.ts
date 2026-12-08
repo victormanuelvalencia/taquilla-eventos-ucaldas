@@ -5,7 +5,10 @@ import {
   clienteComprador,
   esErrorApiComprador,
   resolverFormatoCodigoQr,
+  type AccionConfirmacionTardia,
   type BoletaEmitidaDto,
+  type ConfirmacionTardiaPeticion,
+  type ConfirmacionTardiaResultadoDto,
   type CrearReservaPeticion,
   type DetalleCampoErrorComprador,
   type EstadoReserva,
@@ -28,8 +31,51 @@ const ETIQUETAS_ESTADO_RESERVA: Readonly<Record<EstadoReserva, string>> = {
   anulada: "Anulada",
 };
 
+const ETIQUETAS_ACCION_CONFIRMACION_TARDIA: Readonly<Record<AccionConfirmacionTardia, string>> = {
+  confirmada: "Confirmada tardíamente",
+  reembolsada: "Reembolsada por compensación",
+  idempotente: "Respuesta idempotente",
+};
+
 export function etiquetaEstadoReserva(estado: EstadoReserva): string {
   return ETIQUETAS_ESTADO_RESERVA[estado];
+}
+
+export function etiquetaAccionConfirmacionTardia(accion: AccionConfirmacionTardia): string {
+  return ETIQUETAS_ACCION_CONFIRMACION_TARDIA[accion];
+}
+
+export function mismaReferenciaPago(
+  proveedorA?: string | null,
+  referenciaA?: string | null,
+  proveedorB?: string | null,
+  referenciaB?: string | null,
+): boolean {
+  const provA = proveedorA?.trim().toLowerCase() ?? "";
+  const refA = referenciaA?.trim() ?? "";
+  const provB = proveedorB?.trim().toLowerCase() ?? "";
+  const refB = referenciaB?.trim() ?? "";
+  return Boolean(provA && refA && provA === provB && refA === refB);
+}
+
+export function construirMensajeConfirmacionTardia(
+  resultado: ConfirmacionTardiaResultadoDto,
+): string {
+  const motivo = resultado.motivo?.trim();
+  if (resultado.accion === "confirmada") {
+    return "La confirmación tardía fue aprobada y la reserva quedó confirmada con emisión de boletas QR.";
+  }
+  if (resultado.accion === "reembolsada") {
+    return motivo
+      ? `Compensación ejecutada: ${motivo}`
+      : "La confirmación tardía fue compensada con reembolso automático.";
+  }
+  if (motivo) {
+    return motivo;
+  }
+  return resultado.pago_estado === "reembolsado"
+    ? "La confirmación tardía ya había sido compensada previamente con reembolso."
+    : "La confirmación tardía ya había sido procesada previamente.";
 }
 
 export function formatearPrecioCop(precioCop: number): string {
@@ -237,6 +283,24 @@ export function reservaSigueVigenteEnInstante(
   return limiteMs > Date.now();
 }
 
+export function instanteAlcanzoInicioEvento(
+  eventoFechaHoraInicio?: string | null,
+  instanteReferenciaIso?: string | null,
+): boolean {
+  if (!eventoFechaHoraInicio) {
+    return false;
+  }
+  const inicioMs = Date.parse(eventoFechaHoraInicio);
+  if (Number.isNaN(inicioMs)) {
+    return false;
+  }
+  const referenciaMs = instanteReferenciaIso ? Date.parse(instanteReferenciaIso) : Date.now();
+  if (Number.isNaN(referenciaMs)) {
+    return false;
+  }
+  return referenciaMs >= inicioMs;
+}
+
 function extraerMensajeError(causa: unknown, respaldo: string): string {
   if (esErrorApiComprador(causa) || esErrorApiDemoReloj(causa)) {
     return causa.message;
@@ -250,6 +314,8 @@ function extraerMensajeError(causa: unknown, respaldo: string): string {
 export const useCompradorStore = defineStore("comprador", () => {
   const eventos = ref<EventoCarteleraDto[]>([]);
   const eventoActual = ref<EventoCarteleraDto | null>(null);
+  const ultimoInicioEventoActual = ref<string | null>(null);
+  const eventoContextoId = ref<string | null>(null);
   const busqueda = ref("");
   const fechaFiltro = ref("");
 
@@ -267,6 +333,11 @@ export const useCompradorStore = defineStore("comprador", () => {
   const procesandoPago = ref(false);
   const consultandoEstadoPago = ref(false);
   const errorPago = ref<string | null>(null);
+
+  const resultadoConfirmacionTardia = ref<ConfirmacionTardiaResultadoDto | null>(null);
+  const referenciaConfirmacionTardia = ref<ConfirmacionTardiaPeticion | null>(null);
+  const procesandoConfirmacionTardia = ref(false);
+  const errorConfirmacionTardia = ref<string | null>(null);
 
   const relojDemo = ref<EstadoRelojDemoDto | null>(null);
   const procesandoReloj = ref(false);
@@ -295,9 +366,16 @@ export const useCompradorStore = defineStore("comprador", () => {
     errorPago.value = null;
   }
 
+  function limpiarConfirmacionTardia(): void {
+    resultadoConfirmacionTardia.value = null;
+    referenciaConfirmacionTardia.value = null;
+    errorConfirmacionTardia.value = null;
+  }
+
   function limpiarEstadoPago(): void {
     resultadoPagoActual.value = null;
     limpiarMensajesPago();
+    limpiarConfirmacionTardia();
   }
 
   function limpiarReservaActual(): void {
@@ -309,6 +387,12 @@ export const useCompradorStore = defineStore("comprador", () => {
   function prepararContextoEvento(eventoId: string): void {
     limpiarMensajesReserva();
     limpiarMensajesPago();
+    errorConfirmacionTardia.value = null;
+    if (eventoContextoId.value !== eventoId) {
+      eventoContextoId.value = eventoId;
+      ultimoInicioEventoActual.value = null;
+      limpiarConfirmacionTardia();
+    }
     if (reservaActual.value && reservaActual.value.evento_id !== eventoId) {
       reservaActual.value = null;
       resultadoPagoActual.value = null;
@@ -328,9 +412,42 @@ export const useCompradorStore = defineStore("comprador", () => {
       if (!eventoActual.value || eventoActual.value.id === eventoId) {
         eventoActual.value = detalle;
       }
+      if (eventoContextoId.value === eventoId) {
+        ultimoInicioEventoActual.value = detalle.fecha_hora_inicio;
+      }
       sincronizarEventoEnCartelera(detalle);
     } catch {
       // Conservar el estado visible de la vista si la recarga silenciosa falla.
+    }
+  }
+
+  async function sincronizarEstadoPagoTardioSilencioso(eventoId: string): Promise<void> {
+    const reserva = reservaActual.value;
+    const resultadoPago = resultadoPagoActual.value;
+    if (!reserva || reserva.evento_id !== eventoId || resultadoPago?.pago_estado !== "pendiente") {
+      return;
+    }
+    const instanteReloj = relojDemo.value?.fecha_hora_utc ?? null;
+    const vencida =
+      reserva.estado === "vencida" ||
+      !reservaSigueVigenteEnInstante(reserva.expira_en, instanteReloj);
+    const inicioAlcanzado = instanteAlcanzoInicioEvento(
+      ultimoInicioEventoActual.value,
+      instanteReloj,
+    );
+    if (!vencida && !inicioAlcanzado) {
+      return;
+    }
+    try {
+      const resultado = await clienteComprador.consultarEstadoPagoReserva(reserva.id);
+      if (
+        resultado.pago_estado !== "pendiente" ||
+        resultado.reserva_estado !== reserva.estado
+      ) {
+        await sincronizarTrasResultadoPago(resultado);
+      }
+    } catch {
+      // No interrumpir el refresco de detalle/reloj si la sincronización silenciosa falla.
     }
   }
 
@@ -362,13 +479,17 @@ export const useCompradorStore = defineStore("comprador", () => {
 
   async function consultarEventoDetalle(eventoId: string): Promise<EventoCarteleraDto | null> {
     cargandoDetalle.value = true;
-    eventoActual.value = null;
+    if (eventoActual.value?.id !== eventoId) {
+      eventoActual.value = null;
+    }
     errorDetalle.value = null;
 
     try {
       const detalle = await clienteComprador.consultarEventoCartelera(eventoId);
       eventoActual.value = detalle;
+      ultimoInicioEventoActual.value = detalle.fecha_hora_inicio;
       sincronizarEventoEnCartelera(detalle);
+      await sincronizarEstadoPagoTardioSilencioso(eventoId);
       return detalle;
     } catch (causa) {
       eventoActual.value = null;
@@ -376,6 +497,7 @@ export const useCompradorStore = defineStore("comprador", () => {
         causa,
         "El evento no está disponible en la cartelera pública.",
       );
+      await sincronizarEstadoPagoTardioSilencioso(eventoId);
       return null;
     } finally {
       cargandoDetalle.value = false;
@@ -463,6 +585,98 @@ export const useCompradorStore = defineStore("comprador", () => {
     }
   }
 
+  async function procesarConfirmacionTardia(
+    peticion: ConfirmacionTardiaPeticion,
+    eventoIdASincronizar?: string,
+  ): Promise<ConfirmacionTardiaResultadoDto | null> {
+    const proveedor = peticion.proveedor_pasarela.trim();
+    const referencia = peticion.referencia_externa.trim();
+    if (!proveedor || !referencia) {
+      errorConfirmacionTardia.value =
+        "Debes indicar el proveedor de pasarela y la referencia externa del pago.";
+      return null;
+    }
+
+    procesandoConfirmacionTardia.value = true;
+    errorConfirmacionTardia.value = null;
+
+    try {
+      const resultado = await clienteComprador.procesarConfirmacionTardia({
+        proveedor_pasarela: proveedor,
+        referencia_externa: referencia,
+      });
+
+      const coincidePrevioTardio =
+        referenciaConfirmacionTardia.value !== null &&
+        mismaReferenciaPago(
+          referenciaConfirmacionTardia.value.proveedor_pasarela,
+          referenciaConfirmacionTardia.value.referencia_externa,
+          proveedor,
+          referencia,
+        );
+      const coincidePagoActual =
+        resultadoPagoActual.value !== null &&
+        mismaReferenciaPago(
+          resultadoPagoActual.value.proveedor_pasarela,
+          resultadoPagoActual.value.referencia_externa,
+          proveedor,
+          referencia,
+        );
+
+      let boletasPreservadas = resultado.boletas_emitidas;
+      if (resultado.accion === "idempotente" && boletasPreservadas.length === 0) {
+        if (coincidePrevioTardio && (resultadoConfirmacionTardia.value?.boletas_emitidas.length ?? 0) > 0) {
+          boletasPreservadas = resultadoConfirmacionTardia.value?.boletas_emitidas ?? [];
+        } else if (coincidePagoActual && (resultadoPagoActual.value?.boletas_emitidas.length ?? 0) > 0) {
+          boletasPreservadas = resultadoPagoActual.value?.boletas_emitidas ?? [];
+        }
+      }
+
+      const resultadoAjustado: ConfirmacionTardiaResultadoDto = {
+        ...resultado,
+        boletas_emitidas: boletasPreservadas,
+      };
+      resultadoConfirmacionTardia.value = resultadoAjustado;
+      referenciaConfirmacionTardia.value = {
+        proveedor_pasarela: proveedor,
+        referencia_externa: referencia,
+      };
+
+      if (coincidePagoActual && resultadoPagoActual.value) {
+        const actualizado: ResultadoProcesoPagoDto = {
+          ...resultadoPagoActual.value,
+          reserva_estado: resultadoAjustado.reserva_estado,
+          pago_estado: resultadoAjustado.pago_estado,
+          mensaje: construirMensajeConfirmacionTardia(resultadoAjustado),
+          boletas_emitidas:
+            resultadoAjustado.boletas_emitidas.length > 0
+              ? resultadoAjustado.boletas_emitidas
+              : resultadoPagoActual.value.boletas_emitidas,
+          advertencia_emision:
+            resultadoAjustado.advertencia ?? resultadoPagoActual.value.advertencia_emision ?? null,
+        };
+        await sincronizarTrasResultadoPago(actualizado);
+      }
+
+      const eventoId =
+        eventoIdASincronizar ??
+        (coincidePagoActual ? reservaActual.value?.evento_id : undefined) ??
+        eventoActual.value?.id;
+      if (eventoId) {
+        await sincronizarDisponibilidadEventoSilenciosa(eventoId);
+      }
+      return resultadoAjustado;
+    } catch (causa) {
+      errorConfirmacionTardia.value = extraerMensajeError(
+        causa,
+        "No fue posible procesar la confirmación tardía del pago.",
+      );
+      return null;
+    } finally {
+      procesandoConfirmacionTardia.value = false;
+    }
+  }
+
   async function verificarRelojDemo(): Promise<void> {
     errorReloj.value = null;
     relojDemo.value = await clienteDemoReloj.consultarEstado();
@@ -529,6 +743,7 @@ export const useCompradorStore = defineStore("comprador", () => {
   return {
     eventos,
     eventoActual,
+    ultimoInicioEventoActual,
     busqueda,
     fechaFiltro,
     cargandoCartelera,
@@ -547,12 +762,17 @@ export const useCompradorStore = defineStore("comprador", () => {
     procesandoPago,
     consultandoEstadoPago,
     errorPago,
+    resultadoConfirmacionTardia,
+    referenciaConfirmacionTardia,
+    procesandoConfirmacionTardia,
+    errorConfirmacionTardia,
     relojDemo,
     relojDemoDisponible,
     procesandoReloj,
     errorReloj,
     limpiarMensajesReserva,
     limpiarMensajesPago,
+    limpiarConfirmacionTardia,
     limpiarEstadoPago,
     limpiarReservaActual,
     prepararContextoEvento,
@@ -562,6 +782,7 @@ export const useCompradorStore = defineStore("comprador", () => {
     crearReserva,
     procesarPagoReserva,
     consultarEstadoPagoReserva,
+    procesarConfirmacionTardia,
     verificarRelojDemo,
     fijarRelojDemo,
     avanzarRelojDemo,
