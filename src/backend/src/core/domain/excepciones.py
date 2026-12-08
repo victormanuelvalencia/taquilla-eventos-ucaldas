@@ -141,6 +141,12 @@ class LimiteBoletasCompradorError(ConflictoDominioError):
 class TransicionEstadoReservaInvalidaError(ConflictoDominioError):
     """Se lanza cuando se intenta una transición no permitida sobre el estado de una reserva."""
 
+    def __init__(
+        self,
+        mensaje: str = "La transición solicitada sobre el estado de la reserva no es válida.",
+    ) -> None:
+        super().__init__(mensaje)
+
 
 class ReservaNoEncontradaError(RecursoNoEncontradoError):
     """Se lanza cuando la reserva solicitada no existe."""

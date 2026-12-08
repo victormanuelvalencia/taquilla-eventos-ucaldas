@@ -199,6 +199,38 @@ class Reserva:
         )
         return self.estado is EstadoReserva.vigente and self.expira_en > ahora_utc
 
+    def ha_vencido_plazo(self, ahora: datetime) -> bool:
+        """Indica si el instante actual en UTC alcanzó o superó la hora de expiración de 10 minutos."""
+        ahora_utc = _validar_fecha_hora_utc(
+            ahora,
+            "La fecha y hora actual debe incluir zona horaria (UTC).",
+        )
+        return self.expira_en <= ahora_utc
+
+    def debe_marcarse_vencida(self, ahora: datetime) -> bool:
+        """Indica si la reserva está en estado vigente y ya alcanzó su expiración (aun con pago pendiente)."""
+        ahora_utc = _validar_fecha_hora_utc(
+            ahora,
+            "La fecha y hora actual debe incluir zona horaria (UTC).",
+        )
+        return self.estado is EstadoReserva.vigente and self.expira_en <= ahora_utc
+
+    def cupos_ocupados_vigentes(self, ahora: datetime) -> int:
+        """Retorna los cupos retenidos temporalmente por esta reserva mientras siga vigente."""
+        return self.cantidad if self.esta_vigente(ahora) else 0
+
+    def ocupa_beneficio_sia(self, ahora: datetime) -> bool:
+        """Indica si la reserva retiene el derecho al descuento SIA (confirmada o vigente no expirada)."""
+        ahora_utc = _validar_fecha_hora_utc(
+            ahora,
+            "La fecha y hora actual debe incluir zona horaria (UTC).",
+        )
+        if not self.aplico_descuento_sia:
+            return False
+        return self.estado is EstadoReserva.confirmada or (
+            self.estado is EstadoReserva.vigente and self.expira_en > ahora_utc
+        )
+
     def es_gratuita(self) -> bool:
         """Indica si el monto total fijado en la reserva es exactamente 0 COP."""
         return self.monto_total_cop == Decimal("0")
@@ -250,11 +282,24 @@ class Reserva:
             )
         self.estado = EstadoReserva.confirmada
 
-    def marcar_vencida(self) -> None:
-        """Marca como vencida una reserva cuyo estado actual es vigente."""
+    def marcar_vencida(self, ahora: datetime) -> None:
+        """Marca como vencida una reserva vigente cuyo plazo de 10 minutos ya expiró (expira_en <= ahora).
+
+        Regla de negocio (RN-01, ADR-003, ADR-005): la transición ocurre al cumplirse los 10 minutos
+        incluso si existe un Pago asociado en estado 'pendiente', liberando cupo, tope de 4 boletas
+        y beneficio SIA sin alterar reservas 'confirmada' ni 'anulada'.
+        """
+        ahora_utc = _validar_fecha_hora_utc(
+            ahora,
+            "La fecha y hora actual debe incluir zona horaria (UTC).",
+        )
         if self.estado is not EstadoReserva.vigente:
             raise TransicionEstadoReservaInvalidaError(
                 f"Solo se puede marcar como vencida una reserva 'vigente' (estado actual: '{self.estado}')."
+            )
+        if self.expira_en > ahora_utc:
+            raise TransicionEstadoReservaInvalidaError(
+                "No se puede marcar como vencida una reserva cuyo plazo de 10 minutos aún sigue vigente."
             )
         self.estado = EstadoReserva.vencida
 
