@@ -37,7 +37,7 @@
       Depende de: CU-07-T04, CU-06-T06
       Alcance y calidad: Refleja en `PagoReservaPanel.vue` el estado resultante de una confirmación tardía (`confirmada` con boletas QR o `reembolsado` con motivo de compensación) sin cuentas ni contraseñas, sincronizando cupos al refrescar o mover `DemoRelojBar.vue` y pasando `vue-tsc` y `npm run build`.
 
-- [ ] CU-07-T06 Ejecutar validación funcional, de concurrencia (`EAC-01`), idempotencia/compensación (`EAC-04`) y temporal (`EAC-03`) de `CU-07`
+- [X] CU-07-T06 Ejecutar validación funcional, de concurrencia (`EAC-01`), idempotencia/compensación (`EAC-04`) y temporal (`EAC-03`) de `CU-07`
       Issue padre: #24
       Archivos: `specs/007-confirmacion-tardia/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
