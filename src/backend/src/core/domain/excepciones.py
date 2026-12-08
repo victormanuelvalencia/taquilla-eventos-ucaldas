@@ -325,3 +325,13 @@ class ReintentosCodigoBoletaAgotadosError(ErrorDominio):
         ),
     ) -> None:
         super().__init__(mensaje)
+
+
+class EventoYaCanceladoError(ConflictoDominioError):
+    """Se lanza cuando se intenta cancelar un evento que ya se encuentra en estado cancelado."""
+
+    def __init__(
+        self,
+        mensaje: str = "El evento ya se encuentra en estado cancelado.",
+    ) -> None:
+        super().__init__(mensaje)
