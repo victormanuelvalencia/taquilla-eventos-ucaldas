@@ -66,3 +66,15 @@ class RepositorioReservasPago(Protocol):
     def actualizar_reserva(self, reserva: Reserva) -> None:
         """Persiste los cambios de estado de una reserva dentro de la transacción activa."""
         ...
+
+
+class RepositorioReservasCancelacion(Protocol):
+    """Sub-protocolo segregado para anular reservas activas al cancelar un evento (CU-10)."""
+
+    def anular_reservas_activas_evento(
+        self,
+        evento_id: UUID,
+    ) -> list[tuple[Reserva, Comprador]]:
+        """Bloquea y anula reservas 'vigente' y 'confirmada' del evento junto con sus compradores."""
+        ...
+

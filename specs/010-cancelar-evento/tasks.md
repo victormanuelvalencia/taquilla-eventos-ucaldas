@@ -9,7 +9,7 @@
       Depende de: CU-02-T01, CU-04-T01
       Alcance y calidad: En `Evento` (`src/backend/src/core/domain/evento.py`) solo falta `Evento.cancelar()`, por lo que implementa en Python 3.12+ stdlib pura `Evento.cancelar()` (`borrador | publicado -> cancelado` terminal, rechazando si ya está `cancelado`) y `EventoYaCanceladoError`; reutiliza explícitamente los métodos ya existentes en `Reserva` (`src/backend/src/core/domain/reserva.py`: `anular()` para `vigente | confirmada -> anulada`, junto con `reactivar_y_confirmar()` y `marcar_vencida()` sin parámetro `ahora`), verificados con `import-linter`, `ruff TID251` y `mypy --strict`.
 
-- [ ] CU-10-T02 Definir `CancelarEventoPort`, extender puertos de salida e implementar caso de uso `CancelarEvento`
+- [X] CU-10-T02 Definir `CancelarEventoPort`, extender puertos de salida e implementar caso de uso `CancelarEvento`
       Issue padre: #27
       Archivos: `src/backend/src/core/ports/in_/__init__.py`, `src/backend/src/core/ports/in_/cancelar_evento_port.py`, `src/backend/src/core/ports/out/repositorio_reservas.py`, `src/backend/src/core/ports/out/repositorio_pagos.py`, `src/backend/src/core/application/__init__.py`, `src/backend/src/core/application/cancelar_evento.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11

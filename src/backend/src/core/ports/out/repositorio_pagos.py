@@ -61,6 +61,14 @@ class RepositorioPagosConfirmacionTardia(RepositorioPagos, Protocol):
         ...
 
 
+class RepositorioPagosCancelacion(RepositorioPagos, Protocol):
+    """Sub-protocolo segregado para consultar y reembolsar pagos aprobados al cancelar un evento (CU-10)."""
+
+    def listar_pagos_aprobados_evento(self, evento_id: UUID) -> list[Pago]:
+        """Retorna los pagos en estado aprobado asociados a reservas del evento ordenados cronológicamente."""
+        ...
+
+
 class RegistroBitacoraCompensacion(Protocol):
     """Puerto de salida segregado para registrar fallas de compensación y notificación (CU-07 / CU-10)."""
 
