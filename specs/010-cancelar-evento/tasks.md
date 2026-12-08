@@ -2,7 +2,7 @@
 
 > **Referencia:** Descomposición de [`specs/010-cancelar-evento/spec.md`](spec.md) y [`specs/010-cancelar-evento/plan.md`](plan.md) para el issue padre **`#27` (`[CU-10] Cancelar evento cultural`)**. Organizada en **6 tareas** (≤ 4 h cada una, sin responsable asignado), ordenadas de adentro hacia afuera.
 
-- [ ] CU-10-T01 Implementar `Evento.cancelar()`, reutilizar `Reserva.anular()` y agregar excepciones de cancelación en el dominio
+- [X] CU-10-T01 Implementar `Evento.cancelar()`, reutilizar `Reserva.anular()` y agregar excepciones de cancelación en el dominio
       Issue padre: #27
       Archivos: `src/backend/src/core/domain/__init__.py`, `src/backend/src/core/domain/evento.py`, `src/backend/src/core/domain/reserva.py` (verificación/reutilización), `src/backend/src/core/domain/excepciones.py`
       Escenarios: 1, 2, 3, 4, 7

@@ -10,6 +10,7 @@ from .excepciones import (
     EventoNoEditableError,
     EventoNoPublicableError,
     EventoSinLocalidadesError,
+    EventoYaCanceladoError,
     LocalidadNoEncontradaError,
     NombreLocalidadDuplicadoError,
     ValidacionDominioError,
@@ -146,6 +147,12 @@ class Evento:
         self.localidades = localidades_validadas
         self.estado = EstadoEvento.publicado
 
+    def cancelar(self) -> None:
+        """Cancela el evento desde borrador o publicado hacia el estado terminal cancelado."""
+        self._verificar_cancelable()
+        self._validar_identificadores_evento()
+        self.estado = EstadoEvento.cancelado
+
     def esta_en_cartelera(self, ahora: datetime) -> bool:
         """Indica si el evento está publicado y aún no alcanza su hora de inicio."""
         return self._esta_publicado_antes_de_inicio(ahora)
@@ -226,6 +233,15 @@ class Evento:
             "Un evento en estado 'cancelado' no puede publicarse; solo pueden "
             "publicarse eventos en estado 'borrador'."
         )
+
+    def _verificar_cancelable(self) -> None:
+        estado_actual: object = self.estado
+        if not isinstance(estado_actual, EstadoEvento):
+            raise ValidacionDominioError("El estado del evento no es válido.")
+        if estado_actual is EstadoEvento.cancelado:
+            raise EventoYaCanceladoError(
+                "El evento ya se encuentra en estado 'cancelado' y no puede cancelarse nuevamente."
+            )
 
     def _validar_localidad_para_evento(self, localidad: Localidad) -> None:
         candidata: object = localidad
