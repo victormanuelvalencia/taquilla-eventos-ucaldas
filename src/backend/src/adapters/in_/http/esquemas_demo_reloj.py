@@ -13,9 +13,11 @@ _MENSAJE_MINUTOS_ENTEROS = "La cantidad de minutos a avanzar debe ser un número
 
 
 def _normalizar_fecha_hora_a_utc(valor: datetime) -> datetime:
-    """Interpreta fechas sin zona horaria en America/Bogota y las normaliza a UTC."""
+    """Exige una zona horaria válida en la fecha de entrada y la normaliza a UTC."""
     if valor.tzinfo is None or valor.utcoffset() is None:
-        return valor.replace(tzinfo=ZONA_BOGOTA).astimezone(timezone.utc)
+        raise ValueError(
+            "La fecha y hora debe incluir una zona horaria válida (por ejemplo, -05:00 o Z)."
+        )
     return valor.astimezone(timezone.utc)
 
 
@@ -47,8 +49,8 @@ class FijarRelojPeticion(BaseModel):
     fecha_hora: FechaHoraBogotaAUTC = Field(
         ...,
         description=(
-            "Fecha y hora a fijar (ISO-8601). Si no incluye zona horaria se interpreta "
-            "como America/Bogota y se convierte a UTC."
+            "Fecha y hora a fijar en formato ISO-8601 con zona horaria válida "
+            "(por ejemplo, -05:00 o Z), normalizada internamente a UTC."
         ),
     )
 
