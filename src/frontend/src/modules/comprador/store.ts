@@ -682,7 +682,32 @@ export const useCompradorStore = defineStore("comprador", () => {
     relojDemo.value = await clienteDemoReloj.consultarEstado();
   }
 
+  function sincronizarEstadoReservaTrasCambioReloj(): void {
+    const reserva = reservaActual.value;
+    const instanteReloj = relojDemo.value?.fecha_hora_utc ?? null;
+    if (!reserva || reserva.estado !== "vigente" || !instanteReloj) {
+      return;
+    }
+    if (!reservaSigueVigenteEnInstante(reserva.expira_en, instanteReloj)) {
+      reservaActual.value = {
+        ...reserva,
+        estado: "vencida",
+      };
+      if (
+        resultadoPagoActual.value &&
+        resultadoPagoActual.value.reserva_id === reserva.id &&
+        resultadoPagoActual.value.reserva_estado === "vigente"
+      ) {
+        resultadoPagoActual.value = {
+          ...resultadoPagoActual.value,
+          reserva_estado: "vencida",
+        };
+      }
+    }
+  }
+
   async function refrescarVistasTrasCambioReloj(eventoIdDetalle?: string): Promise<void> {
+    sincronizarEstadoReservaTrasCambioReloj();
     await cargarCartelera();
     if (eventoIdDetalle) {
       await consultarEventoDetalle(eventoIdDetalle);

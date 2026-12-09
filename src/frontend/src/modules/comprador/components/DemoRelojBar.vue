@@ -48,7 +48,7 @@ async function manejarFijar(): Promise<void> {
     errorLocal.value = "Debes indicar fecha y hora para fijar el reloj simulado.";
     return;
   }
-  const isoBogota = `${fechaFijar.value.trim()}T${horaFijar.value.trim()}:00`;
+  const isoBogota = `${fechaFijar.value.trim()}T${horaFijar.value.trim()}:00-05:00`;
   await store.fijarRelojDemo(isoBogota, eventoIdActivo.value);
 }
 
