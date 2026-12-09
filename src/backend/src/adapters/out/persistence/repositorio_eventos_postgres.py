@@ -89,17 +89,6 @@ _SQL_BLOQUEAR_LOCALIDADES_EVENTO: Final[LiteralString] = """
     FOR UPDATE
 """
 
-_SQL_LISTAR_LOCALIDADES_EVENTO: Final[LiteralString] = """
-    SELECT
-        id AS localidad_id,
-        nombre AS localidad_nombre,
-        aforo AS localidad_aforo,
-        precio_cop AS localidad_precio_cop
-    FROM localidades
-    WHERE evento_id = %s
-    ORDER BY nombre ASC, id ASC
-"""
-
 _SQL_BLOQUEAR_IDS_LOCALIDADES_EVENTO: Final[LiteralString] = """
     SELECT id
     FROM localidades
@@ -379,22 +368,13 @@ class RepositorioEventosPostgres:
     def obtener_evento(self, evento_id: UUID) -> Evento | None:
         """Obtiene un evento con sus localidades por identificador o None si no existe.
 
-        Si existe una transacción ACID activa en el contexto (p. ej. CU-10), adquiere el bloqueo
-        pesimista FOR UPDATE sobre la fila del evento para serializar frente a reservas o pagos.
+        Es de solo lectura: no adquiere bloqueos (el FOR UPDATE vive en actualizar_evento).
         """
-        conn_activa = self._conexion.conexion_transaccion_activa()
-        if conn_activa is not None:
-            fila_evento = conn_activa.execute(_SQL_BLOQUEAR_EVENTO, (evento_id,)).fetchone()
-            if fila_evento is None:
-                return None
-            filas_localidades = conn_activa.execute(
-                _SQL_LISTAR_LOCALIDADES_EVENTO,
-                (evento_id,),
-            ).fetchall()
-            localidades = [_mapear_localidad(fila, evento_id) for fila in filas_localidades]
-            return _mapear_evento(fila_evento, localidades)
+        candidato: object = evento_id
+        if not isinstance(candidato, UUID):
+            raise ValidacionDominioError("El identificador del evento debe ser un UUID válido.")
 
-        with self._conexion.conexion(autocommit=True) as conn:
+        with self._conexion.sesion_lectura() as conn:
             filas = conn.execute(_SQL_OBTENER_EVENTO, (evento_id,)).fetchall()
         eventos = _construir_eventos_desde_filas(filas)
         if not eventos:
