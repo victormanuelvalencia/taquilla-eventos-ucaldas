@@ -1,4 +1,4 @@
-"""Esquemas Pydantic (DTOs) y conversiones de entrada/salida para el módulo Organizador (CU-01, CU-02)."""
+﻿"""Esquemas Pydantic (DTOs) y conversiones de entrada/salida del módulo Organizador (CU-01, CU-02, CU-10)."""
 
 import math
 from datetime import datetime, timezone
@@ -11,10 +11,12 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Fie
 
 from ....core.domain import EstadoEvento, Evento, Localidad, Organizador
 from ....core.ports.in_ import (
+    CancelarEventoComando,
     EditarEventoBorradorComando,
     LocalidadEntrada,
     PublicarEventoComando,
     RegistrarEventoComando,
+    ResultadoCancelacionEvento,
 )
 
 ZONA_BOGOTA = ZoneInfo("America/Bogota")
@@ -174,6 +176,17 @@ def construir_comando_publicar_evento(
     )
 
 
+def construir_comando_cancelar_evento(
+    organizador_id: UUID,
+    evento_id: UUID,
+) -> CancelarEventoComando:
+    """Construye el comando puro de cancelación de evento para CancelarEventoPort."""
+    return CancelarEventoComando(
+        organizador_id=organizador_id,
+        evento_id=evento_id,
+    )
+
+
 class OrganizadorRespuesta(BaseModel):
     """DTO de salida con los datos públicos del perfil de organizador."""
 
@@ -237,4 +250,29 @@ class EventoRespuesta(BaseModel):
             lugar=evento.lugar,
             estado=evento.estado,
             localidades=[LocalidadRespuesta.desde_entidad(loc) for loc in evento.localidades],
+        )
+
+
+class EventoCanceladoRespuesta(BaseModel):
+    """DTO de salida con el evento cancelado y el resumen de anulaciones, reembolsos y avisos."""
+
+    evento: EventoRespuesta
+    reservas_anuladas: int
+    reembolsos_exitosos: int
+    reembolsos_fallidos: int
+    notificaciones_enviadas: int
+    notificaciones_fallidas: int
+    advertencias: list[str]
+
+    @classmethod
+    def desde_resultado(cls, resultado: ResultadoCancelacionEvento) -> "EventoCanceladoRespuesta":
+        """Construye la respuesta HTTP a partir del resultado de CancelarEventoPort."""
+        return cls(
+            evento=EventoRespuesta.desde_entidad(resultado.evento),
+            reservas_anuladas=resultado.reservas_anuladas,
+            reembolsos_exitosos=resultado.reembolsos_exitosos,
+            reembolsos_fallidos=resultado.reembolsos_fallidos,
+            notificaciones_enviadas=resultado.notificaciones_enviadas,
+            notificaciones_fallidas=resultado.notificaciones_fallidas,
+            advertencias=list(resultado.advertencias),
         )

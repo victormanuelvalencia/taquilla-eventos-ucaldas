@@ -23,7 +23,7 @@
       Depende de: CU-10-T02, CU-07-T03
       Alcance y calidad: Implementa en `psycopg` v3 SQL parametrizado el bloqueo `FOR UPDATE` sobre `eventos` y reservas `vigente`/`confirmada`, la actualización atómica a `cancelado`/`anulada`, la consulta de pagos `aprobado` y compradores afectados (incluyendo gratuitos `0 COP`), la transición `aprobado -> reembolsado` y el registro de fallos en `bitacora_compensaciones` (`005_cu07_bitacora_compensaciones.sql`).
 
-- [ ] CU-10-T04 Exponer `POST /api/organizador/eventos/{evento_id}/cancelar` en `AdaptadorWebOrganizador`, ensamblar `bootstrap.py` y ampliar datos demo
+- [X] CU-10-T04 Exponer `POST /api/organizador/eventos/{evento_id}/cancelar` en `AdaptadorWebOrganizador`, ensamblar `bootstrap.py` y ampliar datos demo
       Issue padre: #27
       Archivos: `src/backend/src/adapters/in_/http/esquemas_organizador.py`, `src/backend/src/adapters/in_/http/errores_http.py`, `src/backend/src/adapters/in_/http/adaptador_web_organizador.py`, `src/backend/src/config/bootstrap.py`, `src/scripts/datos_demo.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11

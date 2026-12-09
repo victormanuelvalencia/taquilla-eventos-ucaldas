@@ -661,6 +661,34 @@ _EVENTOS_SEMILLA: Final[tuple[EventoSemilla, ...]] = (
             ),
         ),
     ),
+    EventoSemilla(
+        clave="evento:cu10-cancelable",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Gala Cancelable CU-10",
+        fecha_hora_bogota=(2026, 12, 30, 19, 30),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:cu10-cancelable:platea",
+                nombre="Platea",
+                aforo=50,
+                precio_cop=Decimal("30000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:cu10-cancelable:balcon",
+                nombre="Balcón",
+                aforo=50,
+                precio_cop=Decimal("45000"),
+            ),
+            LocalidadSemilla(
+                clave="localidad:cu10-cancelable:entrada-libre",
+                nombre="Entrada libre",
+                aforo=50,
+                precio_cop=Decimal("0"),
+            ),
+        ),
+    ),
 )
 
 _COMPRADORES_SEMILLA: Final[tuple[CompradorSemilla, ...]] = (
@@ -1502,6 +1530,78 @@ _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
         creada_en_bogota=(2026, 12, 15, 18, 40),
         expira_en_bogota=(2026, 12, 15, 18, 50),
     ),
+    # Escenarios semilla CU-10: evento publicado cancelable con reservas vigentes, pagadas
+    # (simulada_a / simulada_b), gratuita de 0 COP sin pago y vigente con pago pendiente
+    ReservaSemilla(
+        clave="reserva:cu10:vigente-sin-pago",
+        clave_evento="evento:cu10-cancelable",
+        clave_localidad="localidad:cu10-cancelable:platea",
+        comprador_documento="1053800001",
+        cantidad=1,
+        monto_total_cop=Decimal("30000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 10, 14, 55),
+        expira_en_bogota=(2026, 12, 10, 15, 5),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu10:confirmada-pago-a",
+        clave_evento="evento:cu10-cancelable",
+        clave_localidad="localidad:cu10-cancelable:platea",
+        comprador_documento="1053800101",
+        cantidad=2,
+        monto_total_cop=Decimal("60000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 9, 10, 0),
+        expira_en_bogota=(2026, 12, 9, 10, 10),
+        estado_pago="aprobado",
+        proveedor_pasarela="simulada_a",
+        referencia_externa="REF-A-1001",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("30000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu10:confirmada-pago-b",
+        clave_evento="evento:cu10-cancelable",
+        clave_localidad="localidad:cu10-cancelable:balcon",
+        comprador_documento="1053800102",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 9, 11, 0),
+        expira_en_bogota=(2026, 12, 9, 11, 10),
+        estado_pago="aprobado",
+        proveedor_pasarela="simulada_b",
+        referencia_externa="REF-B-1002",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("45000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu10:confirmada-gratuita",
+        clave_evento="evento:cu10-cancelable",
+        clave_localidad="localidad:cu10-cancelable:entrada-libre",
+        comprador_documento="1053800103",
+        cantidad=2,
+        monto_total_cop=Decimal("0"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 9, 12, 0),
+        expira_en_bogota=(2026, 12, 9, 12, 10),
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("0"),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu10:vigente-pago-pendiente",
+        clave_evento="evento:cu10-cancelable",
+        clave_localidad="localidad:cu10-cancelable:platea",
+        comprador_documento="1053800002",
+        cantidad=1,
+        monto_total_cop=Decimal("30000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 10, 14, 55),
+        expira_en_bogota=(2026, 12, 10, 15, 5),
+        estado_pago="pendiente",
+        proveedor_pasarela="simulada_a",
+        referencia_externa="REF-A-1003",
+    ),
 )
 
 _PERFILES_SIA_DEMO: Final[dict[str, EstadoVinculacionSIA]] = dict(VINCULACIONES_SIA_DEMO)
@@ -1826,6 +1926,26 @@ def main() -> None:
             else ""
         )
         print(f"  - {clave_cu09}: id={_uuid_demo(clave_cu09)}{extra_cu09}")
+    print("Evento semilla cancelable y reservas para cancelación de evento (CU-10):")
+    print(
+        "  - evento:cu10-cancelable (Gala Cancelable CU-10, publicado, cultura@ucaldas.edu.co): "
+        f"id={_uuid_demo('evento:cu10-cancelable')}"
+    )
+    for clave_cu10 in (
+        "reserva:cu10:vigente-sin-pago",
+        "reserva:cu10:confirmada-pago-a",
+        "reserva:cu10:confirmada-pago-b",
+        "reserva:cu10:confirmada-gratuita",
+        "reserva:cu10:vigente-pago-pendiente",
+    ):
+        semilla_cu10 = next(r for r in _RESERVAS_SEMILLA if r.clave == clave_cu10)
+        extra_cu10 = (
+            f" (pago={semilla_cu10.estado_pago}, {semilla_cu10.proveedor_pasarela}, "
+            f"ref={semilla_cu10.referencia_externa})"
+            if semilla_cu10.referencia_externa
+            else ""
+        )
+        print(f"  - {clave_cu10}: id={_uuid_demo(clave_cu10)}{extra_cu10}")
 
 
 if __name__ == "__main__":
