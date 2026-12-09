@@ -30,7 +30,7 @@
       Depende de: CU-09-T03
       Alcance y calidad: Crea `PlanificadorExpiracion` (ciclo periódico en `lifespan` de FastAPI solo si `RELOJ_MODO=sistema`, configurable vía `EXPIRACION_INTERVALO_SEGUNDOS`), conecta `al_cambiar_tiempo=liberar_reservas.ejecutar` (callback `Callable[[], object] | None` sin parámetros) en `AdaptadorDemoReloj` cuando `RELOJ_MODO=controlable`, asegura datos semilla temporales en `src/scripts/datos_demo.py` y verifica refresco inmediato en `DemoRelojBar.vue` (`ADR-003`, `EAC-03`).
 
-- [ ] CU-09-T05 Ejecutar validación funcional y temporal determinista (`EAC-03`) de `CU-09`
+- [X] CU-09-T05 Ejecutar validación funcional y temporal determinista (`EAC-03`) de `CU-09`
       Issue padre: #26
       Archivos: `specs/009-liberar-reservas-cerrar-ventas/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
