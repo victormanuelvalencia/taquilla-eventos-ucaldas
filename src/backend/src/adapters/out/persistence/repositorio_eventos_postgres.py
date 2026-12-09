@@ -19,6 +19,7 @@ from ....core.domain import (
     EventoNoEncontradoError,
     EventoNoPerteneceAOrganizadorError,
     EventoNoPublicableError,
+    EventoYaCanceladoError,
     Localidad,
     NombreLocalidadDuplicadoError,
     Organizador,
@@ -70,13 +71,13 @@ _SQL_ACTUALIZAR_EVENTO_BORRADOR: Final[LiteralString] = """
     WHERE id = %s AND estado = %s
 """
 
-_SQL_TRANSICIONAR_ESTADO_EVENTO: Final[str] = """
+_SQL_TRANSICIONAR_ESTADO_EVENTO: Final[LiteralString] = """
     UPDATE eventos
     SET estado = %s
     WHERE id = %s AND estado = %s
 """
 
-_SQL_BLOQUEAR_LOCALIDADES_EVENTO: Final[str] = """
+_SQL_BLOQUEAR_LOCALIDADES_EVENTO: Final[LiteralString] = """
     SELECT
         id AS localidad_id,
         nombre AS localidad_nombre,
@@ -86,6 +87,17 @@ _SQL_BLOQUEAR_LOCALIDADES_EVENTO: Final[str] = """
     WHERE evento_id = %s
     ORDER BY nombre ASC, id ASC
     FOR UPDATE
+"""
+
+_SQL_LISTAR_LOCALIDADES_EVENTO: Final[LiteralString] = """
+    SELECT
+        id AS localidad_id,
+        nombre AS localidad_nombre,
+        aforo AS localidad_aforo,
+        precio_cop AS localidad_precio_cop
+    FROM localidades
+    WHERE evento_id = %s
+    ORDER BY nombre ASC, id ASC
 """
 
 _SQL_BLOQUEAR_IDS_LOCALIDADES_EVENTO: Final[LiteralString] = """
@@ -243,7 +255,7 @@ class RepositorioEventosPostgres:
 
     def obtener_organizador(self, organizador_id: UUID) -> Organizador | None:
         """Obtiene un organizador por su identificador o None si no existe."""
-        with self._conexion.conexion(autocommit=True) as conn:
+        with self._conexion.sesion_lectura() as conn:
             fila = conn.execute(_SQL_OBTENER_ORGANIZADOR, (organizador_id,)).fetchone()
         if fila is None:
             return None
@@ -273,7 +285,7 @@ class RepositorioEventosPostgres:
             ) from exc
 
     def actualizar_evento(self, evento: Evento) -> None:
-        """Persiste atómicamente cambios en borrador o la publicación del evento con bloqueo FOR UPDATE."""
+        """Persiste atómicamente cambios en borrador, publicación o cancelación con bloqueo FOR UPDATE."""
         candidato: object = evento
         if not isinstance(candidato, Evento):
             raise ValidacionDominioError("El evento proporcionado para actualizar no es válido.")
@@ -296,10 +308,12 @@ class RepositorioEventosPostgres:
                     _publicar_evento_en_transaccion(conn, fila_evento, estado_actual, evento)
                 elif estado_objetivo is EstadoEvento.borrador:
                     _actualizar_borrador_en_transaccion(conn, estado_actual, evento)
+                elif estado_objetivo is EstadoEvento.cancelado:
+                    _cancelar_evento_en_transaccion(conn, fila_evento, estado_actual, evento)
                 else:
                     raise ValidacionDominioError(
                         "Estado de evento no soportado para actualización: "
-                        "solo se admiten los estados 'borrador' y 'publicado'."
+                        "solo se admiten los estados 'borrador', 'publicado' y 'cancelado'."
                     )
         except pg_errors.IntegrityError as exc:
             raise _traducir_error_integridad(exc) from exc
@@ -363,7 +377,23 @@ class RepositorioEventosPostgres:
         return _construir_eventos_desde_filas(filas)
 
     def obtener_evento(self, evento_id: UUID) -> Evento | None:
-        """Obtiene un evento con sus localidades por identificador o None si no existe."""
+        """Obtiene un evento con sus localidades por identificador o None si no existe.
+
+        Si existe una transacción ACID activa en el contexto (p. ej. CU-10), adquiere el bloqueo
+        pesimista FOR UPDATE sobre la fila del evento para serializar frente a reservas o pagos.
+        """
+        conn_activa = self._conexion.conexion_transaccion_activa()
+        if conn_activa is not None:
+            fila_evento = conn_activa.execute(_SQL_BLOQUEAR_EVENTO, (evento_id,)).fetchone()
+            if fila_evento is None:
+                return None
+            filas_localidades = conn_activa.execute(
+                _SQL_LISTAR_LOCALIDADES_EVENTO,
+                (evento_id,),
+            ).fetchall()
+            localidades = [_mapear_localidad(fila, evento_id) for fila in filas_localidades]
+            return _mapear_evento(fila_evento, localidades)
+
         with self._conexion.conexion(autocommit=True) as conn:
             filas = conn.execute(_SQL_OBTENER_EVENTO, (evento_id,)).fetchall()
         eventos = _construir_eventos_desde_filas(filas)
@@ -475,6 +505,44 @@ def _publicar_evento_en_transaccion(
     evento.lugar = evento_persistido.lugar
     evento.localidades = list(evento_persistido.localidades)
     evento.estado = EstadoEvento.publicado
+
+
+def _cancelar_evento_en_transaccion(
+    conn: Connection[DictRow],
+    fila_evento: DictRow,
+    estado_actual: EstadoEvento,
+    evento: Evento,
+) -> None:
+    if estado_actual is EstadoEvento.cancelado:
+        raise EventoYaCanceladoError(
+            "El evento ya se encuentra en estado 'cancelado' y no puede cancelarse nuevamente."
+        )
+
+    filas_localidades = conn.execute(_SQL_BLOQUEAR_LOCALIDADES_EVENTO, (evento.id,)).fetchall()
+    localidades_persistidas = [
+        _mapear_localidad(fila_localidad, evento.id) for fila_localidad in filas_localidades
+    ]
+    evento_persistido = _mapear_evento(fila_evento, localidades_persistidas)
+    evento_persistido.cancelar()
+
+    resultado = conn.execute(
+        _SQL_TRANSICIONAR_ESTADO_EVENTO,
+        (
+            EstadoEvento.cancelado.value,
+            evento.id,
+            estado_actual.value,
+        ),
+    )
+    if resultado.rowcount != 1:
+        raise EventoYaCanceladoError(
+            "El evento ya se encuentra en estado 'cancelado' y no puede cancelarse nuevamente."
+        )
+
+    evento.nombre = evento_persistido.nombre
+    evento.fecha_hora_inicio = evento_persistido.fecha_hora_inicio
+    evento.lugar = evento_persistido.lugar
+    evento.localidades = list(evento_persistido.localidades)
+    evento.estado = EstadoEvento.cancelado
 
 
 def _insertar_localidades(
