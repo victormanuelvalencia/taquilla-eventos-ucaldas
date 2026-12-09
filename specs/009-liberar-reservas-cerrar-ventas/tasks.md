@@ -16,7 +16,7 @@
       Depende de: CU-09-T01, CU-04-T02
       Alcance y calidad: Define `LiberarReservasYCerrarVentasPort` (`ResultadoExpiracionReservas`), añade `expirar_reservas_vencidas(ahora: datetime) -> int` en `RepositorioReservas` e implementa `LiberarReservasYCerrarVentas` obteniendo `ahora` exclusivamente desde `Reloj.ahora()` en UTC dentro de `GestorTransacciones` (`ADR-003`).
 
-- [ ] CU-09-T03 Implementar expiración atómica con `FOR UPDATE SKIP LOCKED` en `RepositorioReservasPostgres`
+- [X] CU-09-T03 Implementar expiración atómica con `FOR UPDATE SKIP LOCKED` en `RepositorioReservasPostgres`
       Issue padre: #26
       Archivos: `src/backend/src/adapters/out/persistence/repositorio_reservas_postgres.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 10

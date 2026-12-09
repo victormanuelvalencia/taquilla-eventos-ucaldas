@@ -1,4 +1,4 @@
-"""Adaptador PostgreSQL de los puertos RepositorioReservas y RepositorioReservasPago."""
+"""Adaptador PostgreSQL de RepositorioReservas, RepositorioReservasPago y RepositorioReservasExpiracion."""
 
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -25,6 +25,7 @@ from .conexion import ConexionPostgres
 
 if TYPE_CHECKING:
     from ....core.ports.out import RepositorioReservas, RepositorioReservasPago
+    from ....core.ports.out.repositorio_reservas import RepositorioReservasExpiracion
 
 _SQL_CONTAR_CUPOS_VIGENTES_POR_LOCALIDAD: Final[LiteralString] = """
     SELECT
@@ -124,6 +125,21 @@ _SQL_ACTUALIZAR_ESTADO_RESERVA: Final[LiteralString] = """
     UPDATE reservas
     SET estado = %s
     WHERE id = %s
+"""
+
+_SQL_BLOQUEAR_RESERVAS_VIGENTES_EXPIRADAS: Final[LiteralString] = """
+    SELECT id
+    FROM reservas
+    WHERE estado = 'vigente'
+      AND expira_en <= %s
+    FOR UPDATE SKIP LOCKED
+"""
+
+_SQL_MARCAR_RESERVAS_VENCIDAS: Final[LiteralString] = """
+    UPDATE reservas
+    SET estado = 'vencida'
+    WHERE id = ANY(%s)
+      AND estado = 'vigente'
 """
 
 _ERRORES_POR_RESTRICCION: Final[dict[str, tuple[type[ErrorDominio], str]]] = {
@@ -379,6 +395,33 @@ class RepositorioReservasPostgres:
         if resultado.rowcount != 1:
             raise ReservaNoEncontradaError()
 
+    def expirar_reservas_vencidas(self, ahora: datetime) -> int:
+        """Marca atómicamente como vencidas las reservas vigentes con expira_en <= ahora (CU-09)."""
+        ahora_utc = _asegurar_utc_estricto(ahora)
+        conn = self._conexion.requerir_transaccion_activa()
+
+        try:
+            filas = conn.execute(
+                _SQL_BLOQUEAR_RESERVAS_VIGENTES_EXPIRADAS,
+                (ahora_utc,),
+            ).fetchall()
+            if not filas:
+                return 0
+
+            ids_vencidas = [_a_uuid(fila["id"]) for fila in filas]
+            resultado = conn.execute(
+                _SQL_MARCAR_RESERVAS_VENCIDAS,
+                (ids_vencidas,),
+            )
+        except pg_errors.IntegrityError as exc:
+            raise _traducir_error_integridad(exc) from exc
+        except pg_errors.DataError as exc:
+            raise ValidacionDominioError(
+                "Los datos para expirar reservas tienen un formato o rango no soportado."
+            ) from exc
+
+        return max(int(resultado.rowcount), 0)
+
 
 def _validar_uuid(valor: UUID, nombre_campo: str) -> None:
     candidato: object = valor
@@ -503,4 +546,9 @@ if TYPE_CHECKING:
         return repo
 
     def _verificar_puerto_pago(repo: RepositorioReservasPostgres) -> RepositorioReservasPago:
+        return repo
+
+    def _verificar_puerto_expiracion(
+        repo: RepositorioReservasPostgres,
+    ) -> RepositorioReservasExpiracion:
         return repo
