@@ -175,12 +175,12 @@ class Boleta:
         pago_candidato: object = pago
         if not isinstance(pago_candidato, Pago):
             raise PagoNoAprobadoParaEmisionError()
-        if pago.reserva_id != reserva.id:
+        if pago_candidato.reserva_id != reserva.id:
             raise PagoNoAprobadoParaEmisionError(
                 "El pago proporcionado no corresponde a la reserva confirmada."
             )
-        if pago.estado is not EstadoPago.aprobado:
+        if pago_candidato.estado is not EstadoPago.aprobado:
             raise PagoNoAprobadoParaEmisionError(
                 "La reserva confirmada con monto mayor a 0 COP requiere un pago en estado "
-                f"'aprobado' para emitir boletas (estado actual: '{pago.estado}')."
+                f"'aprobado' para emitir boletas (estado actual: '{pago_candidato.estado}')."
             )
