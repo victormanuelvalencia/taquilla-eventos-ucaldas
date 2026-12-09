@@ -16,7 +16,7 @@
       Depende de: CU-10-T01, CU-07-T02, CU-08-T02
       Alcance y calidad: Define `CancelarEventoPort` (`CancelarEventoComando`, `ResultadoCancelacionEvento`), extiende `RepositorioReservas` y `RepositorioPagos`, e implementa `CancelarEvento` siguiendo `cu10-cancelar-evento.puml`: transacción ACID (cancelación + anulación `vigente`/`confirmada` + `COMMIT`), bucle de reembolsos automáticos por la misma `PasarelaPago` (`aprobado -> reembolsado` o bitácora sin revertir cancelación, omitiendo `0 COP` y pagos `pendiente`) y bucle de notificaciones vía `ServicioMensajeria` (`ADR-004`, `ADR-005`, `EAC-04`).
 
-- [ ] CU-10-T03 Implementar persistencia transaccional de cancelación, anulación masiva y registro de compensación en PostgreSQL
+- [X] CU-10-T03 Implementar persistencia transaccional de cancelación, anulación masiva y registro de compensación en PostgreSQL
       Issue padre: #27
       Archivos: `src/backend/src/adapters/out/persistence/repositorio_eventos_postgres.py`, `src/backend/src/adapters/out/persistence/repositorio_reservas_postgres.py`, `src/backend/src/adapters/out/persistence/repositorio_pagos_postgres.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 10

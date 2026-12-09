@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         RepositorioPagos,
         RepositorioPagosConfirmacionTardia,
     )
+    from ....core.ports.out.repositorio_pagos import RepositorioPagosCancelacion
 
 _COLUMNAS_PAGO: Final[LiteralString] = """
     id,
@@ -116,6 +117,29 @@ _SQL_BLOQUEAR_PAGO_POR_PROVEEDOR_Y_REFERENCIA: Final[LiteralString] = (
     WHERE proveedor_pasarela = %s
       AND referencia_externa = %s
     FOR UPDATE
+"""
+)
+
+_SQL_LISTAR_PAGOS_APROBADOS_EVENTO: Final[LiteralString] = """
+    SELECT
+        p.id,
+        p.reserva_id,
+        p.proveedor_pasarela,
+        p.referencia_externa,
+        p.monto_cop,
+        p.estado,
+        p.creado_en,
+        p.actualizado_en
+    FROM pagos AS p
+    INNER JOIN reservas AS r ON r.id = p.reserva_id
+    WHERE r.evento_id = %s
+      AND p.estado = 'aprobado'
+    ORDER BY p.creado_en ASC, p.actualizado_en ASC, p.id ASC
+"""
+
+_SQL_BLOQUEAR_PAGOS_APROBADOS_EVENTO: Final[LiteralString] = (
+    _SQL_LISTAR_PAGOS_APROBADOS_EVENTO
+    + """    FOR UPDATE OF p
 """
 )
 
@@ -335,6 +359,23 @@ class RepositorioPagosPostgres:
             return None
         return _mapear_pago(fila)
 
+    def listar_pagos_aprobados_evento(self, evento_id: UUID) -> list[Pago]:
+        """Retorna los pagos en estado aprobado asociados a reservas del evento ordenados cronológicamente."""
+        _validar_uuid(evento_id, "el evento")
+        conn_activa = self._conexion.conexion_transaccion_activa()
+        if conn_activa is not None:
+            filas = conn_activa.execute(
+                _SQL_BLOQUEAR_PAGOS_APROBADOS_EVENTO,
+                (evento_id,),
+            ).fetchall()
+        else:
+            with self._conexion.conexion(autocommit=True) as conn:
+                filas = conn.execute(
+                    _SQL_LISTAR_PAGOS_APROBADOS_EVENTO,
+                    (evento_id,),
+                ).fetchall()
+        return [_mapear_pago(fila) for fila in filas]
+
 
 class RegistroBitacoraCompensacionPostgres:
     """Adaptador PostgreSQL segregado para persistir fallas en bitacora_compensaciones."""
@@ -499,6 +540,11 @@ if TYPE_CHECKING:
     def _verificar_puerto_confirmacion_tardia(
         repo: RepositorioPagosPostgres,
     ) -> RepositorioPagosConfirmacionTardia:
+        return repo
+
+    def _verificar_puerto_cancelacion(
+        repo: RepositorioPagosPostgres,
+    ) -> RepositorioPagosCancelacion:
         return repo
 
     def _verificar_puerto_bitacora(

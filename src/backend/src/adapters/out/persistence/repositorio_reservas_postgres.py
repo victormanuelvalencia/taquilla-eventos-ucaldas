@@ -1,4 +1,4 @@
-"""Adaptador PostgreSQL de RepositorioReservas, RepositorioReservasPago y RepositorioReservasExpiracion."""
+"""Adaptador PostgreSQL de RepositorioReservas y sus sub-protocolos de pago, cancelación y expiración."""
 
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -25,7 +25,10 @@ from .conexion import ConexionPostgres
 
 if TYPE_CHECKING:
     from ....core.ports.out import RepositorioReservas, RepositorioReservasPago
-    from ....core.ports.out.repositorio_reservas import RepositorioReservasExpiracion
+    from ....core.ports.out.repositorio_reservas import (
+        RepositorioReservasCancelacion,
+        RepositorioReservasExpiracion,
+    )
 
 _SQL_CONTAR_CUPOS_VIGENTES_POR_LOCALIDAD: Final[LiteralString] = """
     SELECT
@@ -140,6 +143,38 @@ _SQL_MARCAR_RESERVAS_VENCIDAS: Final[LiteralString] = """
     SET estado = 'vencida'
     WHERE id = ANY(%s)
       AND estado = 'vigente'
+"""
+
+_SQL_BLOQUEAR_RESERVAS_ACTIVAS_EVENTO_CON_COMPRADOR: Final[LiteralString] = """
+    SELECT
+        r.id AS reserva_id,
+        r.evento_id,
+        r.localidad_id,
+        r.comprador_documento,
+        r.cantidad,
+        r.monto_total_cop,
+        r.aplico_descuento_sia,
+        r.porcentaje_descuento_sia,
+        r.estado AS reserva_estado,
+        r.creada_en,
+        r.expira_en,
+        c.documento AS comprador_doc,
+        c.correo AS comprador_correo,
+        c.celular AS comprador_celular
+    FROM reservas AS r
+    INNER JOIN compradores AS c ON c.documento = r.comprador_documento
+    WHERE r.evento_id = %s
+      AND r.estado IN ('vigente', 'confirmada')
+    ORDER BY r.creada_en ASC, r.id ASC
+    FOR UPDATE OF r
+"""
+
+_SQL_ANULAR_RESERVAS_POR_IDS: Final[LiteralString] = """
+    UPDATE reservas
+    SET estado = 'anulada'
+    WHERE evento_id = %s
+      AND id = ANY(%s)
+      AND estado IN ('vigente', 'confirmada')
 """
 
 _ERRORES_POR_RESTRICCION: Final[dict[str, tuple[type[ErrorDominio], str]]] = {
@@ -422,6 +457,45 @@ class RepositorioReservasPostgres:
 
         return max(int(resultado.rowcount), 0)
 
+    def anular_reservas_activas_evento(
+        self,
+        evento_id: UUID,
+    ) -> list[tuple[Reserva, Comprador]]:
+        """Bloquea pesimistamente y anula reservas 'vigente' y 'confirmada' del evento (CU-10)."""
+        _validar_uuid(evento_id, "el evento")
+        conn = self._conexion.requerir_transaccion_activa()
+
+        try:
+            filas = conn.execute(
+                _SQL_BLOQUEAR_RESERVAS_ACTIVAS_EVENTO_CON_COMPRADOR,
+                (evento_id,),
+            ).fetchall()
+            if not filas:
+                return []
+
+            pares = [_mapear_reserva_y_comprador(fila) for fila in filas]
+            for reserva, _ in pares:
+                reserva.anular()
+
+            ids_reservas = [reserva.id for reserva, _ in pares]
+            resultado = conn.execute(
+                _SQL_ANULAR_RESERVAS_POR_IDS,
+                (evento_id, ids_reservas),
+            )
+        except pg_errors.IntegrityError as exc:
+            raise _traducir_error_integridad(exc) from exc
+        except pg_errors.DataError as exc:
+            raise ValidacionDominioError(
+                "Los datos para anular las reservas del evento tienen un formato no soportado."
+            ) from exc
+
+        if resultado.rowcount != len(ids_reservas):
+            raise ConflictoDominioError(
+                "No fue posible anular la totalidad de las reservas activas del evento."
+            )
+
+        return pares
+
 
 def _validar_uuid(valor: UUID, nombre_campo: str) -> None:
     candidato: object = valor
@@ -551,4 +625,9 @@ if TYPE_CHECKING:
     def _verificar_puerto_expiracion(
         repo: RepositorioReservasPostgres,
     ) -> RepositorioReservasExpiracion:
+        return repo
+
+    def _verificar_puerto_cancelacion(
+        repo: RepositorioReservasPostgres,
+    ) -> RepositorioReservasCancelacion:
         return repo
