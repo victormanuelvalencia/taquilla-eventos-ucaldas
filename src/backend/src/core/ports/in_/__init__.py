@@ -1,5 +1,10 @@
 """Puertos de entrada (casos de uso) del núcleo hexagonal."""
 
+from .cancelar_evento_port import (
+    CancelarEventoComando,
+    CancelarEventoPort,
+    ResultadoCancelacionEvento,
+)
 from .consultar_cartelera_port import (
     ConsultarCarteleraPort,
     EventoCartelera,
@@ -54,6 +59,8 @@ __all__ = [
     "ActualizarLocalidadComando",
     "AgregarLocalidadComando",
     "BoletaEmitida",
+    "CancelarEventoComando",
+    "CancelarEventoPort",
     "ConfirmacionTardiaComando",
     "ConsultarCarteleraPort",
     "ConsultarDescuentoSIAComando",
@@ -76,6 +83,7 @@ __all__ = [
     "RegistrarEventoComando",
     "RegistrarEventoPort",
     "ReservaCreada",
+    "ResultadoCancelacionEvento",
     "ResultadoConfirmacionTardia",
     "ResultadoDescuentoSIA",
     "ResultadoExpiracionReservas",

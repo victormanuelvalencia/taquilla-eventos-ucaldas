@@ -68,6 +68,17 @@ class RepositorioReservasPago(Protocol):
         ...
 
 
+class RepositorioReservasCancelacion(Protocol):
+    """Sub-protocolo segregado para anular reservas activas al cancelar un evento (CU-10)."""
+
+    def anular_reservas_activas_evento(
+        self,
+        evento_id: UUID,
+    ) -> list[tuple[Reserva, Comprador]]:
+        """Bloquea y anula reservas 'vigente' y 'confirmada' del evento junto con sus compradores."""
+        ...
+        
+
 class RepositorioReservasExpiracion(RepositorioReservas, Protocol):
     """Extensión de RepositorioReservas para expirar reservas vencidas (CU-09, ADR-002, ADR-005)."""
 
