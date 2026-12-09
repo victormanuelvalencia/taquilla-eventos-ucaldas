@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header, Path, status
 from ....core.ports.in_ import (
     ActualizarLocalidadComando,
     AgregarLocalidadComando,
+    CancelarEventoPort,
     EliminarLocalidadComando,
     PublicarEventoPort,
     RegistrarEventoPort,
@@ -15,10 +16,12 @@ from ....core.ports.in_ import (
 from .errores_http import RESPUESTAS_ERROR_HTTP, RutaConMapeoErrores
 from .esquemas_organizador import (
     EditarEventoBorradorPeticion,
+    EventoCanceladoRespuesta,
     EventoRespuesta,
     LocalidadPeticion,
     OrganizadorRespuesta,
     RegistrarEventoPeticion,
+    construir_comando_cancelar_evento,
     construir_comando_publicar_evento,
 )
 
@@ -40,9 +43,11 @@ class AdaptadorWebOrganizador:
         self,
         registrar_evento: RegistrarEventoPort,
         publicar_evento: PublicarEventoPort,
+        cancelar_evento: CancelarEventoPort,
     ) -> None:
         self._registrar_evento = registrar_evento
         self._publicar_evento = publicar_evento
+        self._cancelar_evento = cancelar_evento
         self.router = self._construir_router()
 
     def _construir_router(self) -> APIRouter:
@@ -106,6 +111,15 @@ class AdaptadorWebOrganizador:
             response_model=EventoRespuesta,
             status_code=status.HTTP_200_OK,
             summary="Publicar en cartelera un evento en borrador",
+            responses=RESPUESTAS_ERROR_HTTP,
+        )
+        router.add_api_route(
+            "/eventos/{evento_id}/cancelar",
+            self.cancelar_evento,
+            methods=["POST"],
+            response_model=EventoCanceladoRespuesta,
+            status_code=status.HTTP_200_OK,
+            summary="Cancelar un evento en borrador o publicado",
             responses=RESPUESTAS_ERROR_HTTP,
         )
         router.add_api_route(
@@ -248,13 +262,29 @@ class AdaptadorWebOrganizador:
         )
         return EventoRespuesta.desde_entidad(evento)
 
+    def cancelar_evento(
+        self,
+        evento_id: EventoIdRuta,
+        organizador_id: OrganizadorSeleccionado,
+    ) -> EventoCanceladoRespuesta:
+        """Cancela un evento propio y retorna el resumen de anulaciones, reembolsos y avisos."""
+        resultado = self._cancelar_evento.cancelar_evento(
+            construir_comando_cancelar_evento(
+                organizador_id=organizador_id,
+                evento_id=evento_id,
+            )
+        )
+        return EventoCanceladoRespuesta.desde_resultado(resultado)
+
 
 def crear_router_organizador(
     registrar_evento: RegistrarEventoPort,
     publicar_evento: PublicarEventoPort,
+    cancelar_evento: CancelarEventoPort,
 ) -> APIRouter:
     """Construye y retorna el APIRouter FastAPI para el módulo Organizador."""
     return AdaptadorWebOrganizador(
         registrar_evento=registrar_evento,
         publicar_evento=publicar_evento,
+        cancelar_evento=cancelar_evento,
     ).router

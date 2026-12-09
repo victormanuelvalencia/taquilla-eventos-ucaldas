@@ -48,6 +48,7 @@ from ..adapters.out.persistence.repositorio_reservas_postgres import Repositorio
 from ..adapters.out.qr import GeneradorCodigoCSPRNG, GeneradorQRLibreria
 from ..adapters.out.sia import SIASimulado
 from ..core.application import (
+    CancelarEvento,
     ConsultarCartelera,
     ConsultarDescuentoSIA,
     CrearReserva,
@@ -407,6 +408,7 @@ class ContenedorAplicacion:
     emitir_y_entregar_boletas: EmitirYEntregarBoletasPort
     registrar_evento: RegistrarEvento
     publicar_evento: PublicarEvento
+    cancelar_evento: CancelarEvento
     consultar_cartelera: ConsultarCartelera
     consultar_descuento_sia: ConsultarDescuentoSIA
     crear_reserva: CrearReserva
@@ -497,6 +499,16 @@ def construir_dependencias(
         reloj=reloj,
         emitir_y_entregar_boletas=emitir_y_entregar_boletas,
     )
+    cancelar_evento = CancelarEvento(
+        gestor_transacciones=gestor_transacciones,
+        repositorio_eventos=repositorio_eventos,
+        repositorio_reservas=repositorio_reservas,
+        repositorio_pagos=repositorio_pagos,
+        registro_bitacora=registro_bitacora,
+        registro_pasarelas=registro_pasarelas,
+        servicio_mensajeria=servicio_mensajeria,
+        reloj=reloj,
+    )
     liberar_reservas = LiberarReservasYCerrarVentas(
         gestor_transacciones=gestor_transacciones,
         repositorio_reservas=repositorio_reservas,
@@ -529,6 +541,7 @@ def construir_dependencias(
         emitir_y_entregar_boletas=emitir_y_entregar_boletas,
         registrar_evento=registrar_evento,
         publicar_evento=publicar_evento,
+        cancelar_evento=cancelar_evento,
         consultar_cartelera=consultar_cartelera,
         consultar_descuento_sia=consultar_descuento_sia,
         crear_reserva=crear_reserva,
@@ -579,6 +592,7 @@ def crear_aplicacion(config: ConfiguracionAplicacion | None = None) -> FastAPI:
         crear_router_organizador(
             registrar_evento=contenedor.registrar_evento,
             publicar_evento=contenedor.publicar_evento,
+            cancelar_evento=contenedor.cancelar_evento,
         )
     )
     aplicacion.include_router(

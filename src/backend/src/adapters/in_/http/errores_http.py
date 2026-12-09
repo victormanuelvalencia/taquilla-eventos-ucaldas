@@ -17,6 +17,7 @@ from ....core.domain import (
     ErrorCompensacionReembolso,
     ErrorDominio,
     EventoCanceladoError,
+    EventoYaCanceladoError,
     EventoNoDisponibleEnCarteleraError,
     EventoNoDisponibleParaReservaError,
     EventoNoEditableError,
@@ -119,6 +120,10 @@ _MAPEO_ERRORES_DOMINIO: Final[dict[type[ErrorDominio], tuple[int, str]]] = {
     EventoCanceladoError: (
         status.HTTP_409_CONFLICT,
         "evento_cancelado",
+    ),
+    EventoYaCanceladoError: (
+        status.HTTP_409_CONFLICT,
+        "evento_ya_cancelado",
     ),
     ReservaVencidaError: (
         status.HTTP_409_CONFLICT,
