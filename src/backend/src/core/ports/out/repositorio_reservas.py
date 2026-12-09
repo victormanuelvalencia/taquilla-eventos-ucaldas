@@ -66,3 +66,11 @@ class RepositorioReservasPago(Protocol):
     def actualizar_reserva(self, reserva: Reserva) -> None:
         """Persiste los cambios de estado de una reserva dentro de la transacción activa."""
         ...
+
+
+class RepositorioReservasExpiracion(RepositorioReservas, Protocol):
+    """Extensión de RepositorioReservas para expirar reservas vencidas (CU-09, ADR-002, ADR-005)."""
+
+    def expirar_reservas_vencidas(self, ahora: datetime) -> int:
+        """Marca como vencidas las reservas vigentes con expira_en <= ahora y retorna el conteo."""
+        ...

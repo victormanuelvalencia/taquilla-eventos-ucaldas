@@ -20,6 +20,10 @@ from .emitir_y_entregar_boletas_port import (
     EmisionBoletasParcialError,
     EmitirYEntregarBoletasPort,
 )
+from .liberar_reservas_cerrar_ventas_port import (
+    LiberarReservasYCerrarVentasPort,
+    ResultadoExpiracionReservas,
+)
 from .procesar_confirmacion_tardia_port import (
     AccionConfirmacionTardia,
     ConfirmacionTardiaComando,
@@ -61,6 +65,7 @@ __all__ = [
     "EmisionBoletasParcialError",
     "EmitirYEntregarBoletasPort",
     "EventoCartelera",
+    "LiberarReservasYCerrarVentasPort",
     "LocalidadDisponibilidad",
     "LocalidadEntrada",
     "ProcesarConfirmacionTardiaPort",
@@ -73,5 +78,6 @@ __all__ = [
     "ReservaCreada",
     "ResultadoConfirmacionTardia",
     "ResultadoDescuentoSIA",
+    "ResultadoExpiracionReservas",
     "ResultadoProcesoPago",
 ]
