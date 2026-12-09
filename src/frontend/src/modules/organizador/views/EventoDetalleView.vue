@@ -2,7 +2,12 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
-import type { EventoDto, LocalidadDto, LocalidadPeticion } from "../../../api/organizador";
+import type {
+  EventoCanceladoDto,
+  EventoDto,
+  LocalidadDto,
+  LocalidadPeticion,
+} from "../../../api/organizador";
 import LocalidadForm from "../components/LocalidadForm.vue";
 import {
   construirFechaHoraBogotaIso,
@@ -26,14 +31,24 @@ const lugar = ref("");
 const errorLocal = ref<string | null>(null);
 const localidadEnEdicion = ref<LocalidadDto | null>(null);
 const claveReinicioAgregar = ref(0);
+const confirmandoCancelacion = ref(false);
+
+const resumenCancelacionActual = computed<EventoCanceladoDto | null>(() => {
+  if (!store.eventoActual || !store.ultimaCancelacion) {
+    return null;
+  }
+  return store.ultimaCancelacion.evento.id === store.eventoActual.id
+    ? store.ultimaCancelacion
+    : null;
+});
 
 const mensajeBloqueoEdicion = computed<string | null>(() => {
   const estado = store.eventoActual?.estado;
   if (estado === "publicado") {
-    return "Este evento ya está publicado en cartelera: sus datos generales y sus localidades son inmutables y no admite una nueva publicación.";
+    return "Este evento ya está publicado en cartelera: sus datos generales y sus localidades son inmutables y no admite una nueva publicación. Si necesitas retirarlo de cartelera, puedes cancelarlo.";
   }
   if (estado === "cancelado") {
-    return "Este evento está cancelado: no puede publicarse en cartelera ni permite editar sus datos generales o localidades.";
+    return "Este evento está en estado terminal Cancelado: fue retirado de cartelera y no admite edición, publicación ni una nueva cancelación.";
   }
   return null;
 });
@@ -66,6 +81,7 @@ function sincronizarCamposDesdeEvento(evento: EventoDto | null): void {
 async function cargarDetalle(): Promise<void> {
   errorLocal.value = null;
   localidadEnEdicion.value = null;
+  confirmandoCancelacion.value = false;
   if (!store.hayOrganizadorSeleccionado) {
     return;
   }
@@ -99,6 +115,7 @@ watch(
 async function manejarCambioOrganizador(eventoDom: Event): Promise<void> {
   errorLocal.value = null;
   localidadEnEdicion.value = null;
+  confirmandoCancelacion.value = false;
   const selector = eventoDom.target as HTMLSelectElement;
   await store.seleccionarOrganizador(selector.value);
   await cargarDetalle();
@@ -128,8 +145,34 @@ async function manejarPublicarEvento(): Promise<void> {
     return;
   }
   errorLocal.value = null;
+  confirmandoCancelacion.value = false;
   const publicado = await store.publicarEvento(store.eventoActual.id);
   if (publicado !== null) {
+    localidadEnEdicion.value = null;
+  }
+}
+
+function abrirConfirmacionCancelacion(): void {
+  if (!store.eventoActual || !store.eventoActualEsCancelable) {
+    return;
+  }
+  errorLocal.value = null;
+  confirmandoCancelacion.value = true;
+}
+
+function descartarConfirmacionCancelacion(): void {
+  confirmandoCancelacion.value = false;
+}
+
+async function ejecutarCancelacionConfirmada(): Promise<void> {
+  if (!store.eventoActual || !store.eventoActualEsCancelable) {
+    confirmandoCancelacion.value = false;
+    return;
+  }
+  errorLocal.value = null;
+  const resultado = await store.cancelarEvento(store.eventoActual.id);
+  confirmandoCancelacion.value = false;
+  if (resultado !== null) {
     localidadEnEdicion.value = null;
   }
 }
@@ -271,7 +314,157 @@ async function manejarEliminarLocalidad(localidadId: string): Promise<void> {
                   : "Publicar en cartelera"
               }}
             </button>
+            <button
+              type="button"
+              class="boton boton--peligro"
+              :disabled="!store.eventoActualEsCancelable || store.procesando"
+              :title="
+                store.eventoActual.estado === 'cancelado'
+                  ? 'Este evento ya se encuentra en estado cancelado'
+                  : 'Cancelar evento definitivamente'
+              "
+              @click="abrirConfirmacionCancelacion"
+            >
+              {{
+                store.cancelandoEventoId === store.eventoActual.id
+                  ? "Cancelando..."
+                  : store.eventoActual.estado === "cancelado"
+                    ? "Evento cancelado"
+                    : "Cancelar evento"
+              }}
+            </button>
           </div>
+        </div>
+
+        <div
+          v-if="confirmandoCancelacion && store.eventoActualEsCancelable"
+          class="dialogo-confirmacion"
+          role="alertdialog"
+          aria-labelledby="titulo-confirmar-cancelacion"
+        >
+          <h2 id="titulo-confirmar-cancelacion" class="dialogo-confirmacion__titulo">
+            ¿Confirmas la cancelación definitiva de «{{ store.eventoActual.nombre }}»?
+          </h2>
+          <p v-if="store.eventoActual.estado === 'publicado'" class="dialogo-confirmacion__texto">
+            Esta acción es irreversible: el evento pasará a estado terminal
+            <strong>Cancelado</strong> y será retirado de inmediato de la cartelera pública. Todas
+            las reservas vigentes y confirmadas se anularán, se solicitará el reembolso automático
+            de los pagos aprobados por su misma pasarela original y se notificará a los compradores
+            afectados.
+          </p>
+          <p v-else class="dialogo-confirmacion__texto">
+            Esta acción es irreversible: el borrador pasará a estado terminal
+            <strong>Cancelado</strong> y ya no podrá editarse ni publicarse en cartelera.
+          </p>
+          <div class="dialogo-confirmacion__acciones">
+            <button
+              type="button"
+              class="boton boton--peligro"
+              :disabled="store.procesando"
+              @click="ejecutarCancelacionConfirmada"
+            >
+              {{
+                store.cancelandoEventoId === store.eventoActual.id
+                  ? "Cancelando evento..."
+                  : "Confirmar cancelación definitiva"
+              }}
+            </button>
+            <button
+              type="button"
+              class="boton boton--secundario"
+              :disabled="store.procesando"
+              @click="descartarConfirmacionCancelacion"
+            >
+              No cancelar
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section
+        v-if="resumenCancelacionActual"
+        class="tarjeta resumen-compensacion"
+        aria-label="Resumen de cancelación y compensaciones"
+      >
+        <div class="resumen-compensacion__cabecera">
+          <div>
+            <h2 class="seccion-titulo resumen-compensacion__titulo">
+              Resumen de cancelación y compensaciones
+            </h2>
+            <p class="resumen-compensacion__descripcion">
+              Resultado consolidado para <strong>{{ resumenCancelacionActual.evento.nombre }}</strong>.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="boton boton--secundario boton--compacto"
+            @click="store.limpiarResumenCancelacion()"
+          >
+            Ocultar resumen
+          </button>
+        </div>
+
+        <dl class="resumen-compensacion__metricas">
+          <div class="metrica-compensacion">
+            <dt class="metrica-compensacion__etiqueta">Reservas anuladas</dt>
+            <dd class="metrica-compensacion__valor">
+              {{ resumenCancelacionActual.reservas_anuladas }}
+            </dd>
+          </div>
+          <div class="metrica-compensacion">
+            <dt class="metrica-compensacion__etiqueta">Reembolsos exitosos</dt>
+            <dd class="metrica-compensacion__valor">
+              {{ resumenCancelacionActual.reembolsos_exitosos }}
+            </dd>
+          </div>
+          <div
+            class="metrica-compensacion"
+            :class="{
+              'metrica-compensacion--alerta': resumenCancelacionActual.reembolsos_fallidos > 0,
+            }"
+          >
+            <dt class="metrica-compensacion__etiqueta">Reembolsos fallidos (en bitácora)</dt>
+            <dd class="metrica-compensacion__valor">
+              {{ resumenCancelacionActual.reembolsos_fallidos }}
+            </dd>
+          </div>
+          <div class="metrica-compensacion">
+            <dt class="metrica-compensacion__etiqueta">Notificaciones enviadas</dt>
+            <dd class="metrica-compensacion__valor">
+              {{ resumenCancelacionActual.notificaciones_enviadas }}
+            </dd>
+          </div>
+          <div
+            class="metrica-compensacion"
+            :class="{
+              'metrica-compensacion--alerta':
+                resumenCancelacionActual.notificaciones_fallidas > 0,
+            }"
+          >
+            <dt class="metrica-compensacion__etiqueta">Notificaciones fallidas</dt>
+            <dd class="metrica-compensacion__valor">
+              {{ resumenCancelacionActual.notificaciones_fallidas }}
+            </dd>
+          </div>
+        </dl>
+
+        <div
+          v-if="resumenCancelacionActual.advertencias.length > 0"
+          class="advertencias-compensacion"
+          role="alert"
+        >
+          <p class="advertencias-compensacion__titulo">
+            Advertencias registradas en bitácora (la cancelación del evento y la anulación de
+            reservas se conservaron sin reversión):
+          </p>
+          <ul class="advertencias-compensacion__lista">
+            <li
+              v-for="(advertencia, indice) in resumenCancelacionActual.advertencias"
+              :key="indice"
+            >
+              {{ advertencia }}
+            </li>
+          </ul>
         </div>
       </section>
 
@@ -566,8 +759,115 @@ async function manejarEliminarLocalidad(localidadId: string): Promise<void> {
 
 .resumen-evento__acciones {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
+}
+
+.dialogo-confirmacion {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radio-base);
+  background-color: var(--color-error-fondo);
+  border: 1px solid #fca5a5;
+  color: var(--color-texto);
+}
+
+.dialogo-confirmacion__titulo {
+  margin: 0 0 0.4rem 0;
+  font-size: 1.02rem;
+  color: var(--color-error);
+}
+
+.dialogo-confirmacion__texto {
+  margin: 0 0 0.85rem 0;
+  font-size: 0.92rem;
+  color: var(--color-texto);
+}
+
+.dialogo-confirmacion__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.resumen-compensacion {
+  border-left: 4px solid var(--color-primario);
+}
+
+.resumen-compensacion__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.resumen-compensacion__titulo {
+  margin-bottom: 0.2rem;
+}
+
+.resumen-compensacion__descripcion {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--color-texto-secundario);
+}
+
+.resumen-compensacion__metricas {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+}
+
+.metrica-compensacion {
+  padding: 0.75rem 0.85rem;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  border: 1px solid var(--color-borde);
+}
+
+.metrica-compensacion--alerta {
+  background-color: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.metrica-compensacion__etiqueta {
+  font-size: 0.82rem;
+  color: var(--color-texto-secundario);
+  margin-bottom: 0.25rem;
+}
+
+.metrica-compensacion__valor {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--color-primario);
+}
+
+.metrica-compensacion--alerta .metrica-compensacion__valor {
+  color: #92400e;
+}
+
+.advertencias-compensacion {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 6px;
+  background-color: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 0.9rem;
+}
+
+.advertencias-compensacion__titulo {
+  margin: 0 0 0.4rem 0;
+  font-weight: 600;
+}
+
+.advertencias-compensacion__lista {
+  margin: 0;
+  padding-left: 1.25rem;
 }
 
 .seccion-titulo {
@@ -715,6 +1015,15 @@ async function manejarEliminarLocalidad(localidadId: string): Promise<void> {
 
 .boton--publicar:hover:not(:disabled) {
   background-color: #166534;
+}
+
+.boton--peligro {
+  background-color: var(--color-error);
+  color: #ffffff;
+}
+
+.boton--peligro:hover:not(:disabled) {
+  background-color: #991b1b;
 }
 
 .boton--peligro-suave {

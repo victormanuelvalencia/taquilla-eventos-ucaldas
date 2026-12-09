@@ -7,6 +7,7 @@ import {
   type DetalleCampoError,
   type EditarEventoBorradorPeticion,
   type EstadoEvento,
+  type EventoCanceladoDto,
   type EventoDto,
   type LocalidadPeticion,
   type OrganizadorDto,
@@ -121,6 +122,8 @@ export const useOrganizadorStore = defineStore("organizador", () => {
   const cargandoDetalle = ref(false);
   const procesando = ref(false);
   const publicandoEventoId = ref<string | null>(null);
+  const cancelandoEventoId = ref<string | null>(null);
+  const ultimaCancelacion = ref<EventoCanceladoDto | null>(null);
 
   const error = ref<string | null>(null);
   const erroresCampos = ref<DetalleCampoError[]>([]);
@@ -138,10 +141,18 @@ export const useOrganizadorStore = defineStore("organizador", () => {
     () => eventoActual.value?.estado === "borrador",
   );
 
+  const eventoActualEsCancelable = computed<boolean>(
+    () => eventoActual.value !== null && eventoActual.value.estado !== "cancelado",
+  );
+
   function limpiarMensajes(): void {
     error.value = null;
     erroresCampos.value = [];
     mensajeExito.value = null;
+  }
+
+  function limpiarResumenCancelacion(): void {
+    ultimaCancelacion.value = null;
   }
 
   function registrarError(causa: unknown): void {
@@ -192,6 +203,7 @@ export const useOrganizadorStore = defineStore("organizador", () => {
         guardarOrganizadorEnSesion("");
         eventos.value = [];
         eventoActual.value = null;
+        ultimaCancelacion.value = null;
       }
     } catch (causa) {
       registrarError(causa);
@@ -202,6 +214,7 @@ export const useOrganizadorStore = defineStore("organizador", () => {
 
   async function seleccionarOrganizador(organizadorId: string): Promise<void> {
     limpiarMensajes();
+    limpiarResumenCancelacion();
     organizadorSeleccionadoId.value = organizadorId;
     guardarOrganizadorEnSesion(organizadorId);
     eventoActual.value = null;
@@ -237,6 +250,7 @@ export const useOrganizadorStore = defineStore("organizador", () => {
 
   async function registrarEvento(peticion: RegistrarEventoPeticion): Promise<EventoDto | null> {
     limpiarMensajes();
+    limpiarResumenCancelacion();
     procesando.value = true;
 
     try {
@@ -256,6 +270,9 @@ export const useOrganizadorStore = defineStore("organizador", () => {
   async function consultarEventoDetalle(eventoId: string): Promise<EventoDto | null> {
     cargandoDetalle.value = true;
     eventoActual.value = null;
+    if (ultimaCancelacion.value?.evento.id !== eventoId) {
+      ultimaCancelacion.value = null;
+    }
     error.value = null;
     erroresCampos.value = [];
 
@@ -302,6 +319,7 @@ export const useOrganizadorStore = defineStore("organizador", () => {
 
   async function publicarEvento(eventoId: string): Promise<EventoDto | null> {
     limpiarMensajes();
+    limpiarResumenCancelacion();
     procesando.value = true;
     publicandoEventoId.value = eventoId;
 
@@ -320,6 +338,31 @@ export const useOrganizadorStore = defineStore("organizador", () => {
     } finally {
       procesando.value = false;
       publicandoEventoId.value = null;
+    }
+  }
+
+  async function cancelarEvento(eventoId: string): Promise<EventoCanceladoDto | null> {
+    limpiarMensajes();
+    limpiarResumenCancelacion();
+    procesando.value = true;
+    cancelandoEventoId.value = eventoId;
+
+    try {
+      const organizadorId = requerirOrganizadorSeleccionado();
+      const resultado = await clienteOrganizador.cancelarEvento(organizadorId, eventoId);
+      if (eventoActual.value?.id === resultado.evento.id) {
+        eventoActual.value = resultado.evento;
+      }
+      sincronizarEventoEnLista(resultado.evento);
+      ultimaCancelacion.value = resultado;
+      mensajeExito.value = `Evento "${resultado.evento.nombre}" cancelado. Se procesaron las anulaciones y compensaciones correspondientes.`;
+      return resultado;
+    } catch (causa) {
+      registrarError(causa);
+      return null;
+    } finally {
+      procesando.value = false;
+      cancelandoEventoId.value = null;
     }
   }
 
@@ -413,13 +456,17 @@ export const useOrganizadorStore = defineStore("organizador", () => {
     cargandoDetalle,
     procesando,
     publicandoEventoId,
+    cancelandoEventoId,
+    ultimaCancelacion,
     error,
     erroresCampos,
     mensajeExito,
     organizadorActual,
     hayOrganizadorSeleccionado,
     eventoActualEsBorrador,
+    eventoActualEsCancelable,
     limpiarMensajes,
+    limpiarResumenCancelacion,
     cargarOrganizadores,
     seleccionarOrganizador,
     cargarEventosPropios,
@@ -427,6 +474,7 @@ export const useOrganizadorStore = defineStore("organizador", () => {
     consultarEventoDetalle,
     editarEventoBorrador,
     publicarEvento,
+    cancelarEvento,
     agregarLocalidad,
     actualizarLocalidad,
     eliminarLocalidad,
