@@ -9,7 +9,7 @@
       Depende de: CU-04-T01
       Alcance y calidad: Aclara que `Reserva.marcar_vencida()` ya existe en `src/backend/src/core/domain/reserva.py` sin parámetro `ahora`, por lo que actualiza su firma a `marcar_vencida(ahora: datetime)` si se va a validar `expira_en <= ahora` (UTC) además de `estado == vigente` (respetando la vigencia de 10 minutos aun con pago `pendiente` según `RN-01` y `ADR-005`), y verifica el método ya existente `Evento.esta_abierto_para_ventas(ahora)` en Python 3.12+ stdlib pura sin reloj físico (`import-linter`, `ruff TID251`, `mypy --strict`).
 
-- [ ] CU-09-T02 Definir `LiberarReservasYCerrarVentasPort`, extender `RepositorioReservas` e implementar caso de uso `LiberarReservasYCerrarVentas`
+- [X] CU-09-T02 Definir `LiberarReservasYCerrarVentasPort`, extender `RepositorioReservas` e implementar caso de uso `LiberarReservasYCerrarVentas`
       Issue padre: #26
       Archivos: `src/backend/src/core/ports/in_/__init__.py`, `src/backend/src/core/ports/in_/liberar_reservas_cerrar_ventas_port.py`, `src/backend/src/core/ports/out/repositorio_reservas.py`, `src/backend/src/core/application/__init__.py`, `src/backend/src/core/application/liberar_reservas_cerrar_ventas.py`
       Escenarios: 1, 2, 3, 4, 5, 6, 9, 10

@@ -5,6 +5,7 @@ from .consultar_cartelera import ConsultarCartelera
 from .consultar_descuento_sia import ConsultarDescuentoSIA
 from .crear_reserva import CrearReserva
 from .emitir_y_entregar_boletas import EmitirYEntregarBoletas
+from .liberar_reservas_cerrar_ventas import LiberarReservasYCerrarVentas
 from .procesar_confirmacion_tardia import ProcesarConfirmacionTardia
 from .procesar_pago import ProcesarPago
 from .publicar_evento import PublicarEvento
@@ -16,6 +17,7 @@ __all__ = [
     "ConsultarDescuentoSIA",
     "CrearReserva",
     "EmitirYEntregarBoletas",
+    "LiberarReservasYCerrarVentas",
     "ProcesarConfirmacionTardia",
     "ProcesarPago",
     "PublicarEvento",

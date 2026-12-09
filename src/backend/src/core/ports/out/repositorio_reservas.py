@@ -77,4 +77,11 @@ class RepositorioReservasCancelacion(Protocol):
     ) -> list[tuple[Reserva, Comprador]]:
         """Bloquea y anula reservas 'vigente' y 'confirmada' del evento junto con sus compradores."""
         ...
+        
 
+class RepositorioReservasExpiracion(RepositorioReservas, Protocol):
+    """Extensión de RepositorioReservas para expirar reservas vencidas (CU-09, ADR-002, ADR-005)."""
+
+    def expirar_reservas_vencidas(self, ahora: datetime) -> int:
+        """Marca como vencidas las reservas vigentes con expira_en <= ahora y retorna el conteo."""
+        ...
