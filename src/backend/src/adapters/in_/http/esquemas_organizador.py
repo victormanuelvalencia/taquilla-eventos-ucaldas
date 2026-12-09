@@ -1,4 +1,4 @@
-"""Esquemas Pydantic (DTOs) y conversiones de entrada/salida para el módulo Organizador (CU-01, CU-02)."""
+﻿"""Esquemas Pydantic (DTOs) y conversiones de entrada/salida del módulo Organizador (CU-01, CU-02, CU-10)."""
 
 import math
 from datetime import datetime, timezone

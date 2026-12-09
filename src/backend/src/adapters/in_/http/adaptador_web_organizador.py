@@ -1,4 +1,4 @@
-"""Adaptador de entrada HTTP (FastAPI) para el módulo Organizador (CU-01, CU-02)."""
+﻿"""Adaptador de entrada HTTP (FastAPI) para el módulo Organizador (CU-01, CU-02, CU-10)."""
 
 from typing import Annotated
 from uuid import UUID
