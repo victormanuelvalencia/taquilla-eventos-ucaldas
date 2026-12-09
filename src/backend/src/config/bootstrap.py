@@ -1,6 +1,8 @@
 """Composition Root del backend: lee variables de entorno e inyecta adaptadores al núcleo."""
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +18,10 @@ from ..adapters.in_.http import (
 from ..adapters.in_.http.adaptador_demo_reloj import crear_router_demo_reloj
 from ..adapters.in_.http.adaptador_web_comprador import crear_router_comprador
 from ..adapters.in_.http.control_tiempo_demo import ControlTiempoDemo
+from ..adapters.in_.scheduler import (
+    INTERVALO_EXPIRACION_SEGUNDOS_DEFECTO,
+    PlanificadorExpiracion,
+)
 from ..adapters.out.clock import RelojControlable, RelojSistema
 from ..adapters.out.messaging import (
     PROVEEDOR_MENSAJERIA_ARCHIVO,
@@ -46,6 +52,7 @@ from ..core.application import (
     ConsultarDescuentoSIA,
     CrearReserva,
     EmitirYEntregarBoletas,
+    LiberarReservasYCerrarVentas,
     ProcesarConfirmacionTardia,
     ProcesarPago,
     PublicarEvento,
@@ -165,6 +172,31 @@ def _validar_reloj_modo(modo: str) -> str:
 def _leer_reloj_modo() -> str:
     valor_crudo = os.environ.get("RELOJ_MODO", _RELOJ_MODO_DEFECTO)
     return _validar_reloj_modo(valor_crudo)
+
+
+def _validar_expiracion_intervalo_segundos(intervalo: int) -> int:
+    candidato: object = intervalo
+    if isinstance(candidato, bool) or not isinstance(candidato, int) or candidato < 1:
+        raise ValueError(
+            "La variable de entorno EXPIRACION_INTERVALO_SEGUNDOS debe ser un entero mayor o igual a 1."
+        )
+    return intervalo
+
+
+def _leer_expiracion_intervalo_segundos() -> int:
+    valor_crudo = os.environ.get(
+        "EXPIRACION_INTERVALO_SEGUNDOS",
+        str(INTERVALO_EXPIRACION_SEGUNDOS_DEFECTO),
+    ).strip()
+    if not valor_crudo:
+        return INTERVALO_EXPIRACION_SEGUNDOS_DEFECTO
+    try:
+        intervalo = int(valor_crudo)
+    except ValueError as exc:
+        raise ValueError(
+            "La variable de entorno EXPIRACION_INTERVALO_SEGUNDOS debe ser un número entero."
+        ) from exc
+    return _validar_expiracion_intervalo_segundos(intervalo)
 
 
 def _validar_sia_proveedor(proveedor: str) -> str:
@@ -320,6 +352,7 @@ class ConfiguracionAplicacion:
     backend_port: int = _PUERTO_DEFECTO
     cors_origins: tuple[str, ...] = _ORIGENES_CORS_DEFECTO
     reloj_modo: str = _RELOJ_MODO_DEFECTO
+    expiracion_intervalo_segundos: int = INTERVALO_EXPIRACION_SEGUNDOS_DEFECTO
     sia_proveedor: str = _SIA_PROVEEDOR_DEFECTO
     sia_simular_falla: bool = False
     pasarela_pago: str = _PASARELA_PAGO_DEFECTO
@@ -343,6 +376,7 @@ class ConfiguracionAplicacion:
             backend_port=_leer_puerto_entorno(),
             cors_origins=_leer_origenes_cors(),
             reloj_modo=_leer_reloj_modo(),
+            expiracion_intervalo_segundos=_leer_expiracion_intervalo_segundos(),
             sia_proveedor=_leer_sia_proveedor(),
             sia_simular_falla=_leer_sia_simular_falla(),
             pasarela_pago=_leer_pasarela_pago(),
@@ -378,7 +412,9 @@ class ContenedorAplicacion:
     crear_reserva: CrearReserva
     procesar_pago: ProcesarPago
     procesar_confirmacion_tardia: ProcesarConfirmacionTardia
+    liberar_reservas: LiberarReservasYCerrarVentas
     control_tiempo_demo: ControlTiempoDemo | None = None
+    planificador_expiracion: PlanificadorExpiracion | None = None
 
 
 def construir_dependencias(
@@ -461,6 +497,20 @@ def construir_dependencias(
         reloj=reloj,
         emitir_y_entregar_boletas=emitir_y_entregar_boletas,
     )
+    liberar_reservas = LiberarReservasYCerrarVentas(
+        gestor_transacciones=gestor_transacciones,
+        repositorio_reservas=repositorio_reservas,
+        reloj=reloj,
+    )
+    expiracion_intervalo_segundos = _validar_expiracion_intervalo_segundos(
+        config_activa.expiracion_intervalo_segundos
+    )
+    planificador_expiracion: PlanificadorExpiracion | None = None
+    if reloj_modo == "sistema":
+        planificador_expiracion = PlanificadorExpiracion(
+            liberar_reservas=liberar_reservas,
+            intervalo_segundos=expiracion_intervalo_segundos,
+        )
     return ContenedorAplicacion(
         conexion=conexion,
         reloj=reloj,
@@ -484,7 +534,9 @@ def construir_dependencias(
         crear_reserva=crear_reserva,
         procesar_pago=procesar_pago,
         procesar_confirmacion_tardia=procesar_confirmacion_tardia,
+        liberar_reservas=liberar_reservas,
         control_tiempo_demo=control_tiempo_demo,
+        planificador_expiracion=planificador_expiracion,
     )
 
 
@@ -493,6 +545,16 @@ def crear_aplicacion(config: ConfiguracionAplicacion | None = None) -> FastAPI:
     config_activa = config or ConfiguracionAplicacion.desde_entorno()
     contenedor = construir_dependencias(config=config_activa)
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if contenedor.planificador_expiracion is not None:
+            contenedor.planificador_expiracion.iniciar()
+        try:
+            yield
+        finally:
+            if contenedor.planificador_expiracion is not None:
+                contenedor.planificador_expiracion.detener()
+
     aplicacion = FastAPI(
         title="Taquilla Eventos UCaldas API",
         version="0.1.0",
@@ -500,6 +562,7 @@ def crear_aplicacion(config: ConfiguracionAplicacion | None = None) -> FastAPI:
             "API de boletería para eventos culturales universitarios "
             "(Universidad de Caldas)."
         ),
+        lifespan=lifespan,
     )
 
     if config_activa.cors_origins:
@@ -531,7 +594,12 @@ def crear_aplicacion(config: ConfiguracionAplicacion | None = None) -> FastAPI:
         )
     )
     if contenedor.control_tiempo_demo is not None:
-        aplicacion.include_router(crear_router_demo_reloj(contenedor.control_tiempo_demo))
+        aplicacion.include_router(
+            crear_router_demo_reloj(
+                contenedor.control_tiempo_demo,
+                al_cambiar_tiempo=contenedor.liberar_reservas.ejecutar,
+            )
+        )
     return aplicacion
 
 

@@ -23,7 +23,7 @@
       Depende de: CU-09-T02, CU-04-T03
       Alcance y calidad: Implementa `expirar_reservas_vencidas(ahora)` en `psycopg` v3 usando `SELECT id FROM reservas WHERE estado = 'vigente' AND expira_en <= %s FOR UPDATE SKIP LOCKED` y `UPDATE reservas SET estado = 'vencida' WHERE id = ANY(%s) AND estado = 'vigente'` (nunca `NOW()` de PostgreSQL), liberando cupo y beneficio SIA y dejando intactos los `Pago` `pendiente` para `CU-07` (`ADR-002`, `ADR-005`).
 
-- [ ] CU-09-T04 Implementar `PlanificadorExpiracion`, enlazar `al_cambiar_tiempo` en `bootstrap.py` y sincronizar `DemoRelojBar` / datos demo
+- [X] CU-09-T04 Implementar `PlanificadorExpiracion`, enlazar `al_cambiar_tiempo` en `bootstrap.py` y sincronizar `DemoRelojBar` / datos demo
       Issue padre: #26
       Archivos: `src/backend/src/adapters/in_/scheduler/__init__.py`, `src/backend/src/adapters/in_/scheduler/planificador_expiracion.py`, `src/backend/src/config/bootstrap.py`, `.env.example`, `src/scripts/datos_demo.py`, `src/frontend/src/modules/comprador/components/DemoRelojBar.vue`, `src/frontend/src/modules/comprador/store.ts`
       Escenarios: 6, 7, 8, 9, 10

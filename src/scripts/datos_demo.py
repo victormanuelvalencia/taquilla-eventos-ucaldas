@@ -1,4 +1,4 @@
-"""Carga idempotente de datos semilla de demostración en PostgreSQL y perfiles SIA (CU-01 a CU-07)."""
+"""Carga idempotente de datos semilla de demostración en PostgreSQL y perfiles SIA (CU-01 a CU-09)."""
 
 import sys
 from dataclasses import dataclass
@@ -642,6 +642,22 @@ _EVENTOS_SEMILLA: Final[tuple[EventoSemilla, ...]] = (
                 nombre="Balcón Tope y SIA",
                 aforo=20,
                 precio_cop=Decimal("25000"),
+            ),
+        ),
+    ),
+    EventoSemilla(
+        clave="evento:cu09-cierre-y-expiracion",
+        correo_organizador="cultura@ucaldas.edu.co",
+        nombre="Jornada Temporal de Expiración y Cierre CU-09",
+        fecha_hora_bogota=(2026, 12, 15, 19, 0),
+        lugar="Teatro 8 de Junio",
+        estado=EstadoEvento.publicado,
+        localidades=(
+            LocalidadSemilla(
+                clave="localidad:cu09-cierre-y-expiracion:platea",
+                nombre="Platea",
+                aforo=20,
+                precio_cop=Decimal("45000"),
             ),
         ),
     ),
@@ -1410,6 +1426,82 @@ _RESERVAS_SEMILLA: Final[tuple[ReservaSemilla, ...]] = (
         proveedor_pasarela="simulada_b",
         referencia_externa="REF-B-DEMO-705",
     ),
+    # Escenarios semilla CU-09 / EAC-03 (expiración 10 min sin pago, con pago pendiente,
+    # liberación de tope/SIA, estados intactos y cierre de ventas a la hora de inicio)
+    ReservaSemilla(
+        clave="reserva:cu09:vigente-sin-pago",
+        clave_evento="evento:cu09-cierre-y-expiracion",
+        clave_localidad="localidad:cu09-cierre-y-expiracion:platea",
+        comprador_documento="1053800002",
+        cantidad=3,
+        monto_total_cop=Decimal("135000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 15, 18, 49),
+        expira_en_bogota=(2026, 12, 15, 18, 59),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu09:vigente-con-pago-pendiente",
+        clave_evento="evento:cu09-cierre-y-expiracion",
+        clave_localidad="localidad:cu09-cierre-y-expiracion:platea",
+        comprador_documento="1053800001",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 15, 18, 49),
+        expira_en_bogota=(2026, 12, 15, 18, 59),
+        estado_pago="pendiente",
+        proveedor_pasarela="simulada_a",
+        referencia_externa="REF-A-DEMO-901",
+    ),
+    ReservaSemilla(
+        clave="reserva:cu09:vigente-sia-4-boletas",
+        clave_evento="evento:cu09-cierre-y-expiracion",
+        clave_localidad="localidad:cu09-cierre-y-expiracion:platea",
+        comprador_documento="1053800101",
+        cantidad=4,
+        monto_total_cop=Decimal("157500"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 15, 18, 49),
+        expira_en_bogota=(2026, 12, 15, 18, 59),
+        aplico_descuento_sia=True,
+        porcentaje_descuento_sia=Decimal("50"),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu09:vigente-cierre-inicio",
+        clave_evento="evento:cu09-cierre-y-expiracion",
+        clave_localidad="localidad:cu09-cierre-y-expiracion:platea",
+        comprador_documento="1053800003",
+        cantidad=2,
+        monto_total_cop=Decimal("90000"),
+        estado="vigente",
+        creada_en_bogota=(2026, 12, 15, 18, 55),
+        expira_en_bogota=(2026, 12, 15, 19, 5),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu09:confirmada-intacta",
+        clave_evento="evento:cu09-cierre-y-expiracion",
+        clave_localidad="localidad:cu09-cierre-y-expiracion:platea",
+        comprador_documento="1053800102",
+        cantidad=1,
+        monto_total_cop=Decimal("45000"),
+        estado="confirmada",
+        creada_en_bogota=(2026, 12, 15, 18, 40),
+        expira_en_bogota=(2026, 12, 15, 18, 50),
+        estado_pago="aprobado",
+        emitir_boletas=True,
+        precio_boleta_cop=Decimal("45000"),
+    ),
+    ReservaSemilla(
+        clave="reserva:cu09:anulada-intacta",
+        clave_evento="evento:cu09-cierre-y-expiracion",
+        clave_localidad="localidad:cu09-cierre-y-expiracion:platea",
+        comprador_documento="1053800004",
+        cantidad=1,
+        monto_total_cop=Decimal("45000"),
+        estado="anulada",
+        creada_en_bogota=(2026, 12, 15, 18, 40),
+        expira_en_bogota=(2026, 12, 15, 18, 50),
+    ),
 )
 
 _PERFILES_SIA_DEMO: Final[dict[str, EstadoVinculacionSIA]] = dict(VINCULACIONES_SIA_DEMO)
@@ -1717,6 +1809,23 @@ def main() -> None:
             f"  - {clave_cu07}: id={_uuid_demo(clave_cu07)} "
             f"({semilla_cu07.proveedor_pasarela}, {semilla_cu07.referencia_externa})"
         )
+    print("Reservas semilla temporales para expiración y cierre de ventas (CU-09 / EAC-03):")
+    for clave_cu09 in (
+        "reserva:gala-folclorica:vigente-eac03",
+        "reserva:cu09:vigente-sin-pago",
+        "reserva:cu09:vigente-con-pago-pendiente",
+        "reserva:cu09:vigente-sia-4-boletas",
+        "reserva:cu09:vigente-cierre-inicio",
+        "reserva:cu09:confirmada-intacta",
+        "reserva:cu09:anulada-intacta",
+    ):
+        semilla_cu09 = next(r for r in _RESERVAS_SEMILLA if r.clave == clave_cu09)
+        extra_cu09 = (
+            f" (pago={semilla_cu09.estado_pago}, ref={semilla_cu09.referencia_externa})"
+            if semilla_cu09.referencia_externa
+            else ""
+        )
+        print(f"  - {clave_cu09}: id={_uuid_demo(clave_cu09)}{extra_cu09}")
 
 
 if __name__ == "__main__":
