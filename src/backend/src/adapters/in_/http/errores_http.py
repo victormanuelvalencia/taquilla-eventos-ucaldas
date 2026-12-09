@@ -24,7 +24,6 @@ from ....core.domain import (
     EventoNoPerteneceAOrganizadorError,
     EventoNoPublicableError,
     EventoSinLocalidadesError,
-    EventoYaCanceladoError,
     InconsistenciaContactoCompradorError,
     LimiteBoletasCompradorError,
     LocalidadNoEncontradaError,
