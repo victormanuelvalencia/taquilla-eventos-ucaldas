@@ -36,14 +36,14 @@ Distribución de carga comprometida en GitHub Projects `#4` tras la rotación de
 
 El alcance integra el caso de uso arrastrado de la Iteración 1 (`#41` `CU-06`) junto con los cuatro casos de uso restantes del catálogo en [`docs/drivers.md`](../../drivers.md) (`CU-07` a `CU-10`), todos clasificados como casos de uso **primarios**, regidos por `RT-01`–`RT-07`, `RN-01`–`RN-02`, `PA-01`–`PA-06` y los seis escenarios de atributos de calidad (`EAC-01` a `EAC-06`). Cada ítem cuenta con `spec.md`, `plan.md` y `tasks.md` revisados por Desarrollo antes de iniciar codificación (`#158`).
 
-| Issue | Ítem | Origen | Prioridad | Estimación |
-|---|---|---|---|---:|
-| `#41` | `CU-06` Procesar y reintentar pago de reserva *(arrastre It. 1)* | `specs/006-procesar-pago` | Atender primero *(Primario)* | 7.00 h |
-| `#24` | `CU-07` Procesar confirmación tardía de pago | `specs/007-confirmacion-tardia` | Atender primero *(Primario)* | 6.80 h |
-| `#31` | `CU-08` Emitir y entregar boletas con código QR | `specs/008-emitir-boletas-qr` | Hacer ya *(Primario)* | 5.80 h |
-| `#26` | `CU-09` Liberar reservas vencidas y cerrar ventas | `specs/009-liberar-reservas-cerrar-ventas` | Atender primero *(Primario)* | 4.20 h |
-| `#27` | `CU-10` Cancelar evento cultural | `specs/010-cancelar-evento` | Atender primero *(Primario)* | 6.20 h |
-| | **Total planeado** | | | **30.00 h de 30.00 h efectivas** |
+| Issue | Ítem | Origen | Cuadrante matriz (`drivers.md`) | ¿Primario? | Sub-issues | Estimación |
+|---|---|---|---|---|---:|---:|
+| `#41` | `CU-06` Procesar y reintentar pago de reserva *(arrastre It. 1)* | `specs/006-procesar-pago` | Atender primero *(Alta imp. / Alta dif.)* | Sí | 7 (`#187`–`#193`) | 7.00 h |
+| `#24` | `CU-07` Procesar confirmación tardía de pago | `specs/007-confirmacion-tardia` | Atender primero *(Alta imp. / Alta dif.)* | Sí | 6 (`#194`–`#199`) | 6.80 h |
+| `#31` | `CU-08` Emitir y entregar boletas con código QR | `specs/008-emitir-boletas-qr` | Hacer ya *(Alta imp. / Baja dif.)* | Sí | 6 (`#200`–`#205`) | 5.80 h |
+| `#26` | `CU-09` Liberar reservas vencidas y cerrar ventas | `specs/009-liberar-reservas-cerrar-ventas` | Atender primero *(Alta imp. / Alta dif.)* | Sí | 5 (`#206`–`#210`) | 4.20 h |
+| `#27` | `CU-10` Cancelar evento cultural | `specs/010-cancelar-evento` | Atender primero *(Alta imp. / Alta dif.)* | Sí | 6 (`#211`–`#216`) | 6.20 h |
+| | **Total planeado** | | | | **30** | **30.00 h de 30.00 h efectivas** |
 
 No entran en esta iteración (quedan fuera del alcance del MVP según la matriz de [`docs/drivers.md`](../../drivers.md#5-matriz-de-priorización) y [`docs/arquitectura.md`](../../arquitectura.md#9-riesgos-y-deuda-técnica)): funcionalidades excluidas en *Cuestionar o reevaluar* (`RN-02` / `RI-04`) como cuentas con contraseña para compradores, lector físico de códigos QR en puerta, reservas multi-localidad, integraciones productivas reales con SIA/bancos/mensajería (`DT-01`) y cola asíncrona de reintento automático de compensaciones (`DT-03` parcial / `DT-05`). Las mejoras estéticas menores (*Hacer si sobra tiempo*) solo se evaluarán si existe holgura una vez validado el 100% de `CU-06` a `CU-10`.
 
@@ -102,3 +102,43 @@ Las 30 tareas (`#187`–`#216`) corresponden 1:1 en orden secuencial con el `tas
 ## Compromiso
 
 Los integrantes asumen la rotación vigente de roles TSPi para la Iteración 2 (con doble asignación de Gerente de soporte en `@MaritaCostilla`), el reparto en paralelo de los 30 *sub-issues* (`#187`–`#216`) con `30.00 h` efectivas, el seguimiento diario en GitHub Discussions (`Daily`) y el cumplimiento de las mejoras `#155`–`#158` para entregar el MVP `v1.0` el 11/12/2026. Todos los integrantes revisaron el plan y están de acuerdo con él.
+
+---
+
+## Seguimiento de cierre: Planeación vs. Real (Iteración 2)
+
+Consolidado auditado por la Gerencia de planeación el `09/12/2026` (cierre funcional interno con **2 días de margen** respecto al `11/12/2026`, conforme a [`docs/equipo/normas.md`](../../equipo/normas.md#7-entregas-internas-y-flujo-de-pull-requests)), cruzando [`revision.md`](revision.md), `specs/006`..`010/validacion.md` y el historial de commits en `main`:
+
+### 1. Horas estimadas vs. horas reales por ítem
+
+| Issue | Ítem / Bloque | Cuadrante matriz (`drivers.md`) | Sub-issues (Cerrados / Planeados) | Horas estimadas | Horas reales | Variación | Estado al cierre It. 2 |
+|---|---|---|---:|---:|---:|---:|---|
+| `#41` | `CU-06` Procesar y reintentar pago de reserva *(Primario, arrastre)* | Atender primero | `7 / 7` (`#187`–`#193`) | 7.00 h | 7.20 h | +0.20 h | `Done` (`PR #217`–`#219`, `#221`, `#227`–`#229`) |
+| `#24` | `CU-07` Procesar confirmación tardía de pago *(Primario)* | Atender primero | `6 / 6` (`#194`–`#199`) | 6.80 h | 7.20 h | +0.40 h | `Done` (`PR #220`, `#222`, `#223`, `#232`, `#234`, `#237`) |
+| `#31` | `CU-08` Emitir y entregar boletas con código QR *(Primario)* | Hacer ya | `6 / 6` (`#200`–`#205`) | 5.80 h | 5.80 h | 0.00 h | `Done` (`PR #224`–`#226`, `#230`, `#231`, `#233`) |
+| `#26` | `CU-09` Liberar reservas vencidas y cerrar ventas *(Primario)* | Atender primero | `5 / 5` (`#206`–`#210`) | 4.20 h | 4.50 h | +0.30 h | `Done` (`PR #235`, `#239`, `#240`, `#242`, `#243`) |
+| `#27` | `CU-10` Cancelar evento cultural *(Primario)* | Atender primero | `6 / 6` (`#211`–`#216`) | 6.20 h | 6.60 h | +0.40 h | `Done` (`PR #236`, `#238`, `#244`–`#247`) |
+| | **Subtotal casos de uso (`CU-06` a `CU-10`)** | | **`30 / 30`** | **30.00 h** | **31.30 h** | **+1.30 h** | **`5 / 5` CUs terminados (`10/10` acumulados)** |
+| `#155`–`#158` | Acciones de mejora TSPi, `QA` transversal (`PR #241`) y auditoría documental/trazabilidad `v1.0` | Reserva de imprevistos (`RN-02`) | `4 / 4` mejoras + `QA` | 6.00 h *(reserva)* | 0.80 h *(+1.30 h absorbidas en CUs = `2.10 h` usadas)* | -3.90 h *(holgura)* | `Done` (`PR #160`, `#186`, `#241`, auditoría `v1.0`) |
+| | **Total global Iteración 2 (dentro de `36.00 h` proyectadas)** | | **`30` sub-issues + `4` mejoras** | **36.00 h** | **32.10 h** | **-3.90 h** | **Milestone `Iteracion 2` / `v1.0` listo con margen** |
+
+### 2. Capacidad planeada vs. esfuerzo real por integrante
+
+| Integrante | Rol TSPi en Iteración 2 | Sub-issues asignados vs. cerrados | Horas est. CUs | Horas reales CUs | Horas reserva (`QA` / auditoría) | Total real | Ejecución real verificada en Git |
+|---|---|---:|---:|---:|---:|---:|---|
+| `@Kippie01PW` | Líder de equipo | `8 / 8` (`100%`) | 8.00 h | 8.00 h | 0.00 h | 8.00 h | `CU-06-T01..T02`, `CU-07-T01..T03`, `CU-08-T01..T03` + liderazgo de *Daily* (`#157`) y revisión de PRs |
+| `@JuaanJoH` | Gerente de desarrollo | `8 / 8` (`100%`) | 8.40 h | 9.20 h | 0.30 h | 9.50 h | `CU-06-T05..T06`, `CU-07-T04..T05` (`+0.40 h` serialización concurrente), `CU-09-T02..T03`, `CU-10-T03..T04` (`+0.40 h` ajuste `FOR UPDATE`) + alineación `#158` |
+| `@MaritaCostilla` | Gerente de planeación y Gerente de soporte *(doble asignación)* | `7 / 7` (`100%`) | 7.20 h | 7.40 h | 0.00 h | 7.40 h | `CU-06-T03..T04` (`+0.20 h` motor reglas simulación), `CU-08-T04..T05` (retiro puente `DT-03`), `CU-09-T01`, `CU-10-T01..T02` + gestión tablero `#155` |
+| `@victormanuelvalencia` | Gerente de calidad y proceso | `7 / 7` (`100%`) | 6.40 h | 6.70 h | 0.50 h | 7.20 h | `CU-06-T07`, `CU-07-T06`, `CU-08-T06`, `CU-09-T04..T05` (`+0.30 h` fix zona horaria reloj demo), `CU-10-T05..T06` + `PR #241` (`mypy`) y auditoría `#156` |
+| **Total** | — | **`30 / 30` (`100%`)** | **30.00 h** | **31.30 h** | **0.80 h** | **32.10 h** | **`0` reasignaciones de emergencia · `3.90 h` de reserva libre** |
+
+### 3. Desviaciones ocurridas
+
+1. **Cero desviaciones de alcance ni de asignación de responsables (`100%` de adherencia TSPi):** Los `30` sub-issues (`#187`–`#216`) fueron ejecutados e integrados exactamente por el integrante asignado en la planeación, cerrando el código funcional el `09/12/2026` (2 días antes del cierre oficial del `11/12/2026`).
+2. **Uso controlado de `2.10 h` sobre las `6.00 h` de reserva para ajustes técnicos de concurrencia y tipado:**
+   - `+0.20 h` en `CU-06-T04` (`PR #221`, `7b2b543`) al extraer el motor de reglas de simulación de pasarelas.
+   - `+0.40 h` en `CU-07-T04` (`PR #232`, `bbac2b6`, `4676bb6`) al serializar la emisión de boletas por `reserva_id` ante concurrencia y aislar compradores en `datos_demo.py`.
+   - `+0.50 h` en `QA` transversal (`PR #241`, `d439658`) para eliminar 4 advertencias estrictas de `mypy` en `boleta.py` y `validar_concurrencia_reservas.py`.
+   - `+0.30 h` en `CU-09-T05` (`PR #243`, `abec1be`) al exigir zona horaria explícita en `AdaptadorDemoReloj` durante la validación `10/10` de `CU-09`.
+   - `+0.40 h` en `CU-10-T03` (`PR #244`, `d293383`, `a6a321c`) para evitar interbloqueo (*deadlock*) ajustando `FOR UPDATE` en `obtener_evento`, más `+0.30 h` de sincronización documental final previa a `v1.0`.
+3. **Observación menor de convención en nombres de rama Git:** Dos ramas de `CU-10` (`feat/cu-10-cancelar-evento-reserva-dominio` en `PR #236` y `feat/cu-10-implementar-cancelarEvento-extenderpuertos` en `PR #238`) omitieron el sufijo `-t01`/`-t02` en el nombre de la rama, aunque sus mensajes de commit (`[CU-10-T01]` en `3cb3379` y `[CU-10-T02]` en `4c3e295`) y sus `Closes #211` / `Closes #212` conservaron trazabilidad completa.
