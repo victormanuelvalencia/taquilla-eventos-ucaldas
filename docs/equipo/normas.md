@@ -48,6 +48,13 @@ Las reuniones sincrónicas se realizan mediante **Google Meet**, garantizando as
 
 ## 7. Entregas internas y flujo de Pull Requests
 * **Ramas y commits atómicos:** Nunca se hacen commits directos sobre `main`. Cada *sub-issue* (`<= 4.00 h`) o entregable documental se trabaja en una rama corta desde `main` con commits atómicos en formato *Conventional Commits* y Pull Request que incluya `Closes #<id>` y la lista de verificación de `.github/pull_request_template.md`.
+* **Lista de verificación obligatoria en revisión de código (PRs):** Todo revisor debe comprobar explícitamente antes de aprobar un Pull Request los criterios definidos en [`.github/pull_request_template.md`](../../.github/pull_request_template.md):
+  1. **Trazabilidad y alcance atómico:** una única tarea (`<= 4.00 h`), `Closes #<id>`, *Conventional Commits* y `0` archivos modificados fuera de alcance o dependencias no justificadas en `docs/adr/`.
+  2. **Regla de dependencia hexagonal (`ADR-001`):** `0` importaciones en `src/backend/src/core/` hacia `src.adapters`, `src.config`, frameworks web (`fastapi`, `pydantic`, `uvicorn`), BD (`psycopg`) o librerías externas (`qrcode`).
+  3. **Tiempo desacoplado (`ADR-003`):** `0` llamadas directas al reloj físico (`datetime.now()`, `datetime.utcnow()`, `time.time()`) en `core/` ni `NOW()`/`CURRENT_TIMESTAMP` en SQL de negocio; toda lectura temporal pasa por el puerto `Reloj`.
+  4. **Modificabilidad por configuración (`EAC-02`, `ADR-004`):** el cambio o integración de pasarelas de pago, mensajería o SIA ocurre exclusivamente en adaptadores y configuración (`.env` / `bootstrap.py`), con `0` cambios en `core/`.
+  5. **Verificación estática y compilación:** `lint-imports` (`3 kept, 0 broken`), `ruff check src ../scripts` (regla `TID251` limpia), `mypy src ../scripts` (`strict = true`), y en frontend `npm run typecheck` (`vue-tsc --noEmit`) + `npm run build` limpios.
+  6. **Sincronización SDD y documental:** actualización en el mismo PR de `spec.md` (si varió algún comportamiento), casilla `[X]` en `tasks.md`, `validacion.md` al cerrar el caso de uso, y `.env.example` / `README.md` si aplica.
 * **Plazo máximo de revisión de Pull Requests:** Todo Pull Request abierto debe ser revisado por otro integrante en un plazo **máximo de 1 día hábil (24 horas)**. Ningún PR se fusiona sin revisión por pares.
 * **Cierre interno de iteración:** Los *sub-issues* y Pull Requests funcionales deben quedar integrados con **1 a 2 días de margen** antes del cierre oficial para ejecutar `validacion.md` de extremo a extremo y preparar el Release.
 
