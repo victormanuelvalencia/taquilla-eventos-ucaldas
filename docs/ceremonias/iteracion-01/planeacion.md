@@ -36,15 +36,15 @@ Distribución de carga comprometida en GitHub Projects `#4` (roles TSPi según [
 
 El orden sigue la matriz de priorización y cadena de dependencias de [`docs/drivers.md`](../../drivers.md): los habilitantes de *Hacer ya* (`CU-01`, `CU-02`, `CU-03`, `CU-05`) junto con los casos de uso primarios de *Atender primero* (`CU-04` y `CU-06`), regidos por `RT-01`–`RT-07`, `RN-01`–`RN-02`, `PA-01`–`PA-06`, `EAC-01`–`EAC-04` y `EAC-06`. Las estimaciones consideran desarrollo con SDD y apoyo de IA a partir de cada `spec.md`, `plan.md` y `tasks.md`.
 
-| Issue | Ítem | Origen | Prioridad | Responsable | Estimación |
-|---|---|---|---|---|---:|
-| `#18` | `CU-01` Registrar y editar evento en borrador | `specs/001-registrar-evento` | Hacer ya | `@victormanuelvalencia` | 7.00 h |
-| `#19` | `CU-02` Publicar evento en cartelera | `specs/002-publicar-evento` | Hacer ya | `@MaritaCostilla` | 3.00 h |
-| `#20` | `CU-03` Consultar cartelera pública y disponibilidad | `specs/003-consultar-cartelera` | Hacer ya | `@JuaanJoH` | 4.00 h |
-| `#21` | `CU-04` Crear reserva temporal de boletas | `specs/004-crear-reserva` | Atender primero *(Primario)* | `@JuaanJoH` | 6.00 h |
-| `#22` | `CU-05` Consultar SIA y aplicar descuento institucional | `specs/005-aplicar-descuento-sia` | Hacer ya | `@MaritaCostilla` | 3.00 h |
-| `#41` | `CU-06` Procesar y reintentar pago de reserva | `specs/006-procesar-pago` | Atender primero *(Primario)* | `@Kippie01PW` | 7.00 h |
-| | **Total planeado** | | | | **30.00 h de 30.00 h efectivas** |
+| Issue | Ítem | Origen | Cuadrante matriz (`drivers.md`) | ¿Primario? | Sub-issues | Responsable | Estimación |
+|---|---|---|---|---|---:|---|---:|
+| `#18` | `CU-01` Registrar y editar evento en borrador | `specs/001-registrar-evento` | Hacer ya *(Alta imp. / Baja dif.)* | No | 9 | `@victormanuelvalencia` | 7.00 h |
+| `#19` | `CU-02` Publicar evento en cartelera | `specs/002-publicar-evento` | Hacer ya *(Alta imp. / Baja dif.)* | No | 6 | `@MaritaCostilla` | 3.00 h |
+| `#20` | `CU-03` Consultar cartelera pública y disponibilidad | `specs/003-consultar-cartelera` | Hacer ya *(Alta imp. / Baja dif.)* | No | 7 | `@JuaanJoH` | 4.00 h |
+| `#21` | `CU-04` Crear reserva temporal de boletas | `specs/004-crear-reserva` | Atender primero *(Alta imp. / Alta dif.)* | Sí | 6 | `@JuaanJoH` | 6.00 h |
+| `#22` | `CU-05` Consultar SIA y aplicar descuento institucional | `specs/005-aplicar-descuento-sia` | Hacer ya *(Alta imp. / Baja dif.)* | No | 5 | `@MaritaCostilla` | 3.00 h |
+| `#41` | `CU-06` Procesar y reintentar pago de reserva | `specs/006-procesar-pago` | Atender primero *(Alta imp. / Alta dif.)* | Sí | 7 | `@Kippie01PW` | 7.00 h |
+| | **Total planeado** | | | | **40** | | **30.00 h de 30.00 h efectivas** |
 
 No entran en esta iteración (quedan en `Backlog` para la Iteración 2): `#24` `CU-07` Procesar confirmación tardía de pago, `#31` `CU-08` Emitir y entregar boletas con código QR, `#26` `CU-09` Liberar reservas vencidas y cerrar ventas y `#27` `CU-10` Cancelar evento cultural.
 
@@ -113,5 +113,41 @@ Las 40 tareas (`#46`–`#85`) corresponden 1:1 con el `tasks.md` de cada especif
 ## Compromiso
 
 Todos los integrantes revisaron el plan, los roles TSPi vigentes (con doble asignación de Gerente de soporte en `@victormanuelvalencia` y rotación prevista el 05/12/2026) y están de acuerdo con él.
+
+---
+
+## Seguimiento de cierre: Planeación vs. Real (Iteración 1)
+
+Consolidado auditado por la Gerencia de planeación al cierre de la Iteración 1 (`04/12/2026`, integrado en `PR #159`), cruzando [`revision.md`](revision.md), [`retrospectiva.md`](retrospectiva.md) y el historial de commits en `main`:
+
+### 1. Horas estimadas vs. horas reales por ítem
+
+| Issue | Ítem / Bloque | Cuadrante matriz (`drivers.md`) | Sub-issues (Cerrados / Planeados) | Horas estimadas | Horas reales | Variación | Estado al cierre It. 1 |
+|---|---|---|---:|---:|---:|---:|---|
+| `#18` | `CU-01` Registrar y editar evento en borrador | Hacer ya | `9 / 9` (`#46`, `#49`, `#50`, `#60`, `#68`–`#72`) | 7.00 h | 7.00 h | 0.00 h | `Done` (`PR #87`–`#89`, `#91`, `#93`, `#94`, `#97`, `#99`, `#101`) |
+| `#19` | `CU-02` Publicar evento en cartelera | Hacer ya | `6 / 6` (`#73`–`#78`) | 3.00 h | 3.00 h | 0.00 h | `Done` (`PR #96`, `#98`, `#100`, `#104`–`#106`) |
+| `#20` | `CU-03` Consultar cartelera pública y disponibilidad | Hacer ya | `7 / 7` (`#79`–`#85`) | 4.00 h | 4.00 h | 0.00 h | `Done` (`PR #90`, `#92`, `#102`, `#103`, `#108`–`#110`) |
+| `#21` | `CU-04` Crear reserva temporal de boletas *(Primario)* | Atender primero | `6 / 6` (`#47`, `#48`, `#51`–`#54`) | 6.00 h | 6.00 h | 0.00 h | `Done` (`PR #107`, `#111`–`#113`, `#146`, `#147`) |
+| `#22` | `CU-05` Consultar SIA y aplicar descuento institucional | Hacer ya | `5 / 5` (`#55`–`#59`) | 3.00 h | 3.00 h | 0.00 h | `Done` (`PR #149`–`#153`) |
+| `#41` | `CU-06` Procesar y reintentar pago de reserva *(Primario)* | Atender primero | `0 / 7` (`#61`–`#67`) | 7.00 h | 0.00 h | -7.00 h | **Arrastre a Iteración 2** (re-planificado en `#187`–`#193`) |
+| | **Subtotal casos de uso** | | **`33 / 40`** | **30.00 h** | **23.00 h** | **-7.00 h** | **`5 / 6` CUs terminados** |
+| `#115`–`#129` | Bloque arquitectónico emergente `RP-01` a `RP-15` (contexto C4, vistas 4+1, 6 secuencias `+1`, ADRs, `USO_IA.md`) + reorganización `src/` | Restricciones `RT-01`..`RT-07` / `RN-02` | `15 / 15` (`RP-01`–`RP-15`) | 6.00 h *(reserva)* | 13.00 h | +7.00 h | `Done` (`PR #130`–`#145`, `PR #148`) |
+| | **Total global Iteración 1 (capacidad total `36.00 h`)** | | **`48` tareas cerradas** | **36.00 h** | **36.00 h** | **0.00 h** | **Milestone `Iteracion 1` / `v0.1`** |
+
+### 2. Capacidad planeada vs. esfuerzo real por integrante
+
+| Integrante | Rol TSPi en Iteración 1 | Horas est. CUs | Horas reales CUs | Horas reserva / `RP-01`–`RP-15` | Total real | Ejecución real verificada en Git |
+|---|---|---:|---:|---:|---:|---|
+| `@victormanuelvalencia` | Gerente de desarrollo y Gerente de soporte *(doble asignación)* | 7.00 h | 7.00 h | 2.00 h | 9.00 h | `CU-01-T01`..`T09` (`9` tareas), consolidación de ADRs (`59770fd`), alineación de vistas (`PR #137`) y migración modular a `src/` (`PR #148`) |
+| `@JuaanJoH` | Líder de equipo | 10.00 h | 7.25 h | 3.25 h | 10.50 h | `CU-03-T01`..`T07` (`7` tareas), `CU-04-T02`..`T04` (`3` tareas), vistas `RP-01` a `RP-04` (`PR #130`–`#133`) y actas de iteración |
+| `@MaritaCostilla` | Gerente de planeación | 6.00 h | 5.75 h | 3.75 h | 9.50 h | `CU-02-T01`..`T06` (`6` tareas), redistribución de `CU-04-T01`, `T05`, `T06` (`3` tareas) y tareas `RP-05`, `RP-07`, `RP-09`, `RP-11`, `RP-13`, `RP-15` |
+| `@Kippie01PW` | Gerente de calidad y proceso | 7.00 h | 3.00 h | 4.00 h | 7.00 h | Redistribución completa de `CU-05-T01`..`T05` (`5` tareas), secuencias/trazabilidad `RP-06`, `RP-08`, `RP-10`, `RP-12`, `RP-14` y revisión de PRs |
+| **Total** | — | **30.00 h** | **23.00 h** | **13.00 h** | **36.00 h** | **`33` sub-issues de CUs + `15` tareas `RP`** |
+
+### 3. Desviaciones ocurridas
+
+1. **Desplazamiento de `CU-06` (`#41`, `7.00 h`) a la Iteración 2:** La atención prioritaria de la retroalimentación arquitectónica del docente (`RP-01` a `RP-15`, `13.00 h`) consumió las `6.00 h` de reserva más las `7.00 h` presupuestadas para `CU-06`. Sus artefactos SDD (`spec.md`, `plan.md`, `tasks.md`) quedaron listos desde Semana 0 y sus 7 subtareas se re-planificaron en paralelo en la Iteración 2 (`#187`–`#193`).
+2. **Redistribución interna de subtareas en `CU-04` y `CU-05`:** Aplicando la medida preventiva prevista en esta acta para descongestionar las `10.00 h` de `@JuaanJoH` mientras ejecutaba `RP-01`–`RP-04`, `@MaritaCostilla` implementó `CU-04-T01`, `CU-04-T05` y `CU-04-T06` (`2.75 h`), y `@Kippie01PW` implementó `CU-05-T01` a `CU-05-T05` (`3.00 h`).
+3. **Desviaciones de proceso TSPi corregidas para Iteración 2:** Administración inicial del backlog asumida por Líder/Desarrollo en lugar de Planeación (acción `#155`), asignación monolítica de 1 CU por persona (acción `#155`), falta de `.github/pull_request_template.md` y espera de `~46 h` en `PR #113` (acción `#156`), y ausencia de *Daily* escrito en GitHub Discussions (acción `#157`).
 
 
