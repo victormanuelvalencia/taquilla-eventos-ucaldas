@@ -1,6 +1,6 @@
-# Plan: 005 aplicar-descuento-sia
+﻿# Plan: 005 aplicar-descuento-sia
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, `specs/004-crear-reserva/plan.md` y `specs/005-aplicar-descuento-sia/spec.md`.
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, `specs/004-crear-reserva/plan.md` y `specs/005-aplicar-descuento-sia/spec.md`.
 
 ## Decisiones que aplican
 
@@ -8,7 +8,7 @@
   Implica introducir y mantener las reglas del beneficio institucional (`EstadoVinculacionSIA`, `ConsultarDescuentoSIAPort`, `ServicioSIA`, `ConsultarDescuentoSIA`) completamente aisladas dentro de `src/backend/src/core/`, sin dependencias hacia FastAPI, Pydantic, `psycopg` ni adaptadores externos. `CrearReserva` (`CU-04`) consume `CU-05` exclusivamente mediante `ConsultarDescuentoSIAPort`, y `ConsultarDescuentoSIA` consulta el exterior exclusivamente mediante `ServicioSIA`, ensamblándose con `SIASimulado` en `src/backend/src/config/bootstrap.py` bajo verificación de `import-linter`.
 
 - **ADR-002 (`Aceptado`) — Base de datos PostgreSQL y bloqueo pesimista:**
-  `CU-05` no accede directamente a la base de datos según `docs/vistas/03-desarrollo.puml` (su único puerto de salida es `ServicioSIA`), pero la verificación previa de elegibilidad en el evento se acopla dentro de la transacción ACID de `CU-04` (`GestorTransaccionesPostgres`, `READ COMMITTED`) bajo el bloqueo `pg_advisory_xact_lock` sobre `(evento_id, comprador_documento)` construido en `CU-04`. Para ello `CU-05` extiende `RepositorioReservas` y `RepositorioBoletas` con las consultas parametrizadas de ocupación del beneficio SIA, garantizando que solicitudes simultáneas del mismo comprador en distintas localidades no apliquen el descuento institucional más de una vez en el mismo evento (`EAC-01`).
+  `CU-05` no accede directamente a la base de datos según `docs/diagramas/03-desarrollo.puml` (su único puerto de salida es `ServicioSIA`), pero la verificación previa de elegibilidad en el evento se acopla dentro de la transacción ACID de `CU-04` (`GestorTransaccionesPostgres`, `READ COMMITTED`) bajo el bloqueo `pg_advisory_xact_lock` sobre `(evento_id, comprador_documento)` construido en `CU-04`. Para ello `CU-05` extiende `RepositorioReservas` y `RepositorioBoletas` con las consultas parametrizadas de ocupación del beneficio SIA, garantizando que solicitudes simultáneas del mismo comprador en distintas localidades no apliquen el descuento institucional más de una vez en el mismo evento (`EAC-01`).
 
 - **ADR-003 (`Aceptado`) — Modelado del tiempo mediante el puerto `Reloj`:**
   `CU-05` no consulta directamente el puerto `Reloj`; recibe de `CU-04` el estado de ocupación del beneficio en el evento evaluado con `ahora = reloj.ahora()`. Así, una reserva previa con descuento cuya vigencia de 10 minutos haya expirado (`expira_en <= ahora`, aun con pago `pendiente`) deja de ocupar el beneficio institucional de forma inmediata y determinista usando `RelojSistema` o `RelojControlable`.
@@ -31,7 +31,7 @@
 
 ## Componentes
 
-Todos los componentes corresponden estrictamente a los definidos en `docs/vistas/03-desarrollo.puml` y `docs/vistas/01-logica.puml`, construyendo de forma incremental sobre `CU-04` sin duplicar sus artefactos:
+Todos los componentes corresponden estrictamente a los definidos en `docs/diagramas/03-desarrollo.puml` y `docs/diagramas/01-logica.puml`, construyendo de forma incremental sobre `CU-04` sin duplicar sus artefactos:
 
 ### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
 
@@ -46,7 +46,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
   - `CrearReservaPort` (`crear_reserva_port.py`, de `CU-04`): amplía `ReservaCreada` con `advertencia_sia: str | None = None` para transmitir la advertencia explícita al comprador cuando falle el SIA.
 
 - **Puertos de salida (`src/backend/src/core/ports/out/`):**
-  - `ServicioSIA` (`servicio_sia.py`, `typing.Protocol`, introducido en `CU-05`): único puerto de salida propio de `CU-05` según `docs/vistas/03-desarrollo.puml`, con `consultar_vinculacion(documento: str) -> EstadoVinculacionSIA` y la excepción `ServicioSIAError` para fallas técnicas o indisponibilidad.
+  - `ServicioSIA` (`servicio_sia.py`, `typing.Protocol`, introducido en `CU-05`): único puerto de salida propio de `CU-05` según `docs/diagramas/03-desarrollo.puml`, con `consultar_vinculacion(documento: str) -> EstadoVinculacionSIA` y la excepción `ServicioSIAError` para fallas técnicas o indisponibilidad.
   - `RepositorioReservas` y `RepositorioBoletas` (`repositorio_reservas.py`, `repositorio_boletas.py`, extendidos desde `CU-04`): añaden `existe_reserva_con_descuento_sia_activa_o_confirmada(evento_id: UUID, documento: str, ahora: datetime) -> bool` y `existe_boleta_con_descuento_sia(evento_id: UUID, documento: str) -> bool`.
 
 - **Casos de uso (`src/backend/src/core/application/`):**
@@ -104,7 +104,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Flujo
 
-`CU-05` **no es un caso de uso primario** en `docs/drivers.md` (por ello no tiene diagrama propio en `docs/vistas/secuencias/`); conforme a `docs/drivers.md` y `docs/vistas/03-desarrollo.puml`, se acopla sobre `CU-04` (`CrearReserva --> ConsultarDescuentoSIAPort`):
+`CU-05` **no es un caso de uso primario** en `docs/drivers.md` (por ello no tiene diagrama propio en `docs/diagramas/secuencias/`); conforme a `docs/drivers.md` y `docs/diagramas/03-desarrollo.puml`, se acopla sobre `CU-04` (`CrearReserva --> ConsultarDescuentoSIAPort`):
 
 1. Durante la creación de una reserva en `CU-04` (ya dentro de la transacción con bloqueo por `(evento_id, documento)` y verificación de tope `<= 4`), `CrearReserva` consulta si el comprador ya ocupó el descuento SIA en el evento (`RepositorioReservas` con `estado = 'vigente' AND expira_en > ahora` o `estado = 'confirmada'`, y `RepositorioBoletas` con `tiene_descuento_sia = TRUE`) e invoca `ConsultarDescuentoSIAPort` con `documento`, `precio_cop`, `cantidad` y `beneficio_ya_ocupado_en_evento`.
 2. `ConsultarDescuentoSIA` valida que `documento` cumpla `5` a `12` dígitos numéricos mediante la validación compartida de `Comprador`.
@@ -118,7 +118,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Datos
 
-### Entidades y objetos de valor del dominio (`docs/vistas/01-logica.puml`)
+### Entidades y objetos de valor del dominio (`docs/diagramas/01-logica.puml`)
 
 - `EstadoVinculacionSIA` (*value object*, creado en `CU-05`): `es_estudiante: bool`, `es_egresado: bool`.
 - `Reserva` (de `CU-04`): `monto_total_cop: Decimal` (entero COP `>= 0`), `aplico_descuento_sia: bool`, `porcentaje_descuento_sia: Decimal` (`0`, `30` o `50`), `estado: EstadoReserva`, `expira_en: datetime` (UTC).
@@ -133,7 +133,7 @@ No requiere nuevas tablas ni columnas: reutiliza las columnas `aplico_descuento_
 
 ## Fuera de alcance
 
-- Consulta o previsualización independiente de descuento SIA fuera del flujo de reserva en `CU-04` (la vista `docs/vistas/03-desarrollo.puml` conecta `CU-05` exclusivamente desde `CrearReserva`).
+- Consulta o previsualización independiente de descuento SIA fuera del flujo de reserva en `CU-04` (la vista `docs/diagramas/03-desarrollo.puml` conecta `CU-05` exclusivamente desde `CrearReserva`).
 - Integración en producción con el SIA real de la Universidad de Caldas (`docs/vision.md`, `SUP-01`).
 - Validación de tope máximo de 4 boletas, control de cupo en localidad, máquina de estados de pago, confirmación tardía, emisión QR o expiración periódica (`CU-04`, `CU-06`, `CU-07`, `CU-08`, `CU-09`).
 - Modificación retroactiva del monto de una reserva ya creada cuando el SIA se recupere o cambie la vinculación del comprador.
@@ -144,4 +144,4 @@ No requiere nuevas tablas ni columnas: reutiliza las columnas `aplico_descuento_
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-05`: las reglas de redondeo bancario (`ROUND_HALF_EVEN`) y advertencia explícita + preservación ante indisponibilidad técnica del SIA quedaron cerradas en `specs/005-aplicar-descuento-sia/spec.md`, y el diseño hexagonal, puerto `ServicioSIA`, inyección por configuración, cobertura del beneficio y stack tecnológico están cubiertos en `ADR-001` a `ADR-005` y `ADR-007`.
 
-*(Nota de actualización: los ADRs y `docs/arquitectura.md` fueron consolidados en estado `Aceptado` el `01/12/2026`, y `CU-05` concentra de manera exclusiva la integración con el SIA y el descuento institucional sin duplicar tareas con `CU-04`.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*

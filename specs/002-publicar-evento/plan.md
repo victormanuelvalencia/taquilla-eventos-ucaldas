@@ -1,6 +1,6 @@
-# Plan: 002 publicar-evento
+﻿# Plan: 002 publicar-evento
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md` y `specs/002-publicar-evento/spec.md`.
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md` y `specs/002-publicar-evento/spec.md`.
 
 ## Decisiones que aplican
 
@@ -19,7 +19,7 @@
   - La verificación estática (`import-linter`, `ruff`, `mypy`, `vue-tsc`, `npm run build`), actualización de datos de demostración (`src/scripts/datos_demo.py`) y el objetivo de respuesta local `< 2 s` por operación (`RT-06`, `RT-07`).
 
 - **ADRs que no aplican a `CU-02`:**
-  - **ADR-003 (Puerto `Reloj`):** Conforme a `docs/vistas/03-desarrollo.puml`, `docs/vistas/01-logica.puml` (`Evento.publicar()` sin parámetro `ahora`) y la definición aprobada en `spec.md`, **`CU-02` no consulta el puerto `Reloj`**; permite pasar un evento de `borrador` a `publicado` aunque su `fecha_hora_inicio` ya haya pasado (manteniendo `fecha_hora_inicio` en UTC/`TIMESTAMPTZ` conforme a la convención del modelo). El ocultamiento en cartelera y el cierre de reservas/pagos por hora de inicio se aplican en `CU-03`, `CU-04`, `CU-06` y `CU-09`.
+  - **ADR-003 (Puerto `Reloj`):** Conforme a `docs/diagramas/03-desarrollo.puml`, `docs/diagramas/01-logica.puml` (`Evento.publicar()` sin parámetro `ahora`) y la definición aprobada en `spec.md`, **`CU-02` no consulta el puerto `Reloj`**; permite pasar un evento de `borrador` a `publicado` aunque su `fecha_hora_inicio` ya haya pasado (manteniendo `fecha_hora_inicio` en UTC/`TIMESTAMPTZ` conforme a la convención del modelo). El ocultamiento en cartelera y el cierre de reservas/pagos por hora de inicio se aplican en `CU-03`, `CU-04`, `CU-06` y `CU-09`.
   - **ADR-004 (`PasarelaPago`, `ServicioMensajeria`, `ServicioSIA`):** No intervienen pasarelas de pago, mensajería ni consulta SIA al publicar un evento.
   - **ADR-005 (Máquina de estados de `Pago`):** No hay pagos ni compensaciones en `CU-02`.
   - **ADR-006 (Boletas y `CodigoQR`):** No se generan boletas ni códigos QR en `CU-02`.
@@ -28,7 +28,7 @@
 
 ## Componentes
 
-Todos los componentes corresponden estrictamente a los definidos en `docs/vistas/03-desarrollo.puml` y `docs/vistas/01-logica.puml` (extendiendo los archivos base introducidos por `CU-01`):
+Todos los componentes corresponden estrictamente a los definidos en `docs/diagramas/03-desarrollo.puml` y `docs/diagramas/01-logica.puml` (extendiendo los archivos base introducidos por `CU-01`):
 
 ### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
 
@@ -40,7 +40,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
   - `PublicarEventoPort` (`src/backend/src/core/ports/in_/publicar_evento_port.py`, `typing.Protocol`, `CU-02`): expone la operación para publicar un evento en cartelera recibiendo los identificadores del organizador seleccionado y del evento (en tipos Python estándar, sin Pydantic) y retornando el evento actualizado con sus localidades.
 
 - **Puertos de salida (`src/backend/src/core/ports/out/`):**
-  - `RepositorioEventos` (`src/backend/src/core/ports/out/repositorio_eventos.py`, `typing.Protocol`): único puerto de salida usado por `CU-02` según `docs/vistas/03-desarrollo.puml`. Reutiliza la consulta de organizador y evento (`obtener_organizador`, `obtener_evento`) y asegura la operación para persistir la transición de estado del evento (`actualizar_evento` / `guardar_evento`).
+  - `RepositorioEventos` (`src/backend/src/core/ports/out/repositorio_eventos.py`, `typing.Protocol`): único puerto de salida usado por `CU-02` según `docs/diagramas/03-desarrollo.puml`. Reutiliza la consulta de organizador y evento (`obtener_organizador`, `obtener_evento`) y asegura la operación para persistir la transición de estado del evento (`actualizar_evento` / `guardar_evento`).
 
 - **Casos de uso (`src/backend/src/core/application/`):**
   - `PublicarEvento` (`src/backend/src/core/application/publicar_evento.py`): implementa `PublicarEventoPort`; orquesta `RepositorioEventos` y `Evento` para verificar existencia del `Organizador` seleccionado y del `Evento` (escenario 14), validar estrictamente la propiedad `evento.organizador_id == organizador_id` (escenario 15), invocar `evento.publicar()` sin consultar `Reloj` (escenarios 1–13) y persistir el cambio a estado `"publicado"` mediante `RepositorioEventos`.
@@ -56,7 +56,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 - **Persistencia relacional (`src/backend/src/adapters/out/persistence/`):**
   - `RepositorioEventosPostgres` (`repositorio_eventos_postgres.py`): implementa la persistencia de la transición a `'publicado'` con `psycopg` v3 y SQL explícito parametrizado. Ejecuta lectura y actualización de estado en una transacción ACID local usando `SELECT ... FROM eventos WHERE id = %s FOR UPDATE` para evitar condiciones de carrera frente a ediciones simultáneas de borrador o dobles publicaciones concurrentes, traduciendo errores de integridad a excepciones controladas.
 
-- **Pasarela de pago / Mensajería / SIA / Reloj:** No aplican en `CU-02` (conforme a `docs/vistas/03-desarrollo.puml` y la definición funcional aprobada).
+- **Pasarela de pago / Mensajería / SIA / Reloj:** No aplican en `CU-02` (conforme a `docs/diagramas/03-desarrollo.puml` y la definición funcional aprobada).
 
 ### 3. Composición / Configuración e Infraestructura de Soporte
 
@@ -90,7 +90,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 `CU-02` **no es un caso de uso primario** en `docs/drivers.md`, por lo que **no cuenta con diagrama de secuencia** en `docs/vistas/`.
 
-Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo atraviesa los puertos desde el adaptador web hasta el dominio y la persistencia:
+Siguiendo la vista de desarrollo (`docs/diagramas/03-desarrollo.puml`), el flujo atraviesa los puertos desde el adaptador web hasta el dominio y la persistencia:
 
 1. El **Organizador** selecciona en el `Módulo Web Organizador` (`src/frontend/src/modules/organizador/`) uno de sus eventos en estado `borrador` y ejecuta la acción de publicar en cartelera.
 2. El `Cliente OpenAPI` envía la solicitud al endpoint correspondiente en `AdaptadorWebOrganizador` (`src/backend/src/adapters/in_/http/`), indicando el identificador del organizador seleccionado y el `evento_id`.
@@ -104,7 +104,7 @@ Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo at
 
 ## Datos
 
-### Entidades y enumeraciones del dominio (`docs/vistas/01-logica.puml`)
+### Entidades y enumeraciones del dominio (`docs/diagramas/01-logica.puml`)
 
 - `EstadoEvento` (`enum`): transición ejecutada por `CU-02`: `borrador` → `publicado` (rechaza transiciones desde `publicado` o `cancelado`).
 - `Organizador`: `id: UUID`, `nombre: str`, `correo: str` (validación de existencia y propiedad sobre el evento).
@@ -134,6 +134,6 @@ Reutiliza sin cambios estructurales las tablas definidas en `CU-01`:
 
 ## Decisiones pendientes
 
-Ninguna decisión arquitectónica faltante para implementar `CU-02`: la aclaración funcional sobre fecha pasada y no uso de `Reloj` quedó resuelta en `specs/002-publicar-evento/spec.md`, las decisiones de arquitectura hexagonal, persistencia relacional y stack tecnológico están cubiertas en `ADR-001`, `ADR-002` y `ADR-007`, y todos los componentes coinciden con `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
+Ninguna decisión arquitectónica faltante para implementar `CU-02`: la aclaración funcional sobre fecha pasada y no uso de `Reloj` quedó resuelta en `specs/002-publicar-evento/spec.md`, las decisiones de arquitectura hexagonal, persistencia relacional y stack tecnológico están cubiertas en `ADR-001`, `ADR-002` y `ADR-007`, y todos los componentes coinciden con `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización: `ADR-001`, `ADR-002` y `ADR-007` fueron consolidados en estado `Aceptado` el `01/12/2026` junto con `docs/arquitectura.md`, y la implementación de `CU-02` requiere haber completado previamente el andamiaje base de `CU-01`.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*

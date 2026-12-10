@@ -1,6 +1,6 @@
-# Plan: 004 crear-reserva
+﻿# Plan: 004 crear-reserva
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, los planes previos `specs/001` a `003` y `specs/004-crear-reserva/spec.md` (`docs/vistas/secuencias/cu04-crear-reserva.puml` aún pendiente de elaboración en `docs/vistas/`).
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, los planes previos `specs/001` a `003` y `specs/004-crear-reserva/spec.md` (`docs/diagramas/secuencias/cu04-crear-reserva.puml` aún pendiente de elaboración en `docs/vistas/`).
 
 ## Decisiones que aplican
 
@@ -41,7 +41,7 @@
 
 ## Componentes
 
-Todos los componentes corresponden estrictamente a los definidos en `docs/vistas/03-desarrollo.puml` y `docs/vistas/01-logica.puml` (construyendo sobre la base de `CU-01`, `CU-02` y `CU-03`):
+Todos los componentes corresponden estrictamente a los definidos en `docs/diagramas/03-desarrollo.puml` y `docs/diagramas/01-logica.puml` (construyendo sobre la base de `CU-01`, `CU-02` y `CU-03`):
 
 ### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
 
@@ -55,7 +55,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
   - `CrearReservaPort` (`crear_reserva_port.py`, `typing.Protocol`, `CU-04`): define el comando `CrearReservaComando` (`evento_id`, `localidad_id`, `cantidad`, `documento`, `correo`, `celular`) y la salida `ReservaCreada` (`id`, `evento_id`, `evento_nombre`, `localidad_id`, `localidad_nombre`, `comprador_documento`, `cantidad`, `monto_total_cop`, `aplico_descuento_sia`, `porcentaje_descuento_sia`, `estado`, `creada_en`, `expira_en`, omitiendo `aforo` total).
 
 - **Puertos de salida (`src/backend/src/core/ports/out/`):**
-  *(Exactamente los puertos propios de `CU-04` según `docs/vistas/03-desarrollo.puml`, dejando `ConsultarDescuentoSIAPort` y `ServicioSIA` para `CU-05`)*:
+  *(Exactamente los puertos propios de `CU-04` según `docs/diagramas/03-desarrollo.puml`, dejando `ConsultarDescuentoSIAPort` y `ServicioSIA` para `CU-05`)*:
   - `GestorTransacciones` (`gestor_transacciones.py`, `typing.Protocol`): expone la ejecución atómica transaccional y la adquisición del bloqueo lógico `bloquear_comprador_evento(evento_id: UUID, documento: str)` dentro de la transacción activa.
   - `RepositorioEventos` (`repositorio_eventos.py`): extiende con `obtener_evento_con_localidad_bloqueada(evento_id: UUID, localidad_id: UUID) -> tuple[Evento, Localidad] | tuple[Evento, None] | None` (bloqueo pesimista sobre la localidad en transacción).
   - `RepositorioReservas` (`repositorio_reservas.py`): extiende con `obtener_comprador_para_actualizacion(documento: str)`, `registrar_comprador(comprador: Comprador)`, `contar_cupos_vigentes_localidad(localidad_id: UUID, ahora: datetime)`, `contar_cupos_vigentes_comprador_evento(evento_id: UUID, documento: str, ahora: datetime)` y `guardar_reserva(reserva: Reserva)`.
@@ -132,7 +132,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Flujo
 
-`CU-04` es un caso de uso primario en `docs/drivers.md` (`ESC-01`), aunque su diagrama `docs/vistas/secuencias/cu04-crear-reserva.puml` aún está pendiente de elaboración en `docs/vistas/`. Siguiendo `docs/vistas/03-desarrollo.puml`, `ADR-002` y `ADR-003`, el flujo base de `CU-04` atraviesa los puertos de entrada y salida de la siguiente manera *(y en `CU-05` se acoplará el cálculo de descuento SIA mediante `ConsultarDescuentoSIAPort` dentro de esta misma transacción)*:
+`CU-04` es un caso de uso primario en `docs/drivers.md` (`ESC-01`), aunque su diagrama `docs/diagramas/secuencias/cu04-crear-reserva.puml` aún está pendiente de elaboración en `docs/vistas/`. Siguiendo `docs/diagramas/03-desarrollo.puml`, `ADR-002` y `ADR-003`, el flujo base de `CU-04` atraviesa los puertos de entrada y salida de la siguiente manera *(y en `CU-05` se acoplará el cálculo de descuento SIA mediante `ConsultarDescuentoSIAPort` dentro de esta misma transacción)*:
 
 1. El **Comprador** abre un evento publicado en el `Módulo Web Comprador` (`EventoPublicoDetalleView.vue`), elige una localidad y cantidad (`1` a `4`) en `ReservaForm.vue` e ingresa su `documento`, `correo` y `celular` sin crear cuenta ni contraseña.
 2. El `Cliente OpenAPI` envía `POST /api/comprador/reservas` a `AdaptadorWebComprador` (`src/backend/src/adapters/in_/http/`), que valida la estructura del DTO Pydantic e invoca `CrearReservaPort`.
@@ -149,7 +149,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Datos
 
-### Entidades y enumeraciones del dominio (`docs/vistas/01-logica.puml`)
+### Entidades y enumeraciones del dominio (`docs/diagramas/01-logica.puml`)
 
 - `Comprador`: `documento: str` (`5` a `12` dígitos), `correo: str` (formato válido), `celular: str` (`7` a `15` dígitos).
 - `EstadoReserva` (`enum`): `vigente`, `confirmada`, `vencida`, `anulada`.
@@ -178,6 +178,6 @@ Reutiliza `organizadores`, `eventos`, `localidades`, `compradores`, `reservas` y
 
 ## Decisiones pendientes
 
-Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-04`: todas las reglas de negocio y validaciones de entrada de reserva quedaron cerradas en `specs/004-crear-reserva/spec.md` sin marcas `[NECESITA ACLARACIÓN]`, las decisiones de estilo hexagonal, bloqueos en PostgreSQL, puerto `Reloj`, flujo sin cuentas y stack FastAPI/Vue 3 están cubiertas en `ADR-001`, `ADR-002`, `ADR-003`, `ADR-006` y `ADR-007`, y todos los componentes coinciden con `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
+Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-04`: todas las reglas de negocio y validaciones de entrada de reserva quedaron cerradas en `specs/004-crear-reserva/spec.md` sin marcas `[NECESITA ACLARACIÓN]`, las decisiones de estilo hexagonal, bloqueos en PostgreSQL, puerto `Reloj`, flujo sin cuentas y stack FastAPI/Vue 3 están cubiertas en `ADR-001`, `ADR-002`, `ADR-003`, `ADR-006` y `ADR-007`, y todos los componentes coinciden con `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización: los ADRs y `docs/arquitectura.md` fueron consolidados en estado `Aceptado` el `01/12/2026`; `docs/vistas/secuencias/cu04-crear-reserva.puml` continúa pendiente en Iteración 1, y la implementación de `CU-04` parte sobre la base construida en `CU-01`, `CU-02` y `CU-03`.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*
