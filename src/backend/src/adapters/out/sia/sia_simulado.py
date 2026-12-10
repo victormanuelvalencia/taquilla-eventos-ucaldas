@@ -16,9 +16,20 @@ _SIN_VINCULACION: Final[EstadoVinculacionSIA] = EstadoVinculacionSIA(
 )
 
 VINCULACIONES_SIA_DEMO: Final[Mapping[str, EstadoVinculacionSIA]] = {
+    # Perfiles base utilizados en escenarios semilla preconfigurados (CU-04 a CU-10)
     "1053800101": EstadoVinculacionSIA(es_estudiante=True, es_egresado=False),
     "1053800102": EstadoVinculacionSIA(es_estudiante=False, es_egresado=True),
     "1053800103": EstadoVinculacionSIA(es_estudiante=True, es_egresado=True),
+    # Compradores demo sincronizados en BD con 0 reservas previas (incluye público general 0%)
+    "1053800201": EstadoVinculacionSIA(es_estudiante=True, es_egresado=False),
+    "1053800202": EstadoVinculacionSIA(es_estudiante=False, es_egresado=True),
+    "1053800203": EstadoVinculacionSIA(es_estudiante=True, es_egresado=True),
+    "1053800204": EstadoVinculacionSIA(es_estudiante=False, es_egresado=False),
+    # Perfiles SIA sin fila previa en compradores (admiten cualquier correo/celular en primer uso)
+    "1053800301": EstadoVinculacionSIA(es_estudiante=True, es_egresado=False),
+    "1053800302": EstadoVinculacionSIA(es_estudiante=False, es_egresado=True),
+    "1053800303": EstadoVinculacionSIA(es_estudiante=True, es_egresado=True),
+    "1053800304": EstadoVinculacionSIA(es_estudiante=False, es_egresado=False),
 }
 
 

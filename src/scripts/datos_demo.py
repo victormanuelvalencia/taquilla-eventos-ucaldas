@@ -1,4 +1,4 @@
-"""Carga idempotente de datos semilla de demostración en PostgreSQL y perfiles SIA (CU-01 a CU-09)."""
+"""Carga idempotente de datos semilla de demostración en PostgreSQL y perfiles SIA (CU-01 a CU-10)."""
 
 import sys
 from dataclasses import dataclass
@@ -726,6 +726,26 @@ _COMPRADORES_SEMILLA: Final[tuple[CompradorSemilla, ...]] = (
         documento="1053800004",
         correo="sofia@correo.com",
         celular="3001234570",
+    ),
+    CompradorSemilla(
+        documento="1053800201",
+        correo="estudiante.demo@ucaldas.edu.co",
+        celular="3005552101",
+    ),
+    CompradorSemilla(
+        documento="1053800202",
+        correo="egresado.demo@ucaldas.edu.co",
+        celular="3112222102",
+    ),
+    CompradorSemilla(
+        documento="1053800203",
+        correo="doble.demo@ucaldas.edu.co",
+        celular="3123332103",
+    ),
+    CompradorSemilla(
+        documento="1053800204",
+        correo="publico.demo@correo.com",
+        celular="3154442104",
     ),
 )
 
@@ -1871,8 +1891,27 @@ def main() -> None:
     )
     print(
         "Perfiles SIA simulado disponibles: "
-        f"total={resultado.perfiles_sia_disponibles} "
-        "(1053800101=estudiante 50%, 1053800102=egresado 30%, 1053800103=estudiante+egresado 50%)."
+        f"total={resultado.perfiles_sia_disponibles}"
+    )
+    print(
+        "  - Estudiantes (50%): 1053800101 (semilla), "
+        "1053800201 (estudiante.demo@ucaldas.edu.co / 3005552101, 0 reservas), "
+        "1053800301 (libre)"
+    )
+    print(
+        "  - Egresados (30%): 1053800102 (semilla), "
+        "1053800202 (egresado.demo@ucaldas.edu.co / 3112222102, 0 reservas), "
+        "1053800302 (libre)"
+    )
+    print(
+        "  - Estudiante + Egresado / Ambos (aplica 50%): 1053800103 (semilla), "
+        "1053800203 (doble.demo@ucaldas.edu.co / 3123332103, 0 reservas), "
+        "1053800303 (libre)"
+    )
+    print(
+        "  - Público general (0%): 1053800001..1053800004 (semilla), "
+        "1053800204 (publico.demo@correo.com / 3154442104, 0 reservas), "
+        "1053800304 o cualquier documento no vinculado"
     )
     print("Reservas semilla de prueba para pagos (CU-06):")
     for clave_cu06 in (

@@ -22,13 +22,14 @@ htmlcov/
 
 # Node / Frontend
 node_modules/
-frontend/dist/
-frontend/dist-ssr/
+src/frontend/dist/
+src/frontend/dist-ssr/
 
 # Entorno y registros locales
 .env
 .env.*
 !.env.example
+logs/
 *.log
 *.local
 
