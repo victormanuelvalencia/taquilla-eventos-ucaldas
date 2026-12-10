@@ -1,4 +1,4 @@
-@startuml 03-desarrollo
+﻿@startuml 03-desarrollo
 title Vista de Desarrollo (4+1) — API de taquilla (C4 Nivel 3 y Vista de Usos sin ciclos)\nTaquilla Eventos UCaldas
 
 left to right direction
@@ -21,12 +21,12 @@ skinparam component {
   FontColor #0F172A
   BackgroundColor<<Implementado>> #FFFFFF
   BorderColor<<Implementado>> #1D4ED8
-  BackgroundColor<<Especificado>> #FFFBEB
-  BorderColor<<Especificado>> #D97706
-  FontColor<<Especificado>> #78350F
-  BackgroundColor<<Proyectado>> #F1F5F9
-  BorderColor<<Proyectado>> #94A3B8
-  FontColor<<Proyectado>> #475569
+  BackgroundColor<<Implementado>> #FFFBEB
+  BorderColor<<Implementado>> #D97706
+  FontColor<<Implementado>> #78350F
+  BackgroundColor<<Implementado>> #F1F5F9
+  BorderColor<<Implementado>> #94A3B8
+  FontColor<<Implementado>> #475569
 }
 
 skinparam interface {
@@ -34,10 +34,10 @@ skinparam interface {
   BorderColor #1D4ED8
   BackgroundColor<<Implementado>> #EFF6FF
   BorderColor<<Implementado>> #1D4ED8
-  BackgroundColor<<Especificado>> #FEF3C7
-  BorderColor<<Especificado>> #D97706
-  BackgroundColor<<Proyectado>> #F1F5F9
-  BorderColor<<Proyectado>> #94A3B8
+  BackgroundColor<<Implementado>> #FEF3C7
+  BorderColor<<Implementado>> #D97706
+  BackgroundColor<<Implementado>> #F1F5F9
+  BorderColor<<Implementado>> #94A3B8
 }
 
 skinparam note {
@@ -55,7 +55,7 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
   ' 1. COMPOSITION ROOT (config/)
   ' --------------------------------------------------------------------------
   package "config/ (Composition Root)" as config_pkg #FDF2F8 {
-    component "bootstrap.py [main]\nConfiguracionAplicacion · ContenedorAplicacion\nconstruir_dependencias() · crear_aplicacion()\nLee .env (RELOJ_MODO, y en CU-05/06:\nSIA_PROVEEDOR, PASARELA_PAGO, MENSAJERIA_PROVEEDOR)\ne inyecta adaptadores al núcleo" as bootstrap <<Implementado>>
+    component "bootstrap.py [main]\nConfiguracionAplicacion · ContenedorAplicacion\nconstruir_dependencias() · crear_aplicacion()\nLee .env (RELOJ_MODO, SIA_PROVEEDOR,\nPASARELA_PAGO, MENSAJERIA_PROVEEDOR)\ne inyecta adaptadores al núcleo" as bootstrap <<Implementado>>
   }
 
   ' --------------------------------------------------------------------------
@@ -63,14 +63,14 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
   ' --------------------------------------------------------------------------
   package "adapters/in_/ (Adaptadores de Entrada — Driving)" as adapters_in #EFF6FF {
     package "http/ (FastAPI + Uvicorn + DTOs Pydantic)" as adapters_http #DBEAFE {
-      component "AdaptadorWebOrganizador\n[main: CU-01, CU-02]\n[proy.: CU-10]" as in_organizador <<Implementado>>
-      component "AdaptadorWebComprador\n[main: CU-03]\n[en curso: CU-04-T04; specs/006: CU-06]" as in_comprador <<Implementado>>
-      component "AdaptadorDemoReloj [main]\n(/api/demo/reloj si RELOJ_MODO=controlable;\ncallback al_cambiar_tiempo -> CU-09 proy.)" as in_demo_reloj <<Implementado>>
+      component "AdaptadorWebOrganizador\n[main: CU-01, CU-02, CU-10]" as in_organizador <<Implementado>>
+      component "AdaptadorWebComprador\n[main: CU-03, CU-04, CU-06]" as in_comprador <<Implementado>>
+      component "AdaptadorDemoReloj [main]\n(/api/demo/reloj si RELOJ_MODO=controlable;\ncallback al_cambiar_tiempo -> CU-09)" as in_demo_reloj <<Implementado>>
       interface "ControlTiempoDemo [main]\n(Protocolo local fuera de core/)" as p_demo_reloj <<Implementado>>
-      component "ReceptorConfirmacionPago\n[proyectado: CU-07]\n(Webhook / confirmación tardía)" as in_webhook <<Proyectado>>
+      component "ReceptorConfirmacionPago\n[main: CU-07]\n(Webhook / confirmación tardía)" as in_webhook <<Implementado>>
     }
     package "scheduler/ (Disparador Temporal)" as adapters_sched #DBEAFE {
-      component "PlanificadorExpiracion\n[proyectado: CU-09]\n(Ejecución periódica si RELOJ_MODO=sistema)" as in_scheduler <<Proyectado>>
+      component "PlanificadorExpiracion\n[main: CU-09]\n(Ejecución periódica si RELOJ_MODO=sistema)" as in_scheduler <<Implementado>>
     }
   }
 
@@ -84,12 +84,12 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
       interface "PublicarEventoPort\n(CU-02) [main]" as p_cu02 <<Implementado>>
       interface "ConsultarCarteleraPort\n(CU-03) [main]" as p_cu03 <<Implementado>>
       interface "CrearReservaPort\n(CU-04) [main]" as p_cu04 <<Implementado>>
-      interface "ConsultarDescuentoSIAPort\n(CU-05) [specs/005]" as p_cu05 <<Especificado>>
-      interface "ProcesarPagoPort\n(CU-06) [specs/006]" as p_cu06 <<Especificado>>
-      interface "ProcesarConfirmacionTardiaPort\n(CU-07) [proyectado]" as p_cu07 <<Proyectado>>
-      interface "EmitirYEntregarBoletasPort\n(CU-08) [specs/006 — proy.]" as p_cu08 <<Especificado>>
-      interface "LiberarReservasYCerrarVentasPort\n(CU-09) [proyectado]" as p_cu09 <<Proyectado>>
-      interface "CancelarEventoPort\n(CU-10) [proyectado]" as p_cu10 <<Proyectado>>
+      interface "ConsultarDescuentoSIAPort\n(CU-05) [main]" as p_cu05 <<Implementado>>
+      interface "ProcesarPagoPort\n(CU-06) [main]" as p_cu06 <<Implementado>>
+      interface "ProcesarConfirmacionTardiaPort\n(CU-07) [main]" as p_cu07 <<Implementado>>
+      interface "EmitirYEntregarBoletasPort\n(CU-08) [main]" as p_cu08 <<Implementado>>
+      interface "LiberarReservasYCerrarVentasPort\n(CU-09) [main]" as p_cu09 <<Implementado>>
+      interface "CancelarEventoPort\n(CU-10) [main]" as p_cu10 <<Implementado>>
     }
 
     package "application/ (Casos de Uso — Vista de Usos DAG acíclico)" as core_app #FEF9C3 {
@@ -97,18 +97,18 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
       component "PublicarEvento\n(CU-02) [main]" as uc_02 <<Implementado>>
       component "ConsultarCartelera\n(CU-03) [main]" as uc_03 <<Implementado>>
       component "CrearReserva\n(CU-04) [main]" as uc_04 <<Implementado>>
-      component "ConsultarDescuentoSIA\n(CU-05) [specs/005]" as uc_05 <<Especificado>>
-      component "ProcesarPago\n(CU-06) [specs/006]" as uc_06 <<Especificado>>
-      component "ProcesarConfirmacionTardia\n(CU-07) [proyectado]" as uc_07 <<Proyectado>>
-      component "EmitirYEntregarBoletas\n(CU-08) [proyectado]" as uc_08 <<Proyectado>>
-      component "LiberarReservasYCerrarVentas\n(CU-09) [proyectado]" as uc_09 <<Proyectado>>
-      component "CancelarEvento\n(CU-10) [proyectado]" as uc_10 <<Proyectado>>
+      component "ConsultarDescuentoSIA\n(CU-05) [main]" as uc_05 <<Implementado>>
+      component "ProcesarPago\n(CU-06) [main]" as uc_06 <<Implementado>>
+      component "ProcesarConfirmacionTardia\n(CU-07) [main]" as uc_07 <<Implementado>>
+      component "EmitirYEntregarBoletas\n(CU-08) [main]" as uc_08 <<Implementado>>
+      component "LiberarReservasYCerrarVentas\n(CU-09) [main]" as uc_09 <<Implementado>>
+      component "CancelarEvento\n(CU-10) [main]" as uc_10 <<Implementado>>
     }
 
     package "domain/ (Entidades, Enumeraciones y Objetos de Valor — Ver 01-logica.puml)" as core_domain #FDE68A {
       component "Implementado [main]:\nOrganizador · Evento (EstadoEvento)\nLocalidad · Comprador · Reserva (EstadoReserva)\nexcepciones de dominio" as dom_main <<Implementado>>
-      component "Especificado [specs/005–006]:\nEstadoVinculacionSIA (CU-05)\nPago (EstadoPago) (CU-06)" as dom_spec <<Especificado>>
-      component "Proyectado [CU-08]:\nBoleta · CodigoQR" as dom_proy <<Proyectado>>
+      component "Especificado [main]:\nEstadoVinculacionSIA (CU-05)\nPago (EstadoPago) (CU-06)" as dom_spec <<Implementado>>
+      component "Implementado [main]:\nBoleta · CodigoQR" as dom_proy <<Implementado>>
     }
 
     package "ports/out/ (Puertos de Salida — typing.Protocol)" as ports_out #FEF3C7 {
@@ -117,12 +117,13 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
       interface "RepositorioBoletas\n[main]" as po_boletas <<Implementado>>
       interface "GestorTransacciones\n[main]" as po_tx <<Implementado>>
       interface "Reloj\n(ahora -> datetime UTC) [main]" as po_reloj <<Implementado>>
-      interface "ServicioSIA\n(EstadoVinculacionSIA) [specs/005]" as po_sia <<Especificado>>
-      interface "RepositorioPagos\n[specs/006]" as po_pagos <<Especificado>>
-      interface "PasarelaPago\n(SolicitudCobro, ResultadoPago) [specs/006]" as po_pasarela <<Especificado>>
-      interface "ServicioMensajeria\n(MensajeNotificacion) [proyectado]" as po_mensajeria <<Proyectado>>
-      interface "GeneradorCodigoSeguro\n[proyectado]" as po_codigo <<Proyectado>>
-      interface "GeneradorQR\n(ImagenQR) [proyectado]" as po_qr <<Proyectado>>
+      interface "ServicioSIA\n(EstadoVinculacionSIA) [main]" as po_sia <<Implementado>>
+      interface "RepositorioPagos\n[main]" as po_pagos <<Implementado>>
+      interface "PasarelaPago\n(SolicitudCobro, ResultadoPago) [main]" as po_pasarela <<Implementado>>
+      interface "RegistroPasarelasPago\n(obtener_pasarela por proveedor) [main]" as po_registro_pasarelas <<Implementado>>
+      interface "ServicioMensajeria\n(MensajeNotificacion) [main]" as po_mensajeria <<Implementado>>
+      interface "GeneradorCodigoSeguro\n[main]" as po_codigo <<Implementado>>
+      interface "GeneradorQR\n(ImagenQR) [main]" as po_qr <<Implementado>>
     }
   }
 
@@ -136,7 +137,8 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
       component "RepositorioReservasPostgres\n[main]" as ad_repo_reservas <<Implementado>>
       component "RepositorioBoletasPostgres\n[main]" as ad_repo_boletas <<Implementado>>
       component "GestorTransaccionesPostgres [main]\n(READ COMMITTED, pg_advisory_xact_lock)" as ad_tx <<Implementado>>
-      component "RepositorioPagosPostgres\n[specs/006]" as ad_repo_pagos <<Especificado>>
+      component "RepositorioPagosPostgres\n[main]" as ad_repo_pagos <<Implementado>>
+      component "RegistroBitacoraCompensacionPostgres\n[main]" as ad_bitacora <<Implementado>>
     }
 
     package "clock/ (RELOJ_MODO, ADR-003)" as out_clock #E2E8F0 {
@@ -145,22 +147,22 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
     }
 
     package "sia/ (SIA_PROVEEDOR, ADR-004)" as out_sia #E2E8F0 {
-      component "SIASimulado\n[specs/005]" as ad_sia <<Especificado>>
+      component "SIASimulado\n[main]" as ad_sia <<Implementado>>
     }
 
     package "payments/ (PASARELA_PAGO, ADR-004)" as out_payments #E2E8F0 {
-      component "PasarelaSimuladaA\n(simulada_a) [specs/006]" as ad_pasarela_a <<Especificado>>
-      component "PasarelaSimuladaB\n(simulada_b) [specs/006]" as ad_pasarela_b <<Especificado>>
+      component "PasarelaSimuladaA\n(simulada_a) [main]" as ad_pasarela_a <<Implementado>>
+      component "PasarelaSimuladaB\n(simulada_b) [main]" as ad_pasarela_b <<Implementado>>
     }
 
     package "messaging/ (MENSAJERIA_PROVEEDOR, ADR-004)" as out_messaging #E2E8F0 {
-      component "MensajeriaConsola\n(consola) [proyectado]" as ad_msg_consola <<Proyectado>>
-      component "MensajeriaArchivo\n(archivo) [proyectado]" as ad_msg_archivo <<Proyectado>>
+      component "MensajeriaConsola\n(consola) [main]" as ad_msg_consola <<Implementado>>
+      component "MensajeriaArchivo\n(archivo) [main]" as ad_msg_archivo <<Implementado>>
     }
 
     package "qr/ (ADR-006)" as out_qr #E2E8F0 {
-      component "GeneradorCodigoCSPRNG\n(secrets >= 128 bits) [proyectado]" as ad_codigo <<Proyectado>>
-      component "GeneradorQRLibreria\n(qrcode PNG/SVG Base64) [proyectado]" as ad_qr <<Proyectado>>
+      component "GeneradorCodigoCSPRNG\n(secrets >= 128 bits) [main]" as ad_codigo <<Implementado>>
+      component "GeneradorQRLibreria\n(qrcode PNG/SVG Base64) [main]" as ad_qr <<Implementado>>
     }
   }
 }
@@ -171,29 +173,29 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
 
 ' Composition Root -> ensambla adaptadores y casos de uso
 bootstrap ..> adapters_http : registra routers FastAPI
-bootstrap ..> adapters_sched : configura tarea periódica [proy.]
+bootstrap ..> adapters_sched : configura tarea periódica
 bootstrap ..> core_app : instancia e inyecta casos de uso
 bootstrap ..> out_persistence : inyecta repositorios y TX
 bootstrap ..> out_clock : selecciona RELOJ_MODO
-bootstrap ..> out_sia : selecciona SIA_PROVEEDOR [specs/005]
-bootstrap ..> out_payments : selecciona PASARELA_PAGO [specs/006]
-bootstrap ..> out_messaging : selecciona MENSAJERIA_PROVEEDOR [proy.]
-bootstrap ..> out_qr : inyecta generadores [proy.]
+bootstrap ..> out_sia : selecciona SIA_PROVEEDOR [main]
+bootstrap ..> out_payments : selecciona PASARELA_PAGO [main]
+bootstrap ..> out_messaging : selecciona MENSAJERIA_PROVEEDOR
+bootstrap ..> out_qr : inyecta generadores
 
 ' Adaptadores de Entrada -> Puertos de Entrada (nunca a application/)
 in_organizador --> p_cu01
 in_organizador --> p_cu02
-in_organizador --> p_cu10 : [proyectado]
+in_organizador --> p_cu10 : [main]
 
 in_comprador --> p_cu03
-in_comprador --> p_cu04 : [en curso CU-04-T04]
-in_comprador --> p_cu06 : [specs/006]
+in_comprador --> p_cu04
+in_comprador --> p_cu06 : [main]
 
-in_webhook --> p_cu07 : [proyectado]
+in_webhook --> p_cu07 : [main]
 
 in_demo_reloj --> p_demo_reloj : fija/avanza tiempo
-in_demo_reloj --> p_cu09 : callback al_cambiar_tiempo [proy.]
-in_scheduler --> p_cu09 : [proyectado]
+in_demo_reloj --> p_cu09 : callback al_cambiar_tiempo
+in_scheduler --> p_cu09 : [main]
 
 ' Casos de Uso implementan Puertos de Entrada
 uc_01 ..|> p_cu01
@@ -222,6 +224,7 @@ ad_repo_reservas --> ad_conexion
 ad_repo_boletas --> ad_conexion
 ad_tx --> ad_conexion
 ad_repo_pagos --> ad_conexion
+ad_bitacora --> ad_conexion
 
 ad_repo_eventos ..|> po_eventos
 ad_repo_reservas ..|> po_reservas
@@ -236,6 +239,7 @@ ad_reloj_ctrl ..|> p_demo_reloj : subtipado estructural\n(inyectado por bootstra
 ad_sia ..|> po_sia
 ad_pasarela_a ..|> po_pasarela
 ad_pasarela_b ..|> po_pasarela
+bootstrap ..> po_registro_pasarelas : registro en memoria simulada_a / simulada_b
 ad_msg_consola ..|> po_mensajeria
 ad_msg_archivo ..|> po_mensajeria
 ad_codigo ..|> po_codigo
@@ -268,12 +272,14 @@ end note
 
 legend right
   |= Color / Etiqueta |= Estado real en el repositorio |
-  | <#FFFFFF> [main] | Implementado y verificado en main (CU-01–CU-03, núcleo/BD CU-04, Reloj, bootstrap) |
-  | <#FFFBEB> [specs/005–006 / en curso] | Especificado en specs/005–006 o en curso (CU-04-T04), aún sin integrar en main |
-  | <#F1F5F9> [proyectado] | Definido en drivers.md / ADR-001–007 para CU-07–CU-10 (sin specs/ aún) |
+  | <#FFFFFF> [main] | Implementado y verificado en main (CU-01–CU-10, entrega v1.0) |
   |= Relación |= Significado |
   | --> | Dependencia de uso (siempre hacia adentro hacia puertos o dominio) |
   | ..\|> | Implementación de Protocol (desde adaptadores o casos de uso hacia puertos) |
   | ..> | Composición desde bootstrap.py o mapeo de entidades de dominio |
 endlegend
 @enduml
+
+
+
+

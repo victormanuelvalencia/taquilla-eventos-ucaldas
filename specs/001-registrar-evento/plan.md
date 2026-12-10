@@ -1,6 +1,6 @@
-# Plan: 001 registrar-evento
+﻿# Plan: 001 registrar-evento
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml` y `specs/001-registrar-evento/spec.md`.
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml` y `specs/001-registrar-evento/spec.md`.
 
 ## Decisiones que aplican
 
@@ -11,7 +11,7 @@
   Implica persistir los organizadores, eventos y localidades en **PostgreSQL** mediante el adaptador de persistencia relacional y migraciones en `src/backend/db/migrations/`, aplicando restricciones defensivas directamente en el esquema (`CHECK (aforo > 0)`, `CHECK (precio_cop >= 0)`, validación de estado válido e índice único sin distinción de mayúsculas/minúsculas para nombres de localidad por evento). Los bloqueos de concurrencia de cupos (`pg_advisory_xact_lock`, `SELECT ... FOR UPDATE`) y el índice de pagos no intervienen en `CU-01`.
 
 - **ADR-003 (`Aceptado`) — Modelado del tiempo mediante el puerto `Reloj`:**
-  `CU-01` **no consume el puerto `Reloj`** (en concordancia con `docs/vistas/03-desarrollo.puml` y el escenario de `spec.md` que permite registrar borradores sin validar fecha futura). No obstante, aplica la convención de almacenamiento temporal definida en `ADR-003` y `01-logica.puml`: `Evento.fecha_hora_inicio` se modela en UTC (`datetime` consciente de zona horaria / `TIMESTAMPTZ` en PostgreSQL) y se convierte o formatea en `America/Bogota` únicamente en la capa de presentación/adaptadores.
+  `CU-01` **no consume el puerto `Reloj`** (en concordancia con `docs/diagramas/03-desarrollo.puml` y el escenario de `spec.md` que permite registrar borradores sin validar fecha futura). No obstante, aplica la convención de almacenamiento temporal definida en `ADR-003` y `01-logica.puml`: `Evento.fecha_hora_inicio` se modela en UTC (`datetime` consciente de zona horaria / `TIMESTAMPTZ` en PostgreSQL) y se convierte o formatea en `America/Bogota` únicamente en la capa de presentación/adaptadores.
 
 - **ADR-007 (`Aceptado`) — Stack tecnológico de Backend (FastAPI) y Frontend (Vue 3):**
   Implica construir:
@@ -27,7 +27,7 @@
 
 ## Componentes
 
-Todos los componentes corresponden estrictamente a los definidos en `docs/vistas/03-desarrollo.puml` y `docs/vistas/01-logica.puml`:
+Todos los componentes corresponden estrictamente a los definidos en `docs/diagramas/03-desarrollo.puml` y `docs/diagramas/01-logica.puml`:
 
 ### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
 
@@ -48,7 +48,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
     - Tipos de entrada/salida en Python estándar (comandos/datos del núcleo, sin DTOs Pydantic).
 
 - **Puertos de salida (`src/backend/src/core/ports/out/`):**
-  - `RepositorioEventos` (`typing.Protocol`): único puerto de salida usado por `CU-01` según `docs/vistas/03-desarrollo.puml`, con operaciones para consultar organizadores registrados (`listar_organizadores`, `obtener_organizador`), guardar un evento nuevo con sus localidades, listar eventos por `organizador_id`, obtener un evento con sus localidades por `evento_id` y persistir actualizaciones del borrador y sus localidades.
+  - `RepositorioEventos` (`typing.Protocol`): único puerto de salida usado por `CU-01` según `docs/diagramas/03-desarrollo.puml`, con operaciones para consultar organizadores registrados (`listar_organizadores`, `obtener_organizador`), guardar un evento nuevo con sus localidades, listar eventos por `organizador_id`, obtener un evento con sus localidades por `evento_id` y persistir actualizaciones del borrador y sus localidades.
 
 - **Casos de uso (`src/backend/src/core/application/`):**
   - `RegistrarEvento`: implementa `RegistrarEventoPort`; orquesta `Organizador`, `Evento`, `Localidad` y `RepositorioEventos` para validar existencia del organizador seleccionado, verificar existencia del evento/localidad, garantizar propiedad (`evento.organizador_id == organizador_id`) en consulta de detalle y ediciones, delegar transiciones e invariantes a `Evento` y `Localidad`, y persistir mediante `RepositorioEventos`.
@@ -108,9 +108,9 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Flujo
 
-`CU-01` **no es un caso de uso primario** en `docs/drivers.md`, por lo que **no cuenta con diagrama de secuencia** en `docs/vistas/` (la carpeta `docs/vistas/secuencias/` se reserva para escenarios primarios).
+`CU-01` **no es un caso de uso primario** en `docs/drivers.md`, por lo que **no cuenta con diagrama de secuencia** en `docs/vistas/` (la carpeta `docs/diagramas/secuencias/` se reserva para escenarios primarios).
 
-Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo de ejecución atraviesa las capas de afuera hacia adentro y retorna por puertos:
+Siguiendo la vista de desarrollo (`docs/diagramas/03-desarrollo.puml`), el flujo de ejecución atraviesa las capas de afuera hacia adentro y retorna por puertos:
 
 1. El **Organizador** interactúa con `Módulo Web Organizador` (`src/frontend/src/modules/organizador/`), selecciona su perfil de organizador registrado (obtenido vía `Cliente OpenAPI` → `AdaptadorWebOrganizador`) y envía una operación de registro, consulta o edición de evento/localidad.
 2. `AdaptadorWebOrganizador` (`src/backend/src/adapters/in_/http/`) valida la forma del DTO Pydantic (convirtiendo fecha y hora desde `America/Bogota` a `datetime` UTC cuando aplica) e invoca `RegistrarEventoPort`.
@@ -123,7 +123,7 @@ Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo de
 
 ## Datos
 
-### Entidades y enumeraciones del dominio (`docs/vistas/01-logica.puml`)
+### Entidades y enumeraciones del dominio (`docs/diagramas/01-logica.puml`)
 
 - `EstadoEvento` (`enum`): `borrador`, `publicado`, `cancelado`.
 - `Organizador`: `id: UUID`, `nombre: str`, `correo: str`.
@@ -167,6 +167,6 @@ Siguiendo la vista de desarrollo (`docs/vistas/03-desarrollo.puml`), el flujo de
 
 ## Decisiones pendientes
 
-Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-01`: las decisiones de estilo hexagonal, persistencia en PostgreSQL, representación temporal y stack tecnológico (Python/FastAPI + `psycopg` v3 + Vue 3/TypeScript) están cubiertas en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007`, y todos los componentes corresponden a `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
+Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-01`: las decisiones de estilo hexagonal, persistencia en PostgreSQL, representación temporal y stack tecnológico (Python/FastAPI + `psycopg` v3 + Vue 3/TypeScript) están cubiertas en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007`, y todos los componentes corresponden a `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización: `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007` fueron consolidados en estado `Aceptado` el `01/12/2026` junto con `docs/arquitectura.md`.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*

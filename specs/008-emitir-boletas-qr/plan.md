@@ -5,7 +5,7 @@
 ## Decisiones que aplican
 
 - **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
-  Aísla `Boleta`, `CodigoQR`, `EmitirYEntregarBoletas` y los puertos `GeneradorCodigoSeguro`, `GeneradorQR`, `ServicioMensajeria` y `RepositorioBoletas` dentro de `src/backend/src/core/` sin importar `qrcode`, `secrets` (encapsulado en adaptador), `psycopg` ni FastAPI. `EmitirYEntregarBoletas` actúa como nodo sumidero del DAG (`CU-06 -> CU-08`, `CU-07 -> CU-08`, ver `03-desarrollo.puml`), reemplazando en `src/backend/src/config/bootstrap.py` el adaptador puente temporal de `CU-06` (`DT-03`) sin modificar `ProcesarPago` ni alterar la firma de `EmitirYEntregarBoletasPort`.
+  Aísla `Boleta`, `CodigoQR`, `EmitirYEntregarBoletas` y los puertos `GeneradorCodigoSeguro`, `GeneradorQR`, `ServicioMensajeria` y `RepositorioBoletas` dentro de `src/backend/src/core/` sin importar `qrcode`, `secrets` (encapsulado en adaptador), `psycopg` ni FastAPI. `EmitirYEntregarBoletas` actúa como nodo sumidero del DAG (`CU-06 -> CU-08`, `CU-07 -> CU-08`, ver `03-desarrollo.puml`), cableado en `src/backend/src/config/bootstrap.py` como implementación de `EmitirYEntregarBoletasPort` (no se usó adaptador puente) sin modificar `ProcesarPago` ni alterar la firma de `EmitirYEntregarBoletasPort`.
 
 - **ADR-002 (`Aceptado`) — Base de datos PostgreSQL:**
   Reutiliza directamente la tabla `boletas` creada en `src/backend/db/migrations/002_reservas_pagos_boletas.sql` (sin requerir nuevas migraciones): restricción `UNIQUE (codigo)` contra colisiones, `pago_id UUID REFERENCES pagos(id)` **anulable** para localidades gratuitas de `0 COP`, `CHECK` de integridad (`precio_pagado_cop >= 0` entero, campos QR no vacíos) e índices existentes por `(evento_id, localidad_id)` y `(evento_id, comprador_documento)`.
@@ -64,7 +64,7 @@
 ### 3. Composición y configuración
 
 - **`src/backend/pyproject.toml`:** agrega `qrcode>=8.0,<9.0` (paquete puro para salida `SVG` sin Pillow / sin `qrcode[pil]`) a `dependencies` (ya permitida en `ADR-007` y bloqueada en `src.core` por `import-linter`).
-- **`src/backend/src/config/bootstrap.py`, `.env.example` y `README.md`:** lee `MENSAJERIA_PROVEEDOR=consola|archivo`, `MENSAJERIA_ARCHIVO_RUTA` y `MENSAJERIA_SIMULAR_FALLA`, instancia `GeneradorCodigoCSPRNG`, `GeneradorQRLibreria`, `EmitirYEntregarBoletas` y sustituye el adaptador puente temporal de `CU-06` (`DT-03`) sin modificar `core/`.
+- **`src/backend/src/config/bootstrap.py`, `.env.example` y `README.md`:** lee `MENSAJERIA_PROVEEDOR=consola|archivo`, `MENSAJERIA_ARCHIVO_RUTA` y `MENSAJERIA_SIMULAR_FALLA`, instancia `GeneradorCodigoCSPRNG`, `GeneradorQRLibreria`, `EmitirYEntregarBoletas` y la inyecta en `ProcesarPago` y `ProcesarConfirmacionTardia` sin modificar `core/`.
 
 ---
 

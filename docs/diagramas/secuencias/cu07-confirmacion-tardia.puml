@@ -65,7 +65,7 @@ end note
 ' ============================================================================
 == 1. Recepción de webhook asíncrono e idempotencia (ADR-003 / ADR-005 / EAC-04) ==
 
-pasarela -> api : Notifica confirmación tardía de pago aprobado\n[Webhook / HTTPS (simulado en MVP) ·\n(proveedor_pasarela, referencia_externa, estado='aprobado')]
+pasarela -> api : POST /api/pagos/confirmacion-tardia\nNotifica confirmación tardía de pago aprobado\n[Webhook / HTTPS (simulado en MVP) ·\n(proveedor_pasarela, referencia_externa, estado='aprobado')]
 activate pasarela
 activate api
 

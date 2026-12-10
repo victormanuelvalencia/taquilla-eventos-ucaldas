@@ -97,7 +97,7 @@ node "Host local / servidor\n[SO local: Windows / Linux / macOS — Node.js LTS 
 
   rectangle "API de taquilla\n[Proceso Python 3.12+ — FastAPI + Uvicorn ASGI]\n0.0.0.0:8000 (src/backend/ — bootstrap.py)\nAdaptadores HTTP, núcleo puro, Reloj,\nReceptorConfirmacionPago y PlanificadorExpiracion (proy.)" as api <<Proceso>>
 
-  rectangle "Script de datos demo\n[Proceso CLI Python 3.12+ bajo demanda]\nscripts/datos_demo.py\nCarga idempotente (CU-01–CU-04 en main;\nSIA demo / CU-06 proyectado)" as demo <<Proceso>>
+  rectangle "Script de datos demo\n[Proceso CLI Python 3.12+ bajo demanda]\nscripts/datos_demo.py\nCarga idempotente (CU-01–CU-10 en main)" as demo <<Proceso>>
 
   artifact ".env\n[Configuración local — plantilla .env.example]\nmain: DATABASE_URL, POSTGRES_*, BACKEND_HOST,\nBACKEND_PORT, CORS_ORIGINS, RELOJ_MODO\nCU-05/06/proy.: SIA_PROVEEDOR, SIA_SIMULAR_FALLA,\nPASARELA_PAGO, PASARELA_ESTADO_DEFECTO,\nPASARELA_SIMULAR_FALLA, MENSAJERIA_PROVEEDOR" as env_file
 
@@ -126,7 +126,7 @@ node "Entorno de proveedores externos / simulados\n[Seleccionados en bootstrap.p
 
   rectangle "Pasarela de pago\n[PasarelaPago — especificado CU-06 / proy. CU-07, CU-10]\nMVP: PasarelaSimuladaA | PasarelaSimuladaB\n(PASARELA_PAGO, PASARELA_ESTADO_DEFECTO,\nPASARELA_SIMULAR_FALLA)\nProd. futura: HTTPS / REST + Webhook / HTTPS" as pasarela <<Externo>>
 
-  rectangle "Servicio de mensajería\n[ServicioMensajeria — proyectado CU-07, CU-08, CU-10]\nMVP: MensajeriaConsola | MensajeriaArchivo\n(MENSAJERIA_PROVEEDOR=consola|archivo — salida local)\nProd. futura: SMTP / API HTTPS" as mensajeria <<Externo>>
+  rectangle "Servicio de mensajería\n[ServicioMensajeria]\nMVP: MensajeriaConsola | MensajeriaArchivo\n(MENSAJERIA_PROVEEDOR=consola|archivo — salida local)\nProd. futura: SMTP / API HTTPS" as mensajeria <<Externo>>
 }
 
 ' ============================================================================
@@ -155,7 +155,7 @@ api --> sia : Consulta vinculación académica\n[En proceso (MVP) / HTTPS REST (
 api --> pasarela : Inicia cobros, consulta y reembolsa\n[En proceso (MVP) / HTTPS REST (futuro)]
 pasarela --> api : Confirmación tardía asíncrona (CU-07)\n[Simulado (MVP) / Webhook HTTPS (futuro)]
 api --> mensajeria : Entrega boletas QR y avisos (CU-07/08/10)\n[Consola/Archivo (MVP) / SMTP-HTTPS (futuro)]
-demo ..> sia : Semilla de vinculaciones demo\n(proyectado CU-05)
+demo ..> sia : Semilla de vinculaciones demo
 
 ' ============================================================================
 ' NOTAS DE DESPLIEGUE (UTC, INTERCAMBIO POR .env Y PROYECCIÓN)
