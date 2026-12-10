@@ -37,7 +37,7 @@
       Depende de: CU-10-T04
       Alcance y calidad: Añade el cliente tipado `cancelarEvento` en `organizador.ts`, extiende `useOrganizadorStore` y agrega en `EventoDetalleView.vue` el botón "Cancelar evento" con confirmación explícita (habilitado en `borrador`/`publicado`, bloqueado en `cancelado`) y despliegue del resumen de reservas anuladas, reembolsos y notificaciones, pasando `vue-tsc` y `npm run build`.
 
-- [ ] CU-10-T06 Ejecutar validación funcional, de compensación (`EAC-04`) y modificabilidad (`EAC-02`) de `CU-10`
+- [X] CU-10-T06 Ejecutar validación funcional, de compensación (`EAC-04`) y modificabilidad (`EAC-02`) de `CU-10`
       Issue padre: #27
       Archivos: `specs/010-cancelar-evento/validacion.md`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
