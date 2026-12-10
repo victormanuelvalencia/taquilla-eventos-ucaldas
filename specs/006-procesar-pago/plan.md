@@ -1,4 +1,4 @@
-﻿# Plan: 006 procesar-pago
+# Plan: 006 procesar-pago
 
 > **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, los planes previos `specs/001` a `005` y `specs/006-procesar-pago/spec.md` (`docs/diagramas/secuencias/cu06-procesar-pago.puml`).
 
@@ -218,4 +218,4 @@ Reutiliza `eventos`, `compradores`, `reservas`, `pagos` (`uq_pago_pendiente_rese
 
 Ninguna decisión arquitectónica faltante en los ADR ni en las reglas de negocio para implementar `CU-06`: las tres aclaraciones de `0 COP`, consulta de pagos `pendiente` y fallas técnicas de pasarela quedaron resueltas en `specs/006-procesar-pago/spec.md`, las decisiones de arquitectura hexagonal (DIP sin `medio_pago_simulado` en el núcleo y emisión post-*commit*), PostgreSQL/bloqueos, puerto `Reloj`, inyección por configuración de `PasarelaPago`, máquina de estados de `Pago`, flujo sin cuentas y stack FastAPI/Vue 3 están cubiertas en `ADR-001` a `ADR-007`, y los componentes coinciden con `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` ya inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`, tras retirar el puente temporal `_PuenteEmisionBoletasTemporal` en `CU-08-T04`.)*

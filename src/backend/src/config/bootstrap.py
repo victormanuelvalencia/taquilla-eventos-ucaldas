@@ -484,6 +484,7 @@ def construir_dependencias(
         pasarela_pago=pasarela_pago,
         reloj=reloj,
         emitir_y_entregar_boletas=emitir_y_entregar_boletas,
+        registro_pasarelas=registro_pasarelas,
     )
     procesar_confirmacion_tardia = ProcesarConfirmacionTardia(
         gestor_transacciones=gestor_transacciones,

@@ -18,7 +18,7 @@ Funcionalidades: [Catálogo de casos de uso](drivers.md#1-lista-de-casos-de-uso)
 - **Pagos, Confirmación Tardía y Emisión QR:** [CU-06](../specs/006-procesar-pago/spec.md), [CU-07](../specs/007-confirmacion-tardia/spec.md), [CU-08](../specs/008-emitir-boletas-qr/spec.md).
 - **Vigencia Temporal y Cierre de Ventas:** [CU-09](../specs/009-liberar-reservas-cerrar-ventas/spec.md).
 
-*(Nota de estado SDD: `CU-01` a `CU-10` cuentan con `spec.md`, `plan.md` y `tasks.md` completos e implementación integrada en `src/backend/` y `src/frontend/` para la entrega `v1.0`.)*
+*(Nota de estado SDD: `CU-01` a `CU-10` cuentan con los cuatro artefactos SDD —`spec.md`, `plan.md`, `tasks.md` y `validacion.md`— completos e implementación integrada en `src/backend/` y `src/frontend/` para la entrega `v1.0`.)*
 
 ---
 
@@ -125,7 +125,7 @@ Ninguna fila vacía: todo driver y todo ADR se ven en al menos una vista (detall
 | EAC | Atributo | Prioridad | ADR | Se verifica en |
 |-----|----------|-----------|-----|----------------|
 | **EAC-01** | Fiabilidad (Integridad de cupos y cero sobreventa ante concurrencia) | Alta | ADR-002, ADR-005 | 0% de sobreventa y 100% de rechazos controlados ante solicitudes simultáneas (10 peticiones sobre 2 cupos) ([specs/004](../specs/004-crear-reserva/spec.md), [specs/007](../specs/007-confirmacion-tardia/spec.md)) |
-| **EAC-02** | Modificabilidad (Intercambio de pasarela de pago o servicio de mensajería) | Alta | ADR-001, ADR-004, ADR-007 | Sustitución funcional de proveedor en < 1 día hábil editando solo `.env`/`bootstrap.py` con 0 cambios en `core/` en `git log` ([specs/006](../specs/006-procesar-pago/spec.md), [specs/008](../specs/008-emitir-boletas-qr/spec.md), [specs/010](../specs/010-cancelar-evento/spec.md)) |
+| **EAC-02** | Modificabilidad (Intercambio de pasarela de pago o servicio de mensajería) | Alta | ADR-001, ADR-004, ADR-007 | Sustitución funcional de proveedor en < 1 día hábil editando solo `.env` (para alternar implementaciones provistas) o registrando un nuevo adaptador en `bootstrap.py`, con 0 cambios en `core/` en `git log` ([specs/006](../specs/006-procesar-pago/spec.md), [specs/008](../specs/008-emitir-boletas-qr/spec.md), [specs/010](../specs/010-cancelar-evento/spec.md)) |
 | **EAC-03** | Testabilidad (Validación temporal determinista mediante reloj controlable) | Alta | ADR-003 | 100% de escenarios temporales (10 min, confirmación tardía, cierre a hora de inicio) demostrados en < 2 min con `RELOJ_MODO=controlable` ([specs/003](../specs/003-consultar-cartelera/spec.md), [specs/004](../specs/004-crear-reserva/spec.md), [specs/006](../specs/006-procesar-pago/spec.md), [specs/007](../specs/007-confirmacion-tardia/spec.md), [specs/009](../specs/009-liberar-reservas-cerrar-ventas/spec.md)) |
 | **EAC-04** | Fiabilidad (Consistencia en pagos, prevención de doble cobro y reembolso automático) | Alta | ADR-002, ADR-005 | 0% de cobros duplicados sobre pagos `pendiente` y 100% de compensaciones automáticas con reembolso y notificación ([specs/006](../specs/006-procesar-pago/spec.md), [specs/007](../specs/007-confirmacion-tardia/spec.md), [specs/010](../specs/010-cancelar-evento/spec.md)) |
 | **EAC-05** | Seguridad (Integridad y no predictibilidad de boletas con código QR) | Alta | ADR-006 | 0% de colisiones o códigos consecutivos/predecibles (CSPRNG ≥ 128 bits) y 100% de boletas pagadas con imagen `CodigoQR` individual ([specs/008](../specs/008-emitir-boletas-qr/spec.md)) |
@@ -175,4 +175,4 @@ Ninguna fila vacía: todo driver y todo ADR se ven en al menos una vista (detall
 | **Generador de Código QR** | Puerto de salida para renderizar la imagen individual `CodigoQR` (`PNG`/`SVG` Base64) de cada boleta (`GeneradorQRLibreria`). | `GeneradorQR` |
 | **Gestor de Transacciones** | Puerto de salida que encapsula transacciones ACID en PostgreSQL (`READ COMMITTED`) y bloqueos lógicos por `(evento_id, documento)`. | `GestorTransacciones` |
 | **Registro de Pasarelas de Pago** | Puerto de salida que resuelve el adaptador `PasarelaPago` por identificador de proveedor (`simulada_a` / `simulada_b`) para reembolsos y consultas tardías. | `RegistroPasarelasPago` |
-| **Bitácora de Compensaciones** | Adaptador de persistencia (`005_cu07_bitacora_compensaciones.sql`) que registra fallas de reembolso o notificación post-*commit* sin revertir transacciones financieras. | `RegistroBitacoraCompensacionPostgres` |
+| **Bitácora de Compensaciones** | Puerto de salida y adaptador de persistencia (`005_cu07_bitacora_compensaciones.sql`) que registran fallas de reembolso o notificación post-*commit* sin revertir transacciones financieras. | `RegistroBitacoraCompensacion` / `RegistroBitacoraCompensacionPostgres` |

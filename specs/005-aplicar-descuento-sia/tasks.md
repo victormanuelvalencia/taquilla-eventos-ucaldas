@@ -1,6 +1,6 @@
 # Tareas: 005 aplicar-descuento-sia
 
-> **Referencia:** Descomposición de [`specs/005-aplicar-descuento-sia/spec.md`](spec.md) y [`specs/005-aplicar-descuento-sia/plan.md`](plan.md) para el issue padre **`#22` (`[CU-05] Consultar SIA y aplicar descuento institucional`)** en la **Iteración 1** (`3.00 h` totales en **5 tareas atómicas `<= 4.00 h`**, máximo `1.00 h`), ordenada de adentro hacia afuera sobre `docs/vistas/03-desarrollo.puml`.
+> **Referencia:** Descomposición de [`specs/005-aplicar-descuento-sia/spec.md`](spec.md) y [`specs/005-aplicar-descuento-sia/plan.md`](plan.md) para el issue padre **`#22` (`[CU-05] Consultar SIA y aplicar descuento institucional`)** en la **Iteración 1** (`3.00 h` totales en **5 tareas atómicas `<= 4.00 h`**, máximo `1.00 h`), ordenada de adentro hacia afuera sobre `docs/diagramas/03-desarrollo.puml`.
 
 - [X] CU-05-T01 Implementar objeto de valor `EstadoVinculacionSIA` y redondeo bancario del descuento en el dominio
       Issue padre: #22 | Sub-issue: #55 | Iteración: 1 | Estimación: 0.50 h | Responsable planeado: `@MaritaCostilla` (ejecutado por redistribución: `@Kippie01PW`) | PR: #149 (`6e27627`)
@@ -28,7 +28,7 @@
       Archivos: `src/backend/src/adapters/in_/http/esquemas_comprador.py`, `src/backend/src/adapters/in_/http/adaptador_web_comprador.py`, `src/frontend/src/api/comprador.ts`, `src/frontend/src/modules/comprador/store.ts`, `src/frontend/src/modules/comprador/components/ReservaConfirmadaPanel.vue`
       Escenarios: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21
       Depende de: CU-05-T03 *(requiere flujo web de reserva de `CU-04-T04` y `CU-04-T05`)*
-      Alcance y calidad: Extiende `ReservaCreadaDTO` en `AdaptadorWebComprador` para exponer `porcentaje_descuento_sia`, `aplico_descuento_sia`, `monto_total_cop` y `advertencia_sia` opcional, manteniendo el acceso público sin contraseña y respuestas locales `< 2 s` (`EAC-06`), sin duplicar cálculo de tarifas en HTTP ni frontend. Actualiza `comprador.ts`, `store.ts` y `ReservaConfirmadaPanel.vue` para mostrar el descuento aplicado en 1 boleta o la advertencia explícita cuando falle la consulta al SIA.
+      Alcance y calidad: Extiende `ReservaCreadaRespuesta` en `AdaptadorWebComprador` para exponer `porcentaje_descuento_sia`, `aplico_descuento_sia`, `monto_total_cop` y `advertencia_sia` opcional, manteniendo el acceso público sin contraseña y respuestas locales `< 2 s` (`EAC-06`), sin duplicar cálculo de tarifas en HTTP ni frontend. Actualiza `comprador.ts`, `store.ts` y `ReservaConfirmadaPanel.vue` para mostrar el descuento aplicado en 1 boleta o la advertencia explícita cuando falle la consulta al SIA.
 
 - [X] CU-05-T05 Ejecutar validación funcional, de concurrencia (`EAC-01`) y arquitectónica de `CU-05`
       Issue padre: #22 | Sub-issue: #59 | Iteración: 1 | Estimación: 0.50 h | Responsable planeado: `@MaritaCostilla` (ejecutado por redistribución: `@Kippie01PW`) | PR: #153 (`79bc94f`)

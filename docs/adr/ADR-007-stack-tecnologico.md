@@ -25,7 +25,7 @@ Se adopta **Python 3.12+ con FastAPI** para el backend y **Vue 3 + TypeScript (V
   - **FastAPI (`>=0.115.0,<1.0.0`) + Uvicorn (`>=0.30.0,<1.0.0`)** exclusivamente en `src/backend/src/adapters/in_/http/`, utilizando esquemas **Pydantic (`>=2.9.0,<3.0.0`)** únicamente para validación de DTOs HTTP y delegando toda regla de negocio a los puertos de entrada del núcleo (`src/backend/src/core/`).
   - **Persistencia (`ADR-002`):** driver oficial **`psycopg[binary]` (`>=3.2.0,<4.0.0`, v3)** con SQL explícito parametrizado en `src/backend/src/adapters/out/persistence/` y PostgreSQL 16 (`postgres:16-alpine` en `docker-compose.yml` con `TZ=UTC`), evitando fugas de modelos ORM hacia el dominio y garantizando control explícito sobre transacciones ACID, `pg_advisory_xact_lock` y `SELECT ... FOR UPDATE`.
   - **Núcleo puro (`RT-01`):** entidades con `@dataclass` y puertos con `typing.Protocol` usando exclusivamente la librería estándar de Python (`decimal.Decimal` con `ROUND_HALF_EVEN`, `datetime`, `uuid`, `enum`, `typing`).
-  - **Seguridad y QR (`ADR-006`):** `secrets` (CSPRNG nativo) tras `GeneradorCodigoSeguro` y la librería `qrcode` (a incorporar en `CU-08`) tras `GeneradorQR`.
+  - **Seguridad y QR (`ADR-006`):** `secrets` (CSPRNG nativo) tras `GeneradorCodigoSeguro` y la librería `qrcode` (`>=8.0,<9.0`) tras `GeneradorQR`.
 - **Frontend web (`RT-06`):**
   - **Vue 3 (Composition API) + TypeScript + Vite**, con **`vue-router`** y **`Pinia`**, ubicado en `src/frontend/` y consumiendo el contrato OpenAPI expuesto por FastAPI sin duplicar reglas de negocio.
   - Organizado en dos módulos de vistas conectados al mismo núcleo:

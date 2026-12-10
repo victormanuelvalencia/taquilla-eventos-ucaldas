@@ -53,7 +53,7 @@ database "PostgreSQL" as db
 participant "Servicio de mensajería" as mensajeria <<Externo>>
 
 note over pasarela, mensajeria
-  **Contexto arquitectónico ESC-03 (CU-07 — proyectado según drivers.md y ADR-002 a ADR-005):**
+  **Contexto arquitectónico ESC-03 (CU-07 — implementado en main según drivers.md y ADR-002 a ADR-005):**
 - Un Pago en estado 'pendiente' recibe aprobación asíncrona tras vencer el plazo de 10 min de su Reserva (ADR-003, ADR-005).
 - Idempotencia por clave externa (proveedor_pasarela, referencia_externa) respaldada por uq_pagos_proveedor_referencia (EAC-04).
 - Cero sobreventa (EAC-01 / ADR-002): revalidación atómica en PostgreSQL con pg_advisory_xact_lock y SELECT ... FOR UPDATE.

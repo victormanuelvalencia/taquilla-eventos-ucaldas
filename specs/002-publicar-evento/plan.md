@@ -1,4 +1,4 @@
-﻿# Plan: 002 publicar-evento
+# Plan: 002 publicar-evento
 
 > **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md` y `specs/002-publicar-evento/spec.md`.
 
@@ -136,4 +136,4 @@ Reutiliza sin cambios estructurales las tablas definidas en `CU-01`:
 
 Ninguna decisión arquitectónica faltante para implementar `CU-02`: la aclaración funcional sobre fecha pasada y no uso de `Reloj` quedó resuelta en `specs/002-publicar-evento/spec.md`, las decisiones de arquitectura hexagonal, persistencia relacional y stack tecnológico están cubiertas en `ADR-001`, `ADR-002` y `ADR-007`, y todos los componentes coinciden con `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026` e implementación completa de `CU-02` verificada en `main`.)*

@@ -95,13 +95,13 @@ node "Host local / servidor\n[SO local: Windows / Linux / macOS — Node.js LTS 
 
   rectangle "Vite Dev Server\n[Proceso Node.js — Vite 6]\n0.0.0.0:5173 (src/frontend/)\nSirve SPA y proxy /api -> :8000" as vite <<Proceso>>
 
-  rectangle "API de taquilla\n[Proceso Python 3.12+ — FastAPI + Uvicorn ASGI]\n0.0.0.0:8000 (src/backend/ — bootstrap.py)\nAdaptadores HTTP, núcleo puro, Reloj,\nReceptorConfirmacionPago y PlanificadorExpiracion (proy.)" as api <<Proceso>>
+  rectangle "API de taquilla\n[Proceso Python 3.12+ — FastAPI + Uvicorn ASGI]\n0.0.0.0:8000 (src/backend/ — bootstrap.py)\nAdaptadores HTTP, núcleo puro, Reloj,\nReceptorConfirmacionPago y PlanificadorExpiracion" as api <<Proceso>>
 
-  rectangle "Script de datos demo\n[Proceso CLI Python 3.12+ bajo demanda]\nscripts/datos_demo.py\nCarga idempotente (CU-01–CU-10 en main)" as demo <<Proceso>>
+  rectangle "Script de datos demo\n[Proceso CLI Python 3.12+ bajo demanda]\nsrc/scripts/datos_demo.py\nCarga idempotente (CU-01–CU-10 en main)" as demo <<Proceso>>
 
-  artifact ".env\n[Configuración local — plantilla .env.example]\nmain: DATABASE_URL, POSTGRES_*, BACKEND_HOST,\nBACKEND_PORT, CORS_ORIGINS, RELOJ_MODO\nCU-05/06/proy.: SIA_PROVEEDOR, SIA_SIMULAR_FALLA,\nPASARELA_PAGO, PASARELA_ESTADO_DEFECTO,\nPASARELA_SIMULAR_FALLA, MENSAJERIA_PROVEEDOR" as env_file
+  artifact ".env\n[Configuración local — plantilla .env.example]\nDATABASE_URL, POSTGRES_*, BACKEND_HOST,\nBACKEND_PORT, CORS_ORIGINS, RELOJ_MODO,\nEXPIRACION_INTERVALO_SEGUNDOS, SIA_PROVEEDOR,\nSIA_SIMULAR_FALLA, PASARELA_PAGO, PASARELA_*,\nMENSAJERIA_PROVEEDOR, MENSAJERIA_*" as env_file
 
-  folder "./src/backend/db/migrations/\n[SQL idempotente en host]\n001_esquema_inicial.sql [main]\n002_reservas_pagos_boletas.sql [main]\n003_cu04_compradores_indices.sql [main]\n004_cu06_pagos_indices.sql [specs/006]" as migraciones
+  folder "./src/backend/db/migrations/\n[SQL idempotente en host — main]\n001_esquema_inicial.sql\n002_reservas_pagos_boletas.sql\n003_cu04_compradores_indices.sql\n004_cu06_pagos_indices.sql\n005_cu07_bitacora_compensaciones.sql" as migraciones
 }
 
 ' ============================================================================
@@ -122,9 +122,9 @@ node "Docker Engine — docker-compose.yml" as docker_host <<Docker>> {
 ' ============================================================================
 node "Entorno de proveedores externos / simulados\n[Seleccionados en bootstrap.py vía .env — RT-02 / EAC-02 / ADR-004]" as proveedores <<Proveedores>> {
 
-  rectangle "SIA\n[ServicioSIA — especificado CU-05]\nMVP: SIASimulado (SIA_PROVEEDOR=simulado,\nSIA_SIMULAR_FALLA=false|true)\nProd. futura: API institucional HTTPS / REST" as sia <<Externo>>
+  rectangle "SIA\n[ServicioSIA — main: CU-05]\nMVP: SIASimulado (SIA_PROVEEDOR=simulado,\nSIA_SIMULAR_FALLA=false|true)\nProd. futura: API institucional HTTPS / REST" as sia <<Externo>>
 
-  rectangle "Pasarela de pago\n[PasarelaPago — especificado CU-06 / proy. CU-07, CU-10]\nMVP: PasarelaSimuladaA | PasarelaSimuladaB\n(PASARELA_PAGO, PASARELA_ESTADO_DEFECTO,\nPASARELA_SIMULAR_FALLA)\nProd. futura: HTTPS / REST + Webhook / HTTPS" as pasarela <<Externo>>
+  rectangle "Pasarela de pago\n[PasarelaPago — main: CU-06, CU-07, CU-10]\nMVP: PasarelaSimuladaA | PasarelaSimuladaB\n(PASARELA_PAGO, PASARELA_ESTADO_DEFECTO,\nPASARELA_SIMULAR_FALLA)\nProd. futura: HTTPS / REST + Webhook / HTTPS" as pasarela <<Externo>>
 
   rectangle "Servicio de mensajería\n[ServicioMensajeria]\nMVP: MensajeriaConsola | MensajeriaArchivo\n(MENSAJERIA_PROVEEDOR=consola|archivo — salida local)\nProd. futura: SMTP / API HTTPS" as mensajeria <<Externo>>
 }
@@ -148,7 +148,7 @@ api --> db : Transacciones ACID y consultas SQL\n[TCP :5432 — psycopg v3]
 demo --> db : Carga idempotente de datos semilla\n[TCP :5432 — psycopg v3]
 
 migraciones ..> initdb : Bind mount :ro\n(./src/backend/db/migrations)
-initdb ..> db : Inicializa esquema SQL\n(001–003 en main)
+initdb ..> db : Inicializa esquema SQL\n(001–005 en main)
 db --> pg_vol : Persiste datos y WAL\n[/var/lib/postgresql/data]
 
 api --> sia : Consulta vinculación académica\n[En proceso (MVP) / HTTPS REST (futuro)]

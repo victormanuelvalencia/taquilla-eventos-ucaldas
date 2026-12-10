@@ -171,6 +171,19 @@ _SQL_OBTENER_CABECERA_EVENTO: Final[LiteralString] = """
     WHERE id = %s
 """
 
+_SQL_BLOQUEAR_CABECERA_EVENTO_COMPARTIDO: Final[LiteralString] = """
+    SELECT
+        id AS evento_id,
+        organizador_id,
+        nombre AS evento_nombre,
+        fecha_hora_inicio,
+        lugar,
+        estado
+    FROM eventos
+    WHERE id = %s
+    FOR SHARE
+"""
+
 _SQL_BLOQUEAR_LOCALIDAD_POR_EVENTO: Final[LiteralString] = """
     SELECT
         id AS localidad_id,
@@ -395,7 +408,10 @@ class RepositorioEventosPostgres:
             raise ValidacionDominioError("El identificador de la localidad debe ser un UUID válido.")
 
         conn = self._conexion.requerir_transaccion_activa()
-        fila_evento = conn.execute(_SQL_OBTENER_CABECERA_EVENTO, (evento_id,)).fetchone()
+        fila_evento = conn.execute(
+            _SQL_BLOQUEAR_CABECERA_EVENTO_COMPARTIDO,
+            (evento_id,),
+        ).fetchone()
         if fila_evento is None:
             return None
 

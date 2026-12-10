@@ -1,4 +1,4 @@
-﻿@startuml 03-desarrollo
+@startuml 03-desarrollo
 title Vista de Desarrollo (4+1) — API de taquilla (C4 Nivel 3 y Vista de Usos sin ciclos)\nTaquilla Eventos UCaldas
 
 left to right direction
@@ -21,12 +21,7 @@ skinparam component {
   FontColor #0F172A
   BackgroundColor<<Implementado>> #FFFFFF
   BorderColor<<Implementado>> #1D4ED8
-  BackgroundColor<<Implementado>> #FFFBEB
-  BorderColor<<Implementado>> #D97706
-  FontColor<<Implementado>> #78350F
-  BackgroundColor<<Implementado>> #F1F5F9
-  BorderColor<<Implementado>> #94A3B8
-  FontColor<<Implementado>> #475569
+  FontColor<<Implementado>> #0F172A
 }
 
 skinparam interface {
@@ -34,10 +29,6 @@ skinparam interface {
   BorderColor #1D4ED8
   BackgroundColor<<Implementado>> #EFF6FF
   BorderColor<<Implementado>> #1D4ED8
-  BackgroundColor<<Implementado>> #FEF3C7
-  BorderColor<<Implementado>> #D97706
-  BackgroundColor<<Implementado>> #F1F5F9
-  BorderColor<<Implementado>> #94A3B8
 }
 
 skinparam note {
@@ -107,7 +98,7 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
 
     package "domain/ (Entidades, Enumeraciones y Objetos de Valor — Ver 01-logica.puml)" as core_domain #FDE68A {
       component "Implementado [main]:\nOrganizador · Evento (EstadoEvento)\nLocalidad · Comprador · Reserva (EstadoReserva)\nexcepciones de dominio" as dom_main <<Implementado>>
-      component "Especificado [main]:\nEstadoVinculacionSIA (CU-05)\nPago (EstadoPago) (CU-06)" as dom_spec <<Implementado>>
+      component "Implementado [main]:\nEstadoVinculacionSIA (CU-05)\nPago (EstadoPago) (CU-06)" as dom_spec <<Implementado>>
       component "Implementado [main]:\nBoleta · CodigoQR" as dom_proy <<Implementado>>
     }
 
@@ -119,11 +110,12 @@ package "API de taquilla [Contenedor: src/backend/src/ — Python 3.12+ / FastAP
       interface "Reloj\n(ahora -> datetime UTC) [main]" as po_reloj <<Implementado>>
       interface "ServicioSIA\n(EstadoVinculacionSIA) [main]" as po_sia <<Implementado>>
       interface "RepositorioPagos\n[main]" as po_pagos <<Implementado>>
+      interface "RegistroBitacoraCompensacion\n(FallaCompensacion) [main]" as po_bitacora <<Implementado>>
       interface "PasarelaPago\n(SolicitudCobro, ResultadoPago) [main]" as po_pasarela <<Implementado>>
       interface "RegistroPasarelasPago\n(obtener_pasarela por proveedor) [main]" as po_registro_pasarelas <<Implementado>>
-      interface "ServicioMensajeria\n(MensajeNotificacion) [main]" as po_mensajeria <<Implementado>>
+      interface "ServicioMensajeria\n(entidades de dominio) [main]" as po_mensajeria <<Implementado>>
       interface "GeneradorCodigoSeguro\n[main]" as po_codigo <<Implementado>>
-      interface "GeneradorQR\n(ImagenQR) [main]" as po_qr <<Implementado>>
+      interface "GeneradorQR\n(CodigoQR) [main]" as po_qr <<Implementado>>
     }
   }
 
@@ -231,6 +223,7 @@ ad_repo_reservas ..|> po_reservas
 ad_repo_boletas ..|> po_boletas
 ad_tx ..|> po_tx
 ad_repo_pagos ..|> po_pagos
+ad_bitacora ..|> po_bitacora
 
 ad_reloj_sys ..|> po_reloj
 ad_reloj_ctrl ..|> po_reloj

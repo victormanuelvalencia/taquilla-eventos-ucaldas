@@ -5,7 +5,7 @@
 ## Decisiones que aplican
 
 - **ADR-001 (`Aceptado`) — Arquitectura Hexagonal (Puertos y Adaptadores):**
-  Aísla `Boleta`, `CodigoQR`, `EmitirYEntregarBoletas` y los puertos `GeneradorCodigoSeguro`, `GeneradorQR`, `ServicioMensajeria` y `RepositorioBoletas` dentro de `src/backend/src/core/` sin importar `qrcode`, `secrets` (encapsulado en adaptador), `psycopg` ni FastAPI. `EmitirYEntregarBoletas` actúa como nodo sumidero del DAG (`CU-06 -> CU-08`, `CU-07 -> CU-08`, ver `03-desarrollo.puml`), cableado en `src/backend/src/config/bootstrap.py` como implementación de `EmitirYEntregarBoletasPort` (no se usó adaptador puente) sin modificar `ProcesarPago` ni alterar la firma de `EmitirYEntregarBoletasPort`.
+  Aísla `Boleta`, `CodigoQR`, `EmitirYEntregarBoletas` y los puertos `GeneradorCodigoSeguro`, `GeneradorQR`, `ServicioMensajeria` y `RepositorioBoletas` dentro de `src/backend/src/core/` sin importar `qrcode`, `secrets` (encapsulado en adaptador), `psycopg` ni FastAPI. `EmitirYEntregarBoletas` actúa como nodo sumidero del DAG (`CU-06 -> CU-08`, `CU-07 -> CU-08`, ver `03-desarrollo.puml`), cableado en `src/backend/src/config/bootstrap.py` como implementación de `EmitirYEntregarBoletasPort` (reemplazando el puente temporal `_PuenteEmisionBoletasTemporal` de `CU-06-T05`) sin modificar `ProcesarPago` ni alterar la firma de `EmitirYEntregarBoletasPort`.
 
 - **ADR-002 (`Aceptado`) — Base de datos PostgreSQL:**
   Reutiliza directamente la tabla `boletas` creada en `src/backend/db/migrations/002_reservas_pagos_boletas.sql` (sin requerir nuevas migraciones): restricción `UNIQUE (codigo)` contra colisiones, `pago_id UUID REFERENCES pagos(id)` **anulable** para localidades gratuitas de `0 COP`, `CHECK` de integridad (`precio_pagado_cop >= 0` entero, campos QR no vacíos) e índices existentes por `(evento_id, localidad_id)` y `(evento_id, comprador_documento)`.
@@ -41,7 +41,7 @@
   - `EmitirYEntregarBoletasPort` (`emitir_y_entregar_boletas_port.py`): reutiliza **exactamente** el contrato declarado en `specs/006-procesar-pago/plan.md`: `emitir_y_entregar(reserva: Reserva, pago: Pago | None, comprador: Comprador) -> list[BoletaEmitida]`, manteniendo `0` cambios en `ProcesarPago` dentro de `src/backend/src/core/` al conectar `CU-08`.
 - **Puertos de salida (`src/backend/src/core/ports/out/`):**
   - `GeneradorCodigoSeguro` (`generador_codigo_seguro.py`): `generar_codigo() -> str`.
-  - `GeneradorQR` (`generador_qr.py`): `generar_imagen(contenido: str) -> CodigoQR` (o `ImagenQR`).
+  - `GeneradorQR` (`generador_qr.py`): `generar_imagen(contenido: str) -> CodigoQR`.
   - `ServicioMensajeria` (`servicio_mensajeria.py`): `enviar_boletas(comprador, evento, localidad, boletas)`, `notificar_reembolso(...)`, `notificar_cancelacion_evento(...)` y `ServicioMensajeriaError`.
   - `RepositorioBoletas` (`repositorio_boletas.py`): extiende con `listar_boletas_reserva(reserva_id: UUID) -> list[Boleta]` y `guardar_boleta(boleta: Boleta) -> None` (traduciendo violación de `UNIQUE (codigo)` a error controlado de colisión).
   - Reutiliza `Reloj` y `RepositorioEventos`.

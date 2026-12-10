@@ -1,4 +1,4 @@
-﻿# Plan: 003 consultar-cartelera
+# Plan: 003 consultar-cartelera
 
 > **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md`, `specs/002-publicar-evento/plan.md` y `specs/003-consultar-cartelera/spec.md`.
 
@@ -163,4 +163,4 @@ Reutiliza `organizadores`, `eventos` y `localidades` de `001_esquema_inicial.sql
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-03`: arquitectura hexagonal, consultas relacionales y esquema de reservas/boletas en PostgreSQL, modelado temporal con puerto `Reloj` (`RelojSistema` / `RelojControlable`) y stack FastAPI + `psycopg` v3 + Vue 3 están cubiertos en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007`, y todos los componentes corresponden a `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026` e implementación completa de `CU-03` verificada en `main`.)*

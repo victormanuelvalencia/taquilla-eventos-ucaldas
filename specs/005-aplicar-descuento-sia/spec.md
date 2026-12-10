@@ -1,6 +1,6 @@
 # language: es
 # Traza: CU-05, CU-04, OB-01, OB-02, OB-04, RN-01, SUP-01, SUP-03, SUP-04, EAC-01, EAC-06, ADR-001, ADR-002, ADR-003, ADR-004, ADR-005, ADR-007
-# Nota de glosario: Términos de dominio alineados con AGENTS.md, docs/arquitectura.md, docs/vision.md, docs/drivers.md y docs/vistas/01-logica.puml.
+# Nota de glosario: Términos de dominio alineados con AGENTS.md, docs/arquitectura.md, docs/vision.md, docs/drivers.md y docs/diagramas/01-logica.puml.
 Característica: Consultar SIA y aplicar descuento institucional
   Como Comprador
   Quiero que el sistema consulte automáticamente mi documento en el SIA al reservar boletas para un evento

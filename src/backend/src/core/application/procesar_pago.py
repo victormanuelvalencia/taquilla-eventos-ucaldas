@@ -34,6 +34,7 @@ from ..ports.in_ import (
 from ..ports.out import (
     GestorTransacciones,
     PasarelaPago,
+    RegistroPasarelasPago,
     Reloj,
     RepositorioEventos,
     RepositorioPagos,
@@ -98,6 +99,7 @@ class ProcesarPago:
         pasarela_pago: PasarelaPago,
         reloj: Reloj,
         emitir_y_entregar_boletas: EmitirYEntregarBoletasPort,
+        registro_pasarelas: RegistroPasarelasPago | None = None,
     ) -> None:
         self._gestor_transacciones = gestor_transacciones
         self._repositorio_eventos = repositorio_eventos
@@ -106,6 +108,7 @@ class ProcesarPago:
         self._pasarela_pago = pasarela_pago
         self._reloj = reloj
         self._emitir_y_entregar_boletas = emitir_y_entregar_boletas
+        self._registro_pasarelas = registro_pasarelas
 
     def procesar_pago(self, comando: ProcesarPagoComando) -> ResultadoProcesoPago:
         """Procesa o reintenta el pago en transacción ACID y emite boletas post-commit si se confirma."""
@@ -332,7 +335,12 @@ class ProcesarPago:
         pago_pendiente: Pago,
         ahora_utc: datetime,
     ) -> _ResultadoTransaccionPago:
-        resultado_pasarela = self._pasarela_pago.consultar_estado(pago_pendiente.referencia_externa)
+        pasarela_consulta = (
+            self._registro_pasarelas.obtener_pasarela(pago_pendiente.proveedor_pasarela)
+            if self._registro_pasarelas is not None
+            else self._pasarela_pago
+        )
+        resultado_pasarela = pasarela_consulta.consultar_estado(pago_pendiente.referencia_externa)
         estado, _, _ = self._validar_resultado_pasarela(resultado_pasarela)
 
         if estado is EstadoPago.pendiente:

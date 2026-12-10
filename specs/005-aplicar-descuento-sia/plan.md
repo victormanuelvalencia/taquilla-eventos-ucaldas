@@ -1,4 +1,4 @@
-﻿# Plan: 005 aplicar-descuento-sia
+# Plan: 005 aplicar-descuento-sia
 
 > **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, `specs/004-crear-reserva/plan.md` y `specs/005-aplicar-descuento-sia/spec.md`.
 
@@ -65,7 +65,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/diagra
 - **Persistencia relacional (`src/backend/src/adapters/out/persistence/`):**
   - `RepositorioReservasPostgres` y `RepositorioBoletasPostgres`: implementan las consultas SQL parametrizadas de ocupación del beneficio SIA filtradas por `(evento_id, comprador_documento)` usando `ahora` del puerto `Reloj` (`estado = 'vigente' AND expira_en > %s AND aplico_descuento_sia = TRUE`, o `estado = 'confirmada' AND aplico_descuento_sia = TRUE`, excluyendo `vencida` y `anulada`, más `boletas` con `tiene_descuento_sia = TRUE`).
 - **Web (`src/backend/src/adapters/in_/http/` y `src/frontend/`):**
-  - `AdaptadorWebComprador` (`esquemas_comprador.py`, `adaptador_web_comprador.py`): extiende `ReservaCreadaDTO` con `aplico_descuento_sia`, `porcentaje_descuento_sia` y `advertencia_sia` opcional manteniendo la respuesta en `< 2 s` sin cuentas ni contraseñas (`EAC-06`).
+  - `AdaptadorWebComprador` (`esquemas_comprador.py`, `adaptador_web_comprador.py`): extiende `ReservaCreadaRespuesta` con `aplico_descuento_sia`, `porcentaje_descuento_sia` y `advertencia_sia` opcional manteniendo la respuesta en `< 2 s` sin cuentas ni contraseñas (`EAC-06`).
   - `Cliente OpenAPI` (`src/frontend/src/api/comprador.ts`) y `Módulo Web Comprador` (`src/frontend/src/modules/comprador/store.ts`, `ReservaConfirmadaPanel.vue`): muestran el detalle del descuento SIA aplicado en 1 boleta y, cuando `advertencia_sia` venga presente, despliegan un aviso destacado al comprador informando que no se pudo validar en el SIA y se aplicó tarifa completa.
 - **Pasarela de pago / Mensajería / QR:** No aplican directamente en `CU-05` (`CU-06` usa `Reserva.monto_total_cop` ya fijado).
 
@@ -144,4 +144,4 @@ No requiere nuevas tablas ni columnas: reutiliza las columnas `aplico_descuento_
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-05`: las reglas de redondeo bancario (`ROUND_HALF_EVEN`) y advertencia explícita + preservación ante indisponibilidad técnica del SIA quedaron cerradas en `specs/005-aplicar-descuento-sia/spec.md`, y el diseño hexagonal, puerto `ServicioSIA`, inyección por configuración, cobertura del beneficio y stack tecnológico están cubiertos en `ADR-001` a `ADR-005` y `ADR-007`.
 
-*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026` e implementación completa de `CU-05` verificada en `main`.)*

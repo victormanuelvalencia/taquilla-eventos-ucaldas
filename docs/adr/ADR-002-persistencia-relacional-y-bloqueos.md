@@ -32,7 +32,7 @@ Se adopta **PostgreSQL** como motor relacional junto con una estrategia de **tra
 
 - **Positivas:** Garantiza 0% de sobreventa y 0% de violación al tope de 4 boletas incluso bajo solicitudes concurrentes (`EAC-01`); los índices únicos parciales refuerzan `EAC-04` directamente en BD.
 - **Negativas / Trade-offs:** Serializa las reservas simultáneas sobre una misma localidad por unos milisegundos, lo cual es despreciable frente a la meta de < 2 segundos por paso (`EAC-06`); exige Docker o una instancia local de PostgreSQL documentada en `README.md` (`RT-07`).
-- **Verificación:** Validación funcional en `validacion.md` apoyada en scripts puntuales de demostración de concurrencia (`src/scripts/validar_concurrencia_reservas.py` disparando al menos 10 solicitudes HTTP paralelas sobre los últimos 2 cupos de una localidad y `src/scripts/validar_concurrencia_pagos.py`, sin requerir suite de pruebas automatizadas según `SUP-05`), verificando 0% de sobreventa, 0% de cobros duplicados y consistencia total en `reservas`, `pagos` y `boletas`.
+- **Verificación:** Validación funcional en `validacion.md` apoyada en scripts puntuales de demostración de concurrencia (`src/scripts/validar_concurrencia_reservas.py` disparando al menos 10 solicitudes HTTP paralelas sobre los últimos 2 cupos de una localidad, `src/scripts/validar_concurrencia_pagos.py` y `src/scripts/validar_concurrencia_confirmacion_tardia.py`, sin requerir suite de pruebas automatizadas según `SUP-05`), verificando 0% de sobreventa, 0% de cobros duplicados y consistencia total en `reservas`, `pagos` y `boletas`.
 
 ## Vistas arquitectónicas afectadas
 

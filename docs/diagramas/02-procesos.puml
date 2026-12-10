@@ -63,7 +63,7 @@ package "Taquilla Eventos UCaldas [Sistema de software]" as limite_sistema {
 
   rectangle "API de taquilla\n[Contenedor: Python 3.12+ / FastAPI + Uvicorn]\nMonolito hexagonal: adaptadores HTTP, núcleo puro,\nComposition Root (bootstrap.py), receptor webhook\ny PlanificadorExpiracion " as api <<Contenedor>>
 
-  database "PostgreSQL\n[Contenedor: PostgreSQL 16 (Docker)]\nEsquema relacional (migraciones 001–003),\ntransacciones ACID, pg_advisory_xact_lock,\nSELECT ... FOR UPDATE e índices parciales" as db <<BaseDatos>>
+  database "PostgreSQL\n[Contenedor: PostgreSQL 16 (Docker)]\nEsquema relacional (migraciones 001–005),\ntransacciones ACID, pg_advisory_xact_lock,\nSELECT ... FOR UPDATE e índices parciales" as db <<BaseDatos>>
 
   rectangle "Script de datos demo\n[Contenedor: Python CLI — src/scripts/datos_demo.py]\nCarga idempotente de organizadores, eventos,\ncompradores, reservas, pagos, boletas y SIA demo" as demo <<Contenedor>>
 }
@@ -108,12 +108,11 @@ note bottom of api
 end note
 
 note top of limite_sistema
-  **Fidelidad al estado real en main:**
-  - Implementados: Aplicación web (CU-01–CU-03, DemoRelojBar),
-    API de taquilla (CU-01–CU-03, /api/demo/reloj, núcleo/BD CU-04),
-    PostgreSQL (001–003) y Script de datos demo.
-  - Todos los CU-01–CU-10 implementados en main:
-    receptor webhook y PlanificadorExpiracion.
+  **Fidelidad al estado real en main (v1.0):**
+  - Implementados: Aplicación web (CU-01–CU-10, DemoRelojBar),
+    API de taquilla (CU-01–CU-10, /api/demo/reloj, receptor webhook
+    y PlanificadorExpiracion), PostgreSQL (migraciones 001–005)
+    y Script de datos demo.
 end note
 
 legend right

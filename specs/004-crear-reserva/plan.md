@@ -1,6 +1,6 @@
-﻿# Plan: 004 crear-reserva
+# Plan: 004 crear-reserva
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, los planes previos `specs/001` a `003` y `specs/004-crear-reserva/spec.md` (`docs/diagramas/secuencias/cu04-crear-reserva.puml` aún pendiente de elaboración en `docs/vistas/`).
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, `docs/diagramas/secuencias/cu04-crear-reserva.puml`, los planes previos `specs/001` a `003` y `specs/004-crear-reserva/spec.md`.
 
 ## Decisiones que aplican
 
@@ -78,7 +78,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/diagra
 
 - **Web (`src/backend/src/adapters/in_/http/` y `src/frontend/`):**
   - **Backend HTTP (`src/backend/src/adapters/in_/http/`):**
-    - `AdaptadorWebComprador` (`adaptador_web_comprador.py`, `esquemas_comprador.py`, `errores_http.py`): añade `POST /api/comprador/reservas` (público, sin autenticación ni contraseña) validando la estructura del DTO Pydantic, invocando `CrearReservaPort`, devolviendo `ReservaCreadaDTO` (fechas formateadas en `America/Bogota`, monto total en COP y límite de 10 minutos, sin exponer `aforo` total) y mapeando excepciones de dominio a códigos HTTP claros (`422`/`400` formato o cantidad inválida, `404` evento o localidad no disponible, `409` cupo insuficiente, tope de 4 boletas, ventas cerradas o inconsistencia de datos del comprador).
+    - `AdaptadorWebComprador` (`adaptador_web_comprador.py`, `esquemas_comprador.py`, `errores_http.py`): añade `POST /api/comprador/reservas` (público, sin autenticación ni contraseña) validando la estructura del DTO Pydantic, invocando `CrearReservaPort`, devolviendo `ReservaCreadaRespuesta` (fechas formateadas en `America/Bogota`, monto total en COP y límite de 10 minutos, sin exponer `aforo` total) y mapeando excepciones de dominio a códigos HTTP claros (`422`/`400` formato o cantidad inválida, `404` evento o localidad no disponible, `409` cupo insuficiente, tope de 4 boletas, ventas cerradas o inconsistencia de datos del comprador).
     - `AdaptadorDemoReloj` (`adaptador_demo_reloj.py`): reutilizado de `CU-03` cuando `RELOJ_MODO=controlable`.
   - **Frontend Web (`src/frontend/`):**
     - `Cliente OpenAPI` (`src/frontend/src/api/comprador.ts`): agrega la operación tipada `crearReserva(...)` y el mapeo uniforme de mensajes de error.
@@ -132,7 +132,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/diagra
 
 ## Flujo
 
-`CU-04` es un caso de uso primario en `docs/drivers.md` (`ESC-01`), aunque su diagrama `docs/diagramas/secuencias/cu04-crear-reserva.puml` aún está pendiente de elaboración en `docs/vistas/`. Siguiendo `docs/diagramas/03-desarrollo.puml`, `ADR-002` y `ADR-003`, el flujo base de `CU-04` atraviesa los puertos de entrada y salida de la siguiente manera *(y en `CU-05` se acoplará el cálculo de descuento SIA mediante `ConsultarDescuentoSIAPort` dentro de esta misma transacción)*:
+`CU-04` es un caso de uso primario en `docs/drivers.md` (`ESC-01`, documentado en `docs/diagramas/secuencias/cu04-crear-reserva.puml`). Siguiendo `docs/diagramas/03-desarrollo.puml`, `ADR-002` y `ADR-003`, el flujo base de `CU-04` atraviesa los puertos de entrada y salida de la siguiente manera *(y en `CU-05` se acoplará el cálculo de descuento SIA mediante `ConsultarDescuentoSIAPort` dentro de esta misma transacción)*:
 
 1. El **Comprador** abre un evento publicado en el `Módulo Web Comprador` (`EventoPublicoDetalleView.vue`), elige una localidad y cantidad (`1` a `4`) en `ReservaForm.vue` e ingresa su `documento`, `correo` y `celular` sin crear cuenta ni contraseña.
 2. El `Cliente OpenAPI` envía `POST /api/comprador/reservas` a `AdaptadorWebComprador` (`src/backend/src/adapters/in_/http/`), que valida la estructura del DTO Pydantic e invoca `CrearReservaPort`.
@@ -180,4 +180,4 @@ Reutiliza `organizadores`, `eventos`, `localidades`, `compradores`, `reservas` y
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-04`: todas las reglas de negocio y validaciones de entrada de reserva quedaron cerradas en `specs/004-crear-reserva/spec.md` sin marcas `[NECESITA ACLARACIÓN]`, las decisiones de estilo hexagonal, bloqueos en PostgreSQL, puerto `Reloj`, flujo sin cuentas y stack FastAPI/Vue 3 están cubiertas en `ADR-001`, `ADR-002`, `ADR-003`, `ADR-006` y `ADR-007`, y todos los componentes coinciden con `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`, diagrama `docs/diagramas/secuencias/cu04-crear-reserva.puml` integrado e implementación completa de `CU-04` verificada en `main`.)*

@@ -70,8 +70,8 @@ note over evaluador, db
     aun con pago pendiente y cierre a fecha_hora_inicio) se demuestran en < 2 min con 0 esperas
     reales y 0 modificaciones en el núcleo.
   • Estado real en el repositorio: RelojSistema, RelojControlable, AdaptadorDemoReloj (/api/demo/reloj),
-    DemoRelojBar.vue y expiración lazy en CU-03/CU-04 (T01–T03) implementados en main;
-    CU-09 (LiberarReservasYCerrarVentas), enlace del callback al_cambiar_tiempo y PlanificadorExpiracion proyectados.
+    DemoRelojBar.vue, expiración lazy, CU-09 (LiberarReservasYCerrarVentas),
+    callback al_cambiar_tiempo y PlanificadorExpiracion implementados en main.
 end note
 
 ' ============================================================================
@@ -90,10 +90,10 @@ alt RELOJ_MODO=controlable [Entorno de demostración y validación determinista 
     web --> evaluador : Informa error de validación sin alterar el reloj simulado
   end
 
-  api -> api : Actualiza instante simulado en UTC en RelojControlable\n(protegido con threading.Lock) y dispara CU-09 vía callback\nal_cambiar_tiempo (proyectado en bootstrap.py)
+  api -> api : Actualiza instante simulado en UTC en RelojControlable\n(protegido con threading.Lock) y dispara CU-09 vía callback\nal_cambiar_tiempo (cableado en bootstrap.py)
 
 else RELOJ_MODO=sistema [Operación normal — /api/demo/reloj deshabilitado]
-  api -> api : PlanificadorExpiracion (adaptador periódico en proceso — proyectado)\ndispara ciclo programado de CU-09 consultando RelojSistema\n[UTC del servidor, sin intervención humana]
+  api -> api : PlanificadorExpiracion (adaptador periódico en proceso)\ndispara ciclo programado de CU-09 consultando RelojSistema\n[UTC del servidor, sin intervención humana]
 end
 
 ' ============================================================================

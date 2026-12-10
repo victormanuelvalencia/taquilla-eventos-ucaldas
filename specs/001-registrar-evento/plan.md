@@ -1,4 +1,4 @@
-﻿# Plan: 001 registrar-evento
+# Plan: 001 registrar-evento
 
 > **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml` y `specs/001-registrar-evento/spec.md`.
 
@@ -169,4 +169,4 @@ Siguiendo la vista de desarrollo (`docs/diagramas/03-desarrollo.puml`), el flujo
 
 Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-01`: las decisiones de estilo hexagonal, persistencia en PostgreSQL, representación temporal y stack tecnológico (Python/FastAPI + `psycopg` v3 + Vue 3/TypeScript) están cubiertas en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007`, y todos los componentes corresponden a `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026` e implementación completa de `CU-01` verificada en `main`.)*

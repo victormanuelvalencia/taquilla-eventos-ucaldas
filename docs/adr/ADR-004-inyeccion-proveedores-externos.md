@@ -13,7 +13,7 @@ La universidad necesita poder sustituir la pasarela de pago o el servicio de men
 | Criterio (Driver) | Opción 1: *Composition Root* dirigido por variables de entorno | Opción 2: Condicionales `if/else` dentro de casos de uso | Opción 3: Carga dinámica de plugins externos en caliente |
 |---|---|---|---|
 | **0 cambios en el núcleo (`RT-02`, `EAC-02`)** | Cumple al 100%: el cambio ocurre solo en `.env` y en el registro de adaptadores de `src/backend/src/config/`. | Falla `RT-02`: requiere editar casos de uso del núcleo al añadir un proveedor. | Cumple, pero añade complejidad operativa innecesaria. |
-| **Contratos agnósticos (`PA-05`)** | Cada puerto define tipos propios del dominio (`SolicitudCobro`, `ResultadoPago`, `MensajeNotificacion`, `EstadoVinculacionSIA`). | Tiende a filtrar SDKs y códigos de error específicos del proveedor al núcleo. | Requiere versionado de ABI/contratos complejos. |
+| **Contratos agnósticos (`PA-05`)** | Cada puerto define tipos propios del dominio (`SolicitudCobro`, `ResultadoPago`, `EstadoVinculacionSIA`, y entidades como `Comprador`, `Evento`, `Localidad`, `Boleta`, `Pago`). | Tiende a filtrar SDKs y códigos de error específicos del proveedor al núcleo. | Requiere versionado de ABI/contratos complejos. |
 | **Simplicidad y demostrabilidad (`RN-02`, `RT-07`)** | Alta: basta cambiar `PASARELA_PAGO=simulada_b` o `MENSAJERIA_PROVEEDOR=archivo` y reiniciar para demostrar el intercambio. | Media, pero viola la restricción principal. | Baja: alto riesgo de sobrecarga de alcance (`RI-04`). |
 
 ## Decisión
