@@ -61,7 +61,7 @@ package "Taquilla Eventos UCaldas [Sistema de software]" as limite_sistema {
 
   rectangle "Aplicación web\n[Contenedor: SPA Vue 3 + TypeScript + Vite]\nMódulos Organizador y Comprador (vue-router, Pinia),\nclientes API y DemoRelojBar condicional" as web <<Contenedor>>
 
-  rectangle "API de taquilla\n[Contenedor: Python 3.12+ / FastAPI + Uvicorn]\nMonolito hexagonal: adaptadores HTTP, núcleo puro,\nComposition Root (bootstrap.py), receptor webhook\ny PlanificadorExpiracion (en progreso / proyectado)" as api <<Contenedor>>
+  rectangle "API de taquilla\n[Contenedor: Python 3.12+ / FastAPI + Uvicorn]\nMonolito hexagonal: adaptadores HTTP, núcleo puro,\nComposition Root (bootstrap.py), receptor webhook\ny PlanificadorExpiracion " as api <<Contenedor>>
 
   database "PostgreSQL\n[Contenedor: PostgreSQL 16 (Docker)]\nEsquema relacional (migraciones 001–003),\ntransacciones ACID, pg_advisory_xact_lock,\nSELECT ... FOR UPDATE e índices parciales" as db <<BaseDatos>>
 
@@ -87,12 +87,12 @@ web --> api : Invoca operaciones de organizador, comprador\ny control de reloj d
 api --> db : Lee y persiste eventos, localidades, compradores,\nreservas, pagos y boletas con bloqueos ACID\n[SQL / TCP (psycopg v3)]
 
 demo --> db : Carga idempotente de eventos, localidades,\ncompradores, reservas, pagos y boletas semilla\n[SQL / TCP (psycopg v3)]
-demo ..> sia : Carga vinculaciones académicas de prueba\n(proyectado para SIASimulado en CU-05)\n[Configuración local / Python]
+demo ..> sia : Carga vinculaciones académicas de prueba\n[Configuración local / Python]
 
-api --> sia : Consulta vinculación académica por documento\n(puerto ServicioSIA — proyectado CU-05)\n[HTTPS / REST (simulado en MVP)]
-api --> pasarela : Inicia cobros, consulta estados y solicita reembolsos\n(puerto PasarelaPago — proyectado CU-06/07/10)\n[HTTPS / REST (simulado en MVP)]
-pasarela --> api : Envía confirmaciones asíncronas y notificaciones\ntardías de pago (proyectado CU-07)\n[Webhook / HTTPS (simulado en MVP)]
-api --> mensajeria : Envía boletas con código QR y notifica reembolsos\no cancelaciones (puerto ServicioMensajeria — proyectado CU-07/08/10)\n[SMTP / API HTTPS (consola o archivo en MVP)]
+api --> sia : Consulta vinculación académica por documento\n[HTTPS / REST (simulado en MVP)]
+api --> pasarela : Inicia cobros, consulta estados y solicita reembolsos\n[HTTPS / REST (simulado en MVP)]
+pasarela --> api : Envía confirmaciones asíncronas y notificaciones\ntardías de pago \n[Webhook / HTTPS (simulado en MVP)]
+api --> mensajeria : Envía boletas con código QR y notifica reembolsos\no cancelaciones (puerto ServicioMensajeria)\n[SMTP / API HTTPS (consola o archivo en MVP)]
 
 ' ============================================================================
 ' NOTAS ARQUITECTÓNICAS (DT-03, ESTADO REAL Y RELOJ)
@@ -112,7 +112,7 @@ note top of limite_sistema
   - Implementados: Aplicación web (CU-01–CU-03, DemoRelojBar),
     API de taquilla (CU-01–CU-03, /api/demo/reloj, núcleo/BD CU-04),
     PostgreSQL (001–003) y Script de datos demo.
-  - En curso / proyectados: endpoint/UI CU-04-T04+, CU-05–CU-10,
+  - Todos los CU-01–CU-10 implementados en main:
     receptor webhook y PlanificadorExpiracion.
 end note
 

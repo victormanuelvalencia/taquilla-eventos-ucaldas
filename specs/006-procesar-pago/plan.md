@@ -1,6 +1,6 @@
-# Plan: 006 procesar-pago
+﻿# Plan: 006 procesar-pago
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, los planes previos `specs/001` a `005` y `specs/006-procesar-pago/spec.md` (`docs/vistas/secuencias/cu06-procesar-pago.puml` aún pendiente de elaboración en `docs/vistas/`).
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, los planes previos `specs/001` a `005` y `specs/006-procesar-pago/spec.md` (`docs/diagramas/secuencias/cu06-procesar-pago.puml`).
 
 ## Decisiones que aplican
 
@@ -51,7 +51,7 @@
 
 ## Componentes
 
-Todos los componentes corresponden estrictamente a los definidos en `docs/vistas/03-desarrollo.puml` y `docs/vistas/01-logica.puml` (construyendo sobre la base de `CU-01` a `CU-05`):
+Todos los componentes corresponden estrictamente a los definidos en `docs/diagramas/03-desarrollo.puml` y `docs/diagramas/01-logica.puml` (construyendo sobre la base de `CU-01` a `CU-05`):
 
 ### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
 
@@ -68,7 +68,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
   - `EmitirYEntregarBoletasPort` (`emitir_y_entregar_boletas_port.py`, `typing.Protocol`, `CU-08`): declara el contrato puro de entrada `emitir_y_entregar(reserva: Reserva, pago: Pago | None, comprador: Comprador) -> list[BoletaEmitida]` (con la proyección/entidad mínima alineada a `Boleta`/`CodigoQR` en `01-logica.puml` y `03-desarrollo.puml`, dejando toda la lógica de generación criptográfica, render QR y entrega por mensajería exclusivamente para `CU-08`).
 
 - **Puertos de salida (`src/backend/src/core/ports/out/`):**
-  *(Exactamente los indicados en `docs/vistas/03-desarrollo.puml` para `CU-06`)*:
+  *(Exactamente los indicados en `docs/diagramas/03-desarrollo.puml` para `CU-06`)*:
   - `PasarelaPago` (`pasarela_pago.py`, `typing.Protocol`): define `SolicitudCobro` (solo datos de dominio: `reserva_id`, `monto_cop`, `comprador_documento`, `comprador_correo`, `descripcion`), `ResultadoPago` (`estado: EstadoPago`, `proveedor_pasarela: str`, `referencia_externa: str`, `detalle: str | None`), `PasarelaPagoError` (para fallas técnicas o *timeouts*) y operaciones `iniciar_pago(solicitud: SolicitudCobro) -> ResultadoPago`, `consultar_estado(referencia_externa: str) -> ResultadoPago`, `solicitar_reembolso(...)` y `nombre_proveedor() -> str`.
   - `RepositorioPagos` (`repositorio_pagos.py`, `typing.Protocol`): operaciones `listar_pagos_reserva(reserva_id: UUID) -> list[Pago]`, `obtener_pago_pendiente_reserva(reserva_id: UUID) -> Pago | None`, `guardar_pago(pago: Pago) -> None` y `actualizar_pago(pago: Pago) -> None`.
   - `RepositorioReservas` (`repositorio_reservas.py`): extiende con `obtener_reserva_para_actualizacion(reserva_id: UUID) -> tuple[Reserva, Comprador] | None` (`FOR UPDATE` en transacción) y `actualizar_reserva(reserva: Reserva) -> None`.
@@ -123,7 +123,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ### 3. Composición / Configuración e Infraestructura de Soporte
 
-- **`src/backend/src/config/bootstrap.py` (*Composition Root*):** lee `PASARELA_PAGO` (`simulada_a` | `simulada_b`), `PASARELA_ESTADO_DEFECTO` y `PASARELA_SIMULAR_FALLA`, instancia la pasarela activa (manteniendo el registro de proveedores para futuras consultas/reembolsos según `ADR-004`), instancia `RepositorioPagosPostgres` y `ProcesarPago`, conecta `EmitirYEntregarBoletasPort` (integrando `EmitirYEntregarBoletas` al construirse `CU-08`, o un adaptador puente temporal fuera de `core/` mientras `CU-08` se implementa sin modificar `core/`) e inyecta `ProcesarPagoPort` en `AdaptadorWebComprador`.
+- **`src/backend/src/config/bootstrap.py` (*Composition Root*):** lee `PASARELA_PAGO` (`simulada_a` | `simulada_b`), `PASARELA_ESTADO_DEFECTO` y `PASARELA_SIMULAR_FALLA`, instancia la pasarela activa (manteniendo el registro de proveedores para futuras consultas/reembolsos según `ADR-004`), instancia `RepositorioPagosPostgres` y `ProcesarPago`, conecta `EmitirYEntregarBoletasPort` (inyectando `EmitirYEntregarBoletas` de `CU-08`) e inyecta `ProcesarPagoPort` en `AdaptadorWebComprador`.
 - **`src/backend/db/migrations/004_cu06_pagos_indices.sql`:** añade `uq_pago_aprobado_reserva`, `uq_pagos_proveedor_referencia` e `idx_pagos_reserva_estado` (sin requerir `ALTER TABLE boletas` porque `boletas.pago_id` ya nace anulable en `002_reservas_pagos_boletas.sql` según `ADR-002`).
 - **`src/scripts/datos_demo.py` y `src/scripts/validar_concurrencia_pagos.py`:** añaden reservas de demostración (vigente pagable, vigente gratuita `0 COP`, vigente con descuento SIA, con pago `rechazado`, con pago `pendiente`, `confirmada` con pago `aprobado`, `anulada`, con pago `reembolsado` y próxima a vencer respecto al inicio del evento) y script puntual de concurrencia disparando peticiones paralelas de pago sobre la misma reserva (`EAC-04`).
 - **`.env.example` y `README.md`:** documentan `PASARELA_PAGO=simulada_a|simulada_b`, `PASARELA_ESTADO_DEFECTO`, `PASARELA_SIMULAR_FALLA` y las instrucciones de validación del intercambio de pasarela (`EAC-02`) y concurrencia (`EAC-04`).
@@ -165,7 +165,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Flujo
 
-`CU-06` es un caso de uso primario en `docs/drivers.md` (`ESC-02`), aunque su diagrama `docs/vistas/secuencias/cu06-procesar-pago.puml` aún está pendiente de elaboración en `docs/vistas/`. Siguiendo `docs/vistas/03-desarrollo.puml`, `ADR-002`, `ADR-003`, `ADR-004`, `ADR-005` y `ADR-006`, el flujo desacopla la transacción de pago de la emisión post-*commit*:
+`CU-06` es un caso de uso primario en `docs/drivers.md` (`ESC-02`) (diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml`). Siguiendo `docs/diagramas/03-desarrollo.puml`, `ADR-002`, `ADR-003`, `ADR-004`, `ADR-005` y `ADR-006`, el flujo desacopla la transacción de pago de la emisión post-*commit*:
 
 1. **Inicio o reintento de pago (y confirmación de `0 COP`):**
    - El **Comprador** (sin contraseña) selecciona pagar o confirmar en `PagoReservaPanel.vue` (`Módulo Web Comprador`), enviando la petición vía `Cliente OpenAPI` a `AdaptadorWebComprador`.
@@ -185,7 +185,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 ## Datos
 
-### Entidades y enumeraciones del dominio (`docs/vistas/01-logica.puml`)
+### Entidades y enumeraciones del dominio (`docs/diagramas/01-logica.puml`)
 
 - `EstadoPago` (`enum`): `pendiente`, `rechazado`, `aprobado`, `reembolsado`.
 - `Pago`: `id: UUID`, `reserva_id: UUID`, `proveedor_pasarela: str`, `referencia_externa: str`, `monto_cop: Decimal` (entero COP `> 0` para pasarela), `estado: EstadoPago`, `creado_en: datetime` (UTC), `actualizado_en: datetime` (UTC).
@@ -216,6 +216,6 @@ Reutiliza `eventos`, `compradores`, `reservas`, `pagos` (`uq_pago_pendiente_rese
 
 ## Decisiones pendientes
 
-Ninguna decisión arquitectónica faltante en los ADR ni en las reglas de negocio para implementar `CU-06`: las tres aclaraciones de `0 COP`, consulta de pagos `pendiente` y fallas técnicas de pasarela quedaron resueltas en `specs/006-procesar-pago/spec.md`, las decisiones de arquitectura hexagonal (DIP sin `medio_pago_simulado` en el núcleo y emisión post-*commit*), PostgreSQL/bloqueos, puerto `Reloj`, inyección por configuración de `PasarelaPago`, máquina de estados de `Pago`, flujo sin cuentas y stack FastAPI/Vue 3 están cubiertas en `ADR-001` a `ADR-007`, y los componentes coinciden con `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
+Ninguna decisión arquitectónica faltante en los ADR ni en las reglas de negocio para implementar `CU-06`: las tres aclaraciones de `0 COP`, consulta de pagos `pendiente` y fallas técnicas de pasarela quedaron resueltas en `specs/006-procesar-pago/spec.md`, las decisiones de arquitectura hexagonal (DIP sin `medio_pago_simulado` en el núcleo y emisión post-*commit*), PostgreSQL/bloqueos, puerto `Reloj`, inyección por configuración de `PasarelaPago`, máquina de estados de `Pago`, flujo sin cuentas y stack FastAPI/Vue 3 están cubiertas en `ADR-001` a `ADR-007`, y los componentes coinciden con `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización: los ADRs y `docs/arquitectura.md` fueron consolidados en estado `Aceptado` el `01/12/2026`; `docs/vistas/secuencias/cu06-procesar-pago.puml` continúa pendiente en Iteración 1, y al implementar `CU-08` se conectará `EmitirYEntregarBoletas` al puerto `EmitirYEntregarBoletasPort` definido aquí sin modificar `ProcesarPago`.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*

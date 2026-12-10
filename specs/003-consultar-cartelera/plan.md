@@ -1,6 +1,6 @@
-# Plan: 003 consultar-cartelera
+﻿# Plan: 003 consultar-cartelera
 
-> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/vistas/01-logica.puml`, `docs/vistas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md`, `specs/002-publicar-evento/plan.md` y `specs/003-consultar-cartelera/spec.md`.
+> **Estado de referencia documental:** Basado en `AGENTS.md`, `docs/arquitectura.md`, `docs/vision.md`, `docs/drivers.md`, `docs/adr/ADR-001` a `ADR-007`, `docs/diagramas/01-logica.puml`, `docs/diagramas/03-desarrollo.puml`, `specs/001-registrar-evento/plan.md`, `specs/002-publicar-evento/plan.md` y `specs/003-consultar-cartelera/spec.md`.
 
 ## Decisiones que aplican
 
@@ -22,7 +22,7 @@
   - Verificación estática (`import-linter`, `ruff` prohibiendo `datetime.now()`/`time.time()` en `core/`, `mypy`, `vue-tsc`, `npm run build`), actualización de `src/scripts/datos_demo.py` y validación escenario por escenario en `validacion.md` (`RT-07`, `SUP-05`).
 
 - **ADRs que no aplican directamente a `CU-03`:**
-  - **ADR-004 (`PasarelaPago`, `ServicioMensajeria`, `ServicioSIA`):** Conforme a `docs/vistas/03-desarrollo.puml`, `CU-03` no consulta pasarelas de pago, servicio de mensajería ni SIA.
+  - **ADR-004 (`PasarelaPago`, `ServicioMensajeria`, `ServicioSIA`):** Conforme a `docs/diagramas/03-desarrollo.puml`, `CU-03` no consulta pasarelas de pago, servicio de mensajería ni SIA.
   - **ADR-005 (Máquina de estados de `Pago` y compensación):** `CU-03` no inicia ni procesa pagos; los intentos de pago `pendiente` o `rechazado` únicamente mantienen cupo apartado mientras la `Reserva` asociada siga `vigente` con `expira_en > ahora`.
   - **ADR-006 (Boletas y `CodigoQR`):** `CU-03` no genera boletas ni imágenes QR; únicamente contabiliza boletas emitidas para calcular el cupo disponible y refuerza el flujo sin cuentas ni contraseñas (`EAC-06`).
 
@@ -30,7 +30,7 @@
 
 ## Componentes
 
-Todos los componentes corresponden estrictamente a los definidos en `docs/vistas/03-desarrollo.puml` y `docs/vistas/01-logica.puml` (extiendo la base de `CU-01` y `CU-02`):
+Todos los componentes corresponden estrictamente a los definidos en `docs/diagramas/03-desarrollo.puml` y `docs/diagramas/01-logica.puml` (extiendo la base de `CU-01` y `CU-02`):
 
 ### 1. Núcleo (`src/backend/src/core/` — Python 3.12+ stdlib pura, 0 dependencias externas)
 
@@ -45,7 +45,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
     - `consultar_evento(evento_id: UUID) -> EventoCartelera`
 
 - **Puertos de salida (`src/backend/src/core/ports/out/`):**
-  *(Exactamente los cuatro puertos indicados para `CU-03` en `docs/vistas/03-desarrollo.puml`)*:
+  *(Exactamente los cuatro puertos indicados para `CU-03` en `docs/diagramas/03-desarrollo.puml`)*:
   - `RepositorioEventos` (`repositorio_eventos.py`): agrega `listar_eventos_en_cartelera(ahora: datetime, texto_busqueda: str | None = None, fecha_inicio_utc: datetime | None = None, fecha_fin_utc: datetime | None = None) -> list[Evento]` (eventos `publicado` con `fecha_hora_inicio > ahora`, ordenados cronológicamente de menor a mayor) y reutiliza `obtener_evento(evento_id: UUID) -> Evento | None`.
   - `RepositorioReservas` (`repositorio_reservas.py`, `typing.Protocol`): define `contar_cupos_vigentes_por_localidad(evento_ids: list[UUID], ahora: datetime) -> dict[UUID, int]` (suma `cantidad` de reservas con `estado = 'vigente'` y `expira_en > ahora`).
   - `RepositorioBoletas` (`repositorio_boletas.py`, `typing.Protocol`): define `contar_boletas_emitidas_por_localidad(evento_ids: list[UUID]) -> dict[UUID, int]` (cuenta boletas emitidas por localidad).
@@ -115,7 +115,7 @@ Todos los componentes corresponden estrictamente a los definidos en `docs/vistas
 
 `CU-03` **no es un caso de uso primario** en `docs/drivers.md`, por lo que **no tiene diagrama de secuencia** en `docs/vistas/`.
 
-Siguiendo `docs/vistas/03-desarrollo.puml`, el flujo atraviesa los puertos desde el módulo web de comprador hasta la persistencia y el puerto `Reloj`:
+Siguiendo `docs/diagramas/03-desarrollo.puml`, el flujo atraviesa los puertos desde el módulo web de comprador hasta la persistencia y el puerto `Reloj`:
 
 1. El **Comprador** accede directamente al `Módulo Web Comprador` (`src/frontend/src/modules/comprador/`) sin iniciar sesión ni ingresar datos personales, consulta la cartelera pública (opcionalmente con texto de búsqueda y fecha) o selecciona un evento para ver su detalle.
 2. El `Cliente OpenAPI` envía la petición HTTP a `AdaptadorWebComprador` (`src/backend/src/adapters/in_/http/`). Si llega un filtro de fecha calendario (`America/Bogota`), el adaptador lo traduce al intervalo UTC `[inicio_utc, fin_utc)` e invoca `ConsultarCarteleraPort`.
@@ -130,7 +130,7 @@ Siguiendo `docs/vistas/03-desarrollo.puml`, el flujo atraviesa los puertos desde
 
 ## Datos
 
-### Entidades y estructuras del dominio (`docs/vistas/01-logica.puml`)
+### Entidades y estructuras del dominio (`docs/diagramas/01-logica.puml`)
 
 - `EstadoEvento` (`enum`): `borrador`, `publicado`, `cancelado` (solo `publicado` es elegible para cartelera).
 - `Evento`: `id`, `organizador_id` (no expuesto en salida pública), `nombre`, `fecha_hora_inicio` (`datetime` UTC), `lugar`, `estado`, `localidades`. Métodos `esta_en_cartelera(ahora)` y `esta_abierto_para_ventas(ahora)`.
@@ -161,6 +161,6 @@ Reutiliza `organizadores`, `eventos` y `localidades` de `001_esquema_inicial.sql
 
 ## Decisiones pendientes
 
-Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-03`: arquitectura hexagonal, consultas relacionales y esquema de reservas/boletas en PostgreSQL, modelado temporal con puerto `Reloj` (`RelojSistema` / `RelojControlable`) y stack FastAPI + `psycopg` v3 + Vue 3 están cubiertos en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007`, y todos los componentes corresponden a `docs/vistas/01-logica.puml` y `docs/vistas/03-desarrollo.puml`.
+Ninguna decisión arquitectónica faltante en los ADR para implementar `CU-03`: arquitectura hexagonal, consultas relacionales y esquema de reservas/boletas en PostgreSQL, modelado temporal con puerto `Reloj` (`RelojSistema` / `RelojControlable`) y stack FastAPI + `psycopg` v3 + Vue 3 están cubiertos en `ADR-001`, `ADR-002`, `ADR-003` y `ADR-007`, y todos los componentes corresponden a `docs/diagramas/01-logica.puml` y `docs/diagramas/03-desarrollo.puml`.
 
-*(Nota de actualización: los ADRs y `docs/arquitectura.md` fueron consolidados en estado `Aceptado` el `01/12/2026`, y la implementación de `CU-03` parte sobre el andamiaje base creado en `CU-01`.)*
+*(Nota de actualización v1.0: ADRs aceptados el `01/12/2026`; el diagrama `docs/diagramas/secuencias/cu06-procesar-pago.puml` existe y `bootstrap.py` inyecta `EmitirYEntregarBoletas` (`CU-08`) en `ProcesarPago`; no se usó adaptador puente.)*
