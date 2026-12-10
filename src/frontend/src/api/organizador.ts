@@ -24,6 +24,16 @@ export interface EventoDto {
   localidades: LocalidadDto[];
 }
 
+export interface EventoCanceladoDto {
+  evento: EventoDto;
+  reservas_anuladas: number;
+  reembolsos_exitosos: number;
+  reembolsos_fallidos: number;
+  notificaciones_enviadas: number;
+  notificaciones_fallidas: number;
+  advertencias: string[];
+}
+
 export interface LocalidadPeticion {
   nombre: string;
   aforo: number;
@@ -307,6 +317,14 @@ export function crearClienteOrganizador(baseUrl: string = obtenerUrlBaseApi()) {
       });
     },
 
+    cancelarEvento(organizadorId: string, eventoId: string): Promise<EventoCanceladoDto> {
+      return solicitarJson<EventoCanceladoDto>({
+        metodo: "POST",
+        ruta: `/eventos/${encodeURIComponent(eventoId)}/cancelar`,
+        organizadorId,
+      });
+    },
+
     agregarLocalidad(
       organizadorId: string,
       eventoId: string,
@@ -357,6 +375,7 @@ export const {
   consultarEventoPropio,
   editarEventoBorrador,
   publicarEvento,
+  cancelarEvento,
   agregarLocalidad,
   actualizarLocalidad,
   eliminarLocalidad,

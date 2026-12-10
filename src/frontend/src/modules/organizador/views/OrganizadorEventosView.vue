@@ -2,7 +2,7 @@
 import { onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 
-import type { LocalidadPeticion } from "../../../api/organizador";
+import type { EventoDto, LocalidadPeticion } from "../../../api/organizador";
 import LocalidadForm from "../components/LocalidadForm.vue";
 import {
   construirFechaHoraBogotaIso,
@@ -21,6 +21,7 @@ const lugar = ref("");
 const localidadesIniciales = ref<LocalidadPeticion[]>([]);
 const claveReinicioLocalidad = ref(0);
 const errorFormulario = ref<string | null>(null);
+const eventoPorCancelar = ref<EventoDto | null>(null);
 
 onMounted(async () => {
   store.limpiarMensajes();
@@ -32,6 +33,7 @@ onMounted(async () => {
 
 async function manejarCambioOrganizador(eventoDom: Event): Promise<void> {
   errorFormulario.value = null;
+  eventoPorCancelar.value = null;
   const selector = eventoDom.target as HTMLSelectElement;
   await store.seleccionarOrganizador(selector.value);
 }
@@ -84,7 +86,30 @@ async function manejarRegistroEvento(): Promise<void> {
 
 async function manejarPublicarEvento(eventoId: string): Promise<void> {
   errorFormulario.value = null;
+  eventoPorCancelar.value = null;
   await store.publicarEvento(eventoId);
+}
+
+function solicitarConfirmacionCancelacion(evento: EventoDto): void {
+  if (evento.estado === "cancelado") {
+    return;
+  }
+  errorFormulario.value = null;
+  eventoPorCancelar.value = evento;
+}
+
+function descartarConfirmacionCancelacion(): void {
+  eventoPorCancelar.value = null;
+}
+
+async function confirmarCancelacionEvento(): Promise<void> {
+  if (!eventoPorCancelar.value) {
+    return;
+  }
+  const objetivoId = eventoPorCancelar.value.id;
+  errorFormulario.value = null;
+  await store.cancelarEvento(objetivoId);
+  eventoPorCancelar.value = null;
 }
 </script>
 
@@ -95,8 +120,8 @@ async function manejarPublicarEvento(eventoId: string): Promise<void> {
         <h1 class="cabecera__titulo">Módulo de Organizador</h1>
         <p class="cabecera__descripcion">
           Selecciona tu perfil registrado para consultar tus eventos propios, registrar nuevos
-          eventos en borrador y publicarlos en cartelera (horarios en America/Bogota y precios en
-          COP).
+          eventos en borrador, publicarlos en cartelera o cancelarlos con compensación automática
+          (horarios en America/Bogota y precios en COP).
         </p>
       </div>
     </header>
@@ -142,6 +167,92 @@ async function manejarPublicarEvento(eventoId: string): Promise<void> {
     <div v-if="store.mensajeExito" class="alerta alerta--exito" role="status">
       <p class="alerta__texto">{{ store.mensajeExito }}</p>
     </div>
+
+    <section
+      v-if="store.ultimaCancelacion"
+      class="tarjeta resumen-compensacion"
+      aria-label="Resumen de cancelación y compensaciones"
+    >
+      <div class="resumen-compensacion__cabecera">
+        <div>
+          <h2 class="bloque-encabezado__titulo">
+            Resumen de cancelación: {{ store.ultimaCancelacion.evento.nombre }}
+          </h2>
+          <p class="resumen-compensacion__subtitulo">
+            Estado actual:
+            <strong>{{ etiquetaEstadoEvento(store.ultimaCancelacion.evento.estado) }}</strong>
+          </p>
+        </div>
+        <button
+          type="button"
+          class="boton boton--secundario boton--compacto"
+          @click="store.limpiarResumenCancelacion()"
+        >
+          Ocultar resumen
+        </button>
+      </div>
+
+      <dl class="resumen-compensacion__metricas">
+        <div class="metrica-compensacion">
+          <dt class="metrica-compensacion__etiqueta">Reservas anuladas</dt>
+          <dd class="metrica-compensacion__valor">
+            {{ store.ultimaCancelacion.reservas_anuladas }}
+          </dd>
+        </div>
+        <div class="metrica-compensacion">
+          <dt class="metrica-compensacion__etiqueta">Reembolsos exitosos</dt>
+          <dd class="metrica-compensacion__valor">
+            {{ store.ultimaCancelacion.reembolsos_exitosos }}
+          </dd>
+        </div>
+        <div
+          class="metrica-compensacion"
+          :class="{
+            'metrica-compensacion--alerta': store.ultimaCancelacion.reembolsos_fallidos > 0,
+          }"
+        >
+          <dt class="metrica-compensacion__etiqueta">Reembolsos fallidos (en bitácora)</dt>
+          <dd class="metrica-compensacion__valor">
+            {{ store.ultimaCancelacion.reembolsos_fallidos }}
+          </dd>
+        </div>
+        <div class="metrica-compensacion">
+          <dt class="metrica-compensacion__etiqueta">Notificaciones enviadas</dt>
+          <dd class="metrica-compensacion__valor">
+            {{ store.ultimaCancelacion.notificaciones_enviadas }}
+          </dd>
+        </div>
+        <div
+          class="metrica-compensacion"
+          :class="{
+            'metrica-compensacion--alerta': store.ultimaCancelacion.notificaciones_fallidas > 0,
+          }"
+        >
+          <dt class="metrica-compensacion__etiqueta">Notificaciones fallidas</dt>
+          <dd class="metrica-compensacion__valor">
+            {{ store.ultimaCancelacion.notificaciones_fallidas }}
+          </dd>
+        </div>
+      </dl>
+
+      <div
+        v-if="store.ultimaCancelacion.advertencias.length > 0"
+        class="advertencias-compensacion"
+        role="alert"
+      >
+        <p class="advertencias-compensacion__titulo">
+          Advertencias registradas en bitácora (cancelación y anulaciones conservadas):
+        </p>
+        <ul class="advertencias-compensacion__lista">
+          <li
+            v-for="(advertencia, indice) in store.ultimaCancelacion.advertencias"
+            :key="indice"
+          >
+            {{ advertencia }}
+          </li>
+        </ul>
+      </div>
+    </section>
 
     <p v-if="!store.hayOrganizadorSeleccionado" class="tarjeta aviso-inicial">
       Selecciona un perfil de organizador registrado para consultar sus eventos propios y crear
@@ -228,10 +339,71 @@ async function manejarPublicarEvento(eventoId: string): Promise<void> {
                         : "Publicar en cartelera"
                     }}
                   </button>
+                  <button
+                    type="button"
+                    class="boton boton--peligro-suave boton--compacto"
+                    :disabled="evento.estado === 'cancelado' || store.procesando"
+                    :title="
+                      evento.estado === 'cancelado'
+                        ? 'Este evento ya se encuentra en estado cancelado'
+                        : 'Cancelar evento'
+                    "
+                    @click="solicitarConfirmacionCancelacion(evento)"
+                  >
+                    {{
+                      store.cancelandoEventoId === evento.id
+                        ? "Cancelando..."
+                        : evento.estado === "cancelado"
+                          ? "Cancelado"
+                          : "Cancelar evento"
+                    }}
+                  </button>
                 </td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <div
+          v-if="eventoPorCancelar"
+          class="dialogo-confirmacion"
+          role="alertdialog"
+          aria-labelledby="titulo-confirmar-cancelacion-lista"
+        >
+          <h3 id="titulo-confirmar-cancelacion-lista" class="dialogo-confirmacion__titulo">
+            ¿Confirmas la cancelación definitiva de «{{ eventoPorCancelar.nombre }}»?
+          </h3>
+          <p v-if="eventoPorCancelar.estado === 'publicado'" class="dialogo-confirmacion__texto">
+            El evento pasará a estado terminal <strong>Cancelado</strong>, se retirará de inmediato
+            de la cartelera pública, se anularán sus reservas activas, se reembolsarán los pagos
+            aprobados por su pasarela original y se notificará a los compradores afectados.
+          </p>
+          <p v-else class="dialogo-confirmacion__texto">
+            El borrador pasará a estado terminal <strong>Cancelado</strong> de forma irreversible y
+            no podrá editarse ni publicarse.
+          </p>
+          <div class="dialogo-confirmacion__acciones">
+            <button
+              type="button"
+              class="boton boton--peligro"
+              :disabled="store.procesando"
+              @click="confirmarCancelacionEvento"
+            >
+              {{
+                store.cancelandoEventoId === eventoPorCancelar.id
+                  ? "Cancelando evento..."
+                  : "Confirmar cancelación definitiva"
+              }}
+            </button>
+            <button
+              type="button"
+              class="boton boton--secundario"
+              :disabled="store.procesando"
+              @click="descartarConfirmacionCancelacion"
+            >
+              No cancelar
+            </button>
+          </div>
         </div>
       </section>
 
@@ -657,11 +829,125 @@ async function manejarPublicarEvento(eventoId: string): Promise<void> {
   background-color: #166534;
 }
 
+.boton--peligro {
+  background-color: var(--color-error);
+  color: #ffffff;
+}
+
+.boton--peligro:hover:not(:disabled) {
+  background-color: #991b1b;
+}
+
 .boton--peligro-suave {
   background-color: var(--color-error-fondo);
   border-color: #fecaca;
   color: var(--color-error);
   padding: 0.3rem 0.65rem;
   font-size: 0.85rem;
+}
+
+.boton--peligro-suave:hover:not(:disabled) {
+  background-color: #fee2e2;
+}
+
+.dialogo-confirmacion {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: var(--radio-base);
+  background-color: var(--color-error-fondo);
+  border: 1px solid #fca5a5;
+}
+
+.dialogo-confirmacion__titulo {
+  margin: 0 0 0.4rem 0;
+  font-size: 1rem;
+  color: var(--color-error);
+}
+
+.dialogo-confirmacion__texto {
+  margin: 0 0 0.85rem 0;
+  font-size: 0.92rem;
+  color: var(--color-texto);
+}
+
+.dialogo-confirmacion__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.resumen-compensacion {
+  border-left: 4px solid var(--color-primario);
+}
+
+.resumen-compensacion__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.resumen-compensacion__subtitulo {
+  margin: 0.2rem 0 0 0;
+  font-size: 0.88rem;
+  color: var(--color-texto-secundario);
+}
+
+.resumen-compensacion__metricas {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+}
+
+.metrica-compensacion {
+  padding: 0.75rem 0.85rem;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  border: 1px solid var(--color-borde);
+}
+
+.metrica-compensacion--alerta {
+  background-color: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.metrica-compensacion__etiqueta {
+  font-size: 0.82rem;
+  color: var(--color-texto-secundario);
+  margin-bottom: 0.25rem;
+}
+
+.metrica-compensacion__valor {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--color-primario);
+}
+
+.metrica-compensacion--alerta .metrica-compensacion__valor {
+  color: #92400e;
+}
+
+.advertencias-compensacion {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 6px;
+  background-color: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 0.9rem;
+}
+
+.advertencias-compensacion__titulo {
+  margin: 0 0 0.4rem 0;
+  font-weight: 600;
+}
+
+.advertencias-compensacion__lista {
+  margin: 0;
+  padding-left: 1.25rem;
 }
 </style>

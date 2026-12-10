@@ -30,7 +30,7 @@
       Depende de: CU-10-T03, CU-07-T04, CU-08-T04
       Alcance y calidad: Expone `POST /api/organizador/eventos/{evento_id}/cancelar` con cabecera `X-Organizador-Id` y DTO `EventoCanceladoRespuesta` (`200`, `403`, `404`, `409`), inyecta `CancelarEvento` (con registro multi-pasarela `simulada_a`/`simulada_b` y `ServicioMensajeria` activo) en `bootstrap.py` y amplía `src/scripts/datos_demo.py` con eventos cancelables que combinan reservas vigentes, pagadas y gratuitas de `0 COP`.
 
-- [ ] CU-10-T05 Integrar acción de cancelación y resumen de compensaciones en el `Módulo Web Organizador`
+- [X] CU-10-T05 Integrar acción de cancelación y resumen de compensaciones en el `Módulo Web Organizador`
       Issue padre: #27
       Archivos: `src/frontend/src/api/organizador.ts`, `src/frontend/src/modules/organizador/store.ts`, `src/frontend/src/modules/organizador/views/EventoDetalleView.vue`, `src/frontend/src/modules/organizador/views/OrganizadorEventosView.vue`
       Escenarios: 1, 2, 3, 6, 7, 8, 9, 10
